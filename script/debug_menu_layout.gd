@@ -2,18 +2,16 @@ extends Control
 
 # Only recent interactive tests live here. Older presets remain callable by smoke tests.
 const RECENT_ORDER: Array[String] = [
-	"DebugForgeButton", "DebugDrawSlashButton", "DebugDimensionButton", "DebugPocketButton", "DebugDragonButton", "DebugCrimsonSetButton", "DebugBloodVortexButton", "DebugGhostDashButton", "DebugIceWaveButton", "DebugLightThornButton", "DebugControlCardsButton", "DebugMinefieldButton",
+	"DebugForgeButton", "DebugDrawSlashButton", "DebugRestDraftButton", "DebugDimensionButton", "DebugPocketButton", "DebugDragonButton", "DebugCrimsonSetButton", "DebugBloodVortexButton", "DebugGhostDashButton", "DebugIceWaveButton", "DebugLightThornButton", "DebugControlCardsButton", "DebugMinefieldButton",
 	"DebugElectricGridButton",
 	"DebugWindSceneButton", "DebugIceSceneButton",
 	"DebugWinterButton",
-	"DebugStarChainButton",
 	"DebugWeatherLightButton",
 	"DebugArcaneWeaponsButton",
 	"DebugRelicWeaponsButton",
 	"DebugHitstopButton",
 	"DebugMotionVfxButton",
 	"DebugWoodenTrialButton",
-	"DebugInkSurfButton",
 	"DebugTacticalEnemiesButton",
 	"DebugEquipmentCombosButton", "DebugGrowthButton", "DebugArsenalButton",
 	"DebugBomb5Button", "DebugBombButton", "DebugFanStatusButton",

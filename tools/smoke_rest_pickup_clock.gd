@@ -29,6 +29,7 @@ func _run() -> void :
 	_expect(player.monster_necklace_level == 0, "fixture starts without the necklace")
 	player.player_health = 400.0
 	spawner._boss_fight_active = true
+	game.pause_menu.upgrade_pool = game.pause_menu.upgrade_pool.filter(func(card): return card.id in ["monster_necklace","gun_up","axe_up"])
 	spawner.spawn_boss()
 	var first_boss: Node
 	for node in get_nodes_in_group("EnemyGroup"):
@@ -42,9 +43,7 @@ func _run() -> void :
 	if not is_instance_valid(game.rest_hub):
 		_finish()
 		return
-	for button in game.rest_hub._buttons:
-		if str(button.get_meta("reward_id")) == "monster_necklace":
-			button.pressed.emit()
+	game.rest_hub.on_card_selected("monster_necklace")
 	_expect(player.monster_necklace_level == 0, "actual rest button only previews the first necklace")
 	_expect(player.player_health == player.max_player_health, "rest starts the next stage at full health")
 	game.rest_hub.next_button.pressed.emit()

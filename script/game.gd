@@ -33,8 +33,6 @@ const ENVIRONMENT_WEATHER: = preload("res://script/environment_weather.gd")
 var weather: Node
 const RUN_VARIETY: = preload("res://script/run_variety.gd")
 var variety: Node2D
-const INK_SURF := preload("res://script/ink_surf.gd")
-var ink_surf: Node2D
 const ENEMY_ATTACKS := preload("res://script/enemy_attack_field.gd")
 var enemy_attacks: Node2D
 const METEOR_SHOWER: = preload("res://script/meteor_shower.gd")
@@ -64,7 +62,6 @@ const RELIC_WEAPONS := preload("res://script/relic_weapons.gd")
 var relic_weapons: Node2D
 const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
 var arcane_weapons: Node2D
-var star_chain: Node2D
 var bomb_controller: Node2D
 var arsenal_combo: Node2D
 const EQUIPMENT_COMBOS := preload("res://script/equipment_combos.gd")
@@ -148,9 +145,6 @@ func _ready() -> void :
 	variety.name = "RunVariety"
 	add_child(variety)
 	player.dash_completed.connect(variety.on_dash_completed)
-	ink_surf = INK_SURF.new()
-	ink_surf.name = "InkSurf"
-	add_child(ink_surf)
 	enemy_attacks = ENEMY_ATTACKS.new()
 	enemy_attacks.name = "EnemyAttackField"
 	add_child(enemy_attacks)
@@ -200,9 +194,6 @@ func _ready() -> void :
 	arsenal_combo = ARSENAL_COMBO.new()
 	arsenal_combo.name = "ArsenalCombo"
 	add_child(arsenal_combo)
-	star_chain = preload("res://script/star_chain.gd").new()
-	star_chain.name = "StarChain"
-	add_child(star_chain)
 	spawner.beast_defeated.connect(_on_beast_defeated)
 	level_manager.signal_level_up.connect(on_level_up)
 	pause_menu.upgrade_selected.connect(_on_upgrade_selected)
@@ -257,7 +248,7 @@ func start_game(rolled_start := false) -> void :
 	if equipment_panel and equipment_panel.has_method("reset_equipment"):
 		equipment_panel.reset_equipment(not rolled_start)
 	if rolled_start:
-		forge.begin(self,diagnostic_mode == "forge")
+		forge.begin(self,diagnostic_mode in ["forge", "rest_draft"])
 		level_manager.level = current_level
 		level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
 		level_manager.label.text = L10n.text("等级 %d") % current_level
@@ -266,8 +257,6 @@ func start_game(rolled_start := false) -> void :
 	_reset_skill_controllers()
 	RunDiagnostics.begin(self, diagnostic_mode)
 	variety.begin_run()
-	ink_surf.begin_run()
-	star_chain.begin_run()
 	enemy_attacks.begin_run()
 	combat_lighting.begin_run()
 	meteors.begin_run()
@@ -339,12 +328,10 @@ func _reset_skill_controllers() -> void :
 	if ice_wave: ice_wave.reset()
 	if black_hole: black_hole.reset()
 	if arcane_weapons: arcane_weapons.reset()
-	if star_chain: star_chain.reset()
 	if relic_weapons: relic_weapons.reset()
 	if bomb_controller: bomb_controller.reset()
 	if arsenal_combo: arsenal_combo.reset()
 	if variety: variety.reset()
-	if ink_surf: ink_surf.reset()
 	if enemy_attacks: enemy_attacks.reset()
 	if lightning_ring:
 		lightning_ring.reset()
@@ -679,34 +666,7 @@ func _open_rest_hub() -> void :
 	get_tree().paused = true
 
 func _on_rest_reward(reward_id: String) -> void :
-	if player == null or rest_hub == null:
-		return
-	if forge.enabled and equipment_panel.EQUIP_DEFS.has(reward_id):
-		_on_upgrade_selected(reward_id,0)
-		return
-	match reward_id:
-		"max_hp":
-			player.apply_rest_max_hp(rest_hub.MAX_HP_BONUS)
-		"defense":
-			player.apply_rest_defense(rest_hub.DEFENSE_BONUS)
-		"move_speed":
-			player.apply_rest_move_speed(rest_hub.MOVE_SPEED_BONUS)
-		"cooldown":
-			var scale: float = player.apply_rest_cooldown(rest_hub.COOLDOWN_SCALE)
-			if gun_weapon and gun_weapon.has_method("apply_cooldown_scale"):
-				gun_weapon.apply_cooldown_scale(scale)
-		"regen_up":
-			player.add_regen_level()
-			equipment_panel.apply_upgrade(reward_id)
-			_refresh_growth_combo()
-		"lifesteal_up":
-			player.add_lifesteal_level()
-		"shield_up":
-			player.add_shield_level()
-		"monster_necklace":
-			player.add_monster_necklace_level()
-			if equipment_panel:
-				equipment_panel.apply_upgrade(reward_id)
+	_on_upgrade_selected(reward_id, 0)
 
 func _on_rest_next_stage() -> void :
 	if rest_hub and rest_hub.has_method("close_hub"):
@@ -949,19 +909,6 @@ func prepare_hitstop_debug() -> void:
 	var sandbox := preload("res://script/hitstop_debug.gd").new()
 	sandbox.name = "MotionVfxDebug"
 	add_child(sandbox)
-
-func prepare_ink_surf_debug() -> void:
-	variety.notify(L10n.text("彩墨冲浪：向右冲刺，掠过3处溅痕\n终点60伤害+击退 · 6秒冷却 · 无需选卡"))
-	ink_surf.enable_debug_training()
-	for offset in [Vector2(118,-22),Vector2(135,20),Vector2(160,-5)]:
-		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
-		actor.health = 240
-		actor.add_to_group("EnemyGroup")
-		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
-		add_child(actor)
-		actor.global_position = player.global_position+offset
 
 func prepare_tactical_enemy_debug() -> void:
 	spawner.timer.stop()
@@ -1263,15 +1210,6 @@ func prepare_arcane_debug() -> void:
 	player.full_heal()
 	variety.notify(L10n.text("新增三武器 + 自动飞刀 / 圣水伤害表现\n鞭子近身横扫 · 符文反弹 · 法阵脉冲"))
 
-func prepare_star_chain_debug() -> void:
-	player.max_player_health += 500
-	player.player_health = player.max_player_health
-	player.health_bar.set_max_health(player.max_player_health, player.player_health)
-	for i in 18:
-		spawn_xp_coin(player.global_position + Vector2.from_angle(TAU*i/18)*110, 2)
-	star_chain.enable_debug()
-	star_chain.start_route()
-
 func prepare_surface_debug(kind: int) -> void:
 	prepare_weather_debug()
 	weather.set_preview(kind,0)
@@ -1283,15 +1221,13 @@ func prepare_surface_debug(kind: int) -> void:
 func refresh_language() -> void:
 	# Presentation-only refresh, including currently paused reward screens.
 	pause_menu.refresh_language()
+	if is_instance_valid(rest_hub) and rest_hub.visible: rest_hub.refresh_language()
 	level_manager.label.text=L10n.text("等级 %d")%level_manager.level
 	spawner._stage_label.text=L10n.text("STAGE %d")%spawner.stage
 	weather._caption_stamp=-1
 	weather._caption.text=L10n.text(weather.NAMES[weather.current_weather])+" · "+weather.time_name()+" · "+L10n.text(weather.HAZARD_NAMES[weather.hazard_kind])
 	beast_powers.refresh_language()
 	equipment_panel.refresh_language()
-	if is_instance_valid(rest_hub) and rest_hub.visible:
-		rest_hub._refresh_reward_numbers()
-		rest_hub._refresh_selection()
 	trials.refresh_language()
 	if is_instance_valid(treasure_lottery):treasure_lottery.refresh_language()
 	for boss in spawner._active_bosses:

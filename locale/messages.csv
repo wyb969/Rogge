@@ -413,16 +413,16 @@ Molten March,Molten March,熔火行军
 Molten Roll,Molten Roll,熔壳滚动
 Monster Necklace,Monster Necklace,怪物项链
 Monster Necklace · Healing drops,Monster Necklace · Healing drops,怪物项链  击杀回血球
-Motion · Ink / Afterimages / Bombs,Motion · Ink / Afterimages / Bombs,动态表现 · 彩墨 / 残影 / 投弹
+Motion · Afterimages / Bombs,Motion · Afterimages / Bombs,动态表现 · 残影 / 投弹
 Move Speed,Move Speed,移速
 Move Speed +35,Move Speed +35,移速 +35
 "Move to leave mist · Lasts 4s
 25% slow at rank 5 · Overlaps do not stack damage","Move to leave mist · Lasts 4s
 25% slow at rank 5 · Overlaps do not stack damage","移动留雾 · 持续4 秒
 最高5级减速25% · 重叠不叠伤"
-"Move vertically to check ink; dash to check afterimages.
-Enemy bombs on the left / player bombs on the right (no damage).","Move vertically to check ink; dash to check afterimages.
-Enemy bombs on the left / player bombs on the right (no damage).","纵向移动看彩墨 · 冲刺看残影
+"Dash to check afterimages.
+Enemy bombs on the left / player bombs on the right (no damage).","Dash to check afterimages.
+Enemy bombs on the left / player bombs on the right (no damage).","冲刺看残影
 左侧敌方投弹 / 右侧玩家投弹（无伤练习）"
 Music,Music,背景音乐
 "New enemies: Mantis slash / Boomerang Imp / Spore bombardment
@@ -761,7 +761,7 @@ Equip all three for a 1s invincible shield every 3s","军械组合：无人机 +
 %s"
 力量试炼,Trial of Power,力量试炼
 力量试炼 · %.1f 秒,Trial of Power · %.1fs,力量试炼 · %.1f 秒
-动态表现 · 彩墨 / 残影 / 投弹,Motion · Ink / Afterimages / Bombs,动态表现 · 彩墨 / 残影 / 投弹
+动态表现 · 残影 / 投弹,Motion · Afterimages / Bombs,动态表现 · 残影 / 投弹
 单弹上限,Max Bullet Damage,单弹上限
 单弹下限,Min Bullet Damage,单弹下限
 单次伤害,Hit Damage,单次伤害
@@ -1146,9 +1146,9 @@ Starting or retrying restores full health. This screen does not use trial time."
 第一关 Boss 重合测试：Shift 冲刺脱离，观察下一轮冲刺,"First Boss overlap test: Shift to dash away, then watch its next charge.",第一关 Boss 重合测试：Shift 冲刺脱离，观察下一轮冲刺
 简单,Easy,简单
 简单  Easy,Easy,简单
-"纵向移动看彩墨 · 冲刺看残影
-左侧敌方投弹 / 右侧玩家投弹（无伤练习）","Move vertically to check ink; dash to check afterimages.
-Enemy bombs on the left / player bombs on the right (no damage).","纵向移动看彩墨 · 冲刺看残影
+"冲刺看残影
+左侧敌方投弹 / 右侧玩家投弹（无伤练习）","Dash to check afterimages.
+Enemy bombs on the left / player bombs on the right (no damage).","冲刺看残影
 左侧敌方投弹 / 右侧玩家投弹（无伤练习）"
 结束当前局并返回主页,End this run and return home,结束当前局并返回主页
 继续休整,Continue to Rest,继续休整
@@ -1795,3 +1795,7 @@ Meeseeks 盒子,Meeseeks Box,Meeseeks 盒子
 鞭梢甩出范围鞭花，十二级解锁回抽二次命中。,The whip tip cracks in an area. The return swing can hit again at Lv.12.,鞭梢甩出范围鞭花，十二级解锁回抽二次命中。
 冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。,Dashing releases a shockwave. Each contributing weapon adds twice its level in damage.,冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。
 %s ×%d（每张 +1 级）,%s ×%d (+1 level each),%s ×%d（每张 +1 级）
+确认并继续,Confirm & continue,确认并继续
+关后选卡试玩,Stage reward playtest,关后选卡试玩
+Stage reward playtest,Stage reward playtest,关后选卡试玩
+Confirm & continue,Confirm & continue,确认并继续

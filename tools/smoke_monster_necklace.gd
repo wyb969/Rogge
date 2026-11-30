@@ -95,6 +95,7 @@ func _run() -> void :
 	_expect(_orbs().size() == count_before, "despawning far enemies does not generate healing")
 	await process_frame
 	spawner.stage = 1
+	game.pause_menu.upgrade_pool = game.pause_menu.upgrade_pool.filter(func(card): return card.id in ["monster_necklace","gun_up","axe_up"])
 	spawner.spawn_boss()
 	var boss: Node
 	for enemy in get_nodes_in_group("EnemyGroup"):
@@ -112,15 +113,12 @@ func _run() -> void :
 			push_error(failure)
 		quit(1)
 		return
-	var offered: = false
-	for button in game.rest_hub._buttons:
-		if button.get_meta("reward_id") == "monster_necklace":
-			offered = true
+	var offered: bool = "monster_necklace" in game.rest_hub._offered
 	_expect(offered, "rest hub offers the same item")
-	game.rest_hub._on_reward_pressed("monster_necklace")
-	game.rest_hub._on_reward_pressed("monster_necklace")
+	game.rest_hub.on_card_selected("monster_necklace")
+	game.rest_hub.on_card_selected("monster_necklace")
 	_expect(player.monster_necklace_level == 3 and game.equipment_panel.get_level("monster_necklace") == 3, "repeated rest selections do not grant rewards early")
-	game.rest_hub._on_next_pressed()
+	game.rest_hub.next_button.pressed.emit()
 	_expect(spawner.stage == 2 and player.monster_necklace_level == 4, "confirm awards one necklace rank and carries it into stage two")
 	await create_timer(1.2, true, false, true).timeout
 	spawner.timer.stop()

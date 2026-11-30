@@ -144,6 +144,10 @@ text = "冰刃波 · 碎冰练习"
 layout_mode = 2
 text = "光之荆棘 · 试挥"
 
+[node name="DebugRestDraftButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
+layout_mode = 2
+text = "关后选卡试玩"
+
 [node name="DebugForgeButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "锻造试用"
@@ -168,10 +172,6 @@ text = "冰面场景 · 滑行 / 尖刺"
 layout_mode = 2
 text = "冬季雪景 · 脚印 / 冲刺雪痕"
 
-[node name="DebugStarChainButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "星轨连锁 · 追光 / 吸金狂欢"
-
 [node name="DebugWeatherLightButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "天气光影 · 阳光 / 雨灯"
@@ -190,15 +190,11 @@ text = "命中顿帧 · 白色 / 淡红"
 
 [node name="DebugMotionVfxButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
-text = "动态表现 · 彩墨 / 残影 / 投弹"
+text = "动态表现 · 残影 / 投弹"
 
 [node name="DebugWoodenTrialButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "木头人挑战 · 60秒怪潮"
-
-[node name="DebugInkSurfButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "彩墨冲浪 · 冲刺吸墨震波"
 
 [node name="DebugTacticalEnemiesButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -278,7 +274,6 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWoodenTrialButton" to="." method="_launch_run" binds= [&"trial_wooden"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugHitstopButton" to="." method="_launch_run" binds= [&"hitstop"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugMotionVfxButton" to="." method="_launch_run" binds= [&"motion_vfx"]]
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugInkSurfButton" to="." method="_launch_run" binds= [&"ink_surf"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugTacticalEnemiesButton" to="." method="_launch_run" binds= [&"tactical_enemies"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugFanButton" to="." method="_launch_run" binds= [&"fan"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugBombButton" to="." method="_launch_run" binds= [&"bomb"]]
@@ -304,7 +299,6 @@ autowrap_mode = 3
 
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWeatherLightButton" to="." method="_launch_run" binds= [&"weather"]]
 
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugStarChainButton" to="." method="_launch_run" binds= [&"star_chain"]]
 
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWinterButton" to="." method="_launch_run" binds= [&"winter"]]
 
@@ -324,3 +318,4 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugBloodVortexButton" to="." method="_launch_run" binds= [&"blood_vortex"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugDrawSlashButton" to="." method="_launch_run" binds= [&"draw_slash"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugIceWaveButton" to="." method="_launch_run" binds= [&"ice_wave"]]
+[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugRestDraftButton" to="." method="_launch_run" binds= [&"rest_draft"]]

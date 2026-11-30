@@ -124,8 +124,8 @@ func _run() -> void :
 	spawner._on_boss_defeated()
 	await process_frame
 	_expect(game.rest_hub.visible and paused, "second-stage clear now opens rest instead of victory")
-	game.rest_hub._on_reward_pressed("max_hp")
-	game.rest_hub._on_next_pressed()
+	game.rest_hub.on_card_selected(game.rest_hub._offered[0])
+	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(spawner.stage == 3 and not paused and spawner.stage_boss_countdown > 0, "rest Next enters stage three with normal pressure and a final timer")
 

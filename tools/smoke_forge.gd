@@ -194,7 +194,7 @@ func _run() -> void:
 	var earned: int = forge.materials
 	forge.settle_stage()
 	expect(forge.materials == earned, "repeated settlement cannot pay twice")
-	game.rest_hub._on_reward_pressed("max_hp")
+	game.rest_hub.on_card_selected(game.rest_hub._offered[0])
 	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	expect(game.spawner.stage == 2 and not paused, "real rest choice continues the run")
@@ -268,7 +268,7 @@ func complete_stage_modals() -> void:
 			game.beast_powers.reward_claim.pressed.emit()
 			await frames()
 		elif is_instance_valid(game.rest_hub) and game.rest_hub.visible:
-			game.rest_hub._on_reward_pressed("max_hp")
+			game.rest_hub.on_card_selected(game.rest_hub._offered[0])
 			game.rest_hub.next_button.pressed.emit()
 			await create_timer(1.25).timeout
 			return

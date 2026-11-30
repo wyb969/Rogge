@@ -136,13 +136,11 @@ func _refresh_charge() -> void :
 	_charge_label.visible = false
 
 func clear_combat_effects() -> void :
-	if game.get("star_chain") != null: game.star_chain.clear_combat_effects()
 	if game.get("arcane_weapons") != null: game.arcane_weapons.clear_combat_effects()
 	if game.get("relic_weapons") != null: game.relic_weapons.clear_combat_effects()
 	if game.get("combat_feedback") != null and game.combat_feedback.impact_feedback != null:
 		game.combat_feedback.impact_feedback.clear_combat_effects()
 	if game.get("enemy_attacks")!=null: game.enemy_attacks.clear_combat_effects()
-	if game.get("ink_surf")!=null: game.ink_surf.clear_combat_effects()
 	if game.get("combat_feedback") != null and game.combat_feedback.death_stains != null:
 		game.combat_feedback.death_stains.reset()
 		game.combat_feedback.defeats.reset()

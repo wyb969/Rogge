@@ -140,6 +140,8 @@ func _run() -> void :
 	paused = false
 	game.pause_menu.visible = false
 
+	var full_pool: Array = game.pause_menu.upgrade_pool
+	game.pause_menu.upgrade_pool = game.pause_menu.upgrade_pool.filter(func(card): return card.id in ["gun_up","axe_up","circle_up"])
 	player.player_health = 40.0
 	spawner._on_boss_defeated()
 	await process_frame
@@ -149,17 +151,12 @@ func _run() -> void :
 	_expect(game.rest_hub != null and game.rest_hub.visible, "rest hub is open")
 	_expect(is_equal_approx(player.player_health, player.max_player_health), "rest fully heals")
 	_expect(game.rest_hub.next_button.disabled, "next stage starts locked")
-	var hp_before: float = player.max_player_health
-	game.rest_hub._on_reward_pressed("max_hp")
-	_expect(player.max_player_health == hp_before, "rest selection previews without applying max HP")
-	_expect(is_equal_approx(player.player_health, player.max_player_health), "max hp reward refills")
-	_expect( not game.rest_hub.next_button.disabled, "next stage unlocks after one selection")
-	var def_before: float = player.damage_reduction
-	game.rest_hub._on_reward_pressed("defense")
-	_expect(is_equal_approx(player.damage_reduction, def_before), "reselection previews without granting defense")
-	game.rest_hub._on_reward_pressed("max_hp")
-	game.rest_hub._on_next_pressed()
-	_expect(player.max_player_health > hp_before + 100 and is_equal_approx(player.damage_reduction, def_before), "confirm grants only the final selected max-HP reward")
+	var pick: String = game.rest_hub._offered[0]
+	var rank: int = game.equipment_panel.get_level(pick)
+	game.rest_hub.on_card_selected(pick)
+	_expect(game.equipment_panel.get_level(pick) == rank, "preview keeps current rank")
+	game.rest_hub.next_button.pressed.emit()
+	_expect(game.equipment_panel.get_level(pick) == rank + 1, "confirmed card grants one rank")
 	await create_timer(0.2).timeout
 	_expect(spawner.stage == 2, "next stage button starts stage 2, got %s" % spawner.stage)
 	_expect(advanced["stage"] == 2, "stage_advanced emitted 2")
@@ -227,15 +224,12 @@ func _run() -> void :
 	_expect(is_equal_approx(player.player_health, 100.0), "chip hits do not lifesteal")
 	player.notify_damage_dealt(40.0)
 	_expect(player.player_health > 100.0 and player.player_health <= 102.0, "lifesteal is small, hp=%s" % player.player_health)
+	game.pause_menu.upgrade_pool = full_pool
 	var pool_ids: = {}
 	for entry in game.pause_menu.upgrade_pool:
 		pool_ids[str(entry["id"])] = true
 	_expect(pool_ids.has("regen_up") and pool_ids.has("lifesteal_up"), "level-up pool has both cards")
-	var rest_ids: = {}
-	for btn in game.rest_hub._buttons:
-		rest_ids[str(btn.get_meta("reward_id"))] = true
-	_expect(rest_ids.has("regen_up") and rest_ids.has("lifesteal_up"), "rest hub offers regen and lifesteal")
-	_expect(pool_ids.has("shield_up") and rest_ids.has("shield_up"), "shield card is in level-up and rest")
+	_expect(pool_ids.has("shield_up"), "shared draft contains the shield")
 	player.hurt_lock = 0.0
 	player.player_health = 100.0
 	player.notify_enemy_killed()
@@ -274,8 +268,8 @@ func _run() -> void :
 	spawner._on_boss_defeated()
 	await process_frame
 	_expect( not victory["hit"] and game.rest_hub.visible, "second boss opens a third-stage rest gate")
-	game.rest_hub._on_reward_pressed("defense")
-	game.rest_hub._on_next_pressed()
+	game.rest_hub.on_card_selected(game.rest_hub._offered[0])
+	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(spawner.stage == 3 and not paused, "third-stage rest gate resumes combat")
 	spawner._on_boss_defeated()

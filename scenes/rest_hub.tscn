@@ -1,8 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/PasueMenu.tscn" id="2"]
 [ext_resource type="Script" uid="uid://c5203nupkxtuy" path="res://script/rest_hub.gd" id="1"]
 
-[node name="RestHub" type="CanvasLayer" unique_id=925022958]
+[node name="RestHub" unique_id=925022958 instance=ExtResource("2")]
 process_mode = 3
 layer = 125
 script = ExtResource("1")

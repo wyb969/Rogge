@@ -10,7 +10,7 @@
 [![Godot](https://img.shields.io/badge/Godot-4.7-478CBF?style=for-the-badge&logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![装备卡片](https://img.shields.io/badge/装备成长-锻造与觉醒-59C9A5?style=for-the-badge)](#装备图鉴)
 
-[开始一局](https://ybwangrogger.itch.io/rogue-white) · [技能等级与锻造](#技能等级与锻造) · [装备图鉴](#装备图鉴) · [彩墨冲浪](#彩墨冲浪) · [新怪物与攻击方式](#新怪物与攻击方式) · [四神兽与祝福](#四神兽与祝福) · [运行项目](#运行项目)
+[开始一局](https://ybwangrogger.itch.io/rogue-white) · [技能等级与锻造](#技能等级与锻造) · [装备图鉴](#装备图鉴) · [新怪物与攻击方式](#新怪物与攻击方式) · [四神兽与祝福](#四神兽与祝福) · [运行项目](#运行项目)
 
 <img src="docs/screenshots/bosses-20261119/tide-charge.png" alt="第三关潮汐巨象锁定冲锋方向，红色预警穿过玩家所在的位置" width="1066">
 
@@ -50,26 +50,11 @@
 **清怪 → 拾币升级 → 三选一卡 → 叠出构筑 → 挑战 Boss → 带着祝福进入下一关。**
 
 - **每次开局都有变化。** 关卡主力怪主题、升级选项，以及晴、阴、雨、雪与昼夜变化；还有刮风和冰面环境。地面沿用分关配色；晴天斜射光束与轮廓影，雨天玩家灯照亮身边；雪天地面覆雪，行走留下脚印，冲刺划出雪沟。
-- **冲刺是进攻的一部分。** 躲开预警、穿过包围；冲刺掠过新鲜彩墨还能蓄出击退震波，装备踏风徽记后再追加风压。
+- **冲刺是进攻的一部分。** 躲开预警、穿过包围，装备踏风徽记后还可在冲刺终点释放风压。
 - **奖励也有意外。** 追逐掉宝的小怪、击败宝藏守卫触发老虎机强化，还可能遇到留下金币或回血球的流星雨。
 - **六个主线关卡，逐步升级的挑战。** 从冲锋 Boss、挥剑骑士，到四种属性神兽，再到力量、速度与原地抵挡一分钟怪潮的木头人试炼。
-- **追光赢得一段吸金狂欢。** 击杀蓄满星轨后，8秒内依次触碰三颗亮星；完成获得额外经验和5秒附近金币磁吸，超时不扣已有奖励。
+- **关后选一张技能卡。** 从当前升级池抽三张，可用本局剩余的重抽机会换一组。确认后获得所选技能并进入下一关。
 - **拾取也能越玩越热。** 连续拾币会升高音调，经验条点燃 COMBO；配上短促枪声、局部光影和 8-bit 配乐。
-
-## 彩墨冲浪
-
-**清怪留下墨迹 → 冲刺掠过 3 处新鲜墨迹 → 在冲刺终点释放伤害与击退震波。**
-
-这项能力默认开启，不占装备位，也不增加按键。脚下三格显示充能，满额后的震波冷却 6 秒；部分充能可留到下次冲刺。你可以选择安全撤离，也可以抓住倒地墨迹的短暂窗口，冲向下一次反击。
-
-荧光泼溅按怪种固定配色，沿受力方向飞散、落地，约 2 秒后淡出。冲刺吸收的是新鲜墨迹，同一处只会收取一次。
-
-<details>
-<summary><strong>看一眼泼溅方向与飞散动画</strong></summary>
-
-![定向飞散的彩墨泼溅演示](docs/screenshots/ink-splash-motion.gif)
-
-</details>
 
 ## 新怪物与攻击方式
 
@@ -90,7 +75,7 @@
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/tactical-enemies-attacks.png" alt="刃螳挥砍、回旋飞刃与孢子炮击的实际攻击画面"><br><strong>看懂新攻击，选择反击路线</strong><br>三种新支援怪：斩击、回旋与落点炮击。</td>
-    <td width="50%"><img src="docs/screenshots/ink-surf-browser-desktop.png" alt="真实怪潮战斗中的荧光墨迹与自动火力"><br><strong>倒地墨迹，也能变成进攻资源</strong><br>沿着清怪路线冲刺，蓄出彩墨震波。</td>
+    <td width="50%"><img src="docs/screenshots/ink-surf-browser-desktop.png" alt="真实怪潮战斗中的荧光墨迹与自动火力"><br><strong>怪潮中的自动火力</strong><br>留意怪群间隙，冲刺穿出包围。</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/boss-rush.png" alt="第一关 Boss 的冲锋路径、危险边界与阶段提示"><br><strong>读懂冲锋，再抓反击窗口</strong><br>第一关 Boss：预警、冲刺与硬直节奏。</td>
@@ -183,7 +168,7 @@
 
 - [当前开发交接与验证范围](docs/AI_HANDOFF.md)
 - [发布与打包流程](docs/ITCH_PUBLISH.md)
-- [新怪物设计](docs/tactical-enemies.md) · [彩墨冲浪](docs/ink-surf.md) · [双装备组合](docs/equipment-combos.md)
+- [新怪物设计](docs/tactical-enemies.md) · [双装备组合](docs/equipment-combos.md)
 
 恢复过程、资源转换限制和验证结果保存在：
 

@@ -114,7 +114,7 @@ func _run() -> void :
 		game.beast_powers.reward_claim.pressed.emit()
 		await process_frame
 		_expect(game.beast_powers.unlocked.has(2) and game.rest_hub.visible, "duo clear grants Gale Gather once and opens rest")
-		game.rest_hub._on_reward_pressed("max_hp")
+		game.rest_hub.on_card_selected(game.rest_hub._offered[0])
 		game.rest_hub.next_button.pressed.emit()
 		await create_timer(1.25).timeout
 		_expect(game.spawner.stage == 6 and not paused, "duo encounter advances into stage six normally")

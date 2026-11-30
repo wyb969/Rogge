@@ -352,7 +352,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		await load_new_game()
 	game.diagnostic_mode = str(mode) if mode != &"" else "normal"
 	game.player.set_hero(hero_index if mode == &"" else 0)
-	start_game(_rolled_start or mode == &"forge")
+	start_game(_rolled_start or mode in [&"forge", &"rest_draft"])
 	if mode == &"":
 		game._on_upgrade_selected(HEROES.START_CARDS[hero_index],0)
 		for id in opening.get("cards", []):
@@ -360,6 +360,10 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"rest_draft":
+			game._on_upgrade_selected("axe_up", 0)
+			game.spawner._rest_open = true
+			game._open_rest_hub()
 		&"forge":
 			game.spawner.stop_run()
 			var practice_levels := {"axe_up":3,"gun_up":1,"drone_up":1,"bomb":1,"speed_up":2,"regen_up":1,"pickup_up":1,"ice_wave":6,"critical_glasses":8}
@@ -390,8 +394,6 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.prepare_motion_vfx_debug()
 		&"tactical_enemies":
 			game.prepare_tactical_enemy_debug()
-		&"ink_surf":
-			game.prepare_ink_surf_debug()
 		&"juice":
 			game.prepare_feedback_debug()
 		&"lighting":
@@ -408,8 +410,6 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.prepare_treasure_debug_run()
 		&"lightning":
 			game.prepare_lightning_debug_run()
-		&"star_chain":
-			game.prepare_star_chain_debug()
 		&"minefield":
 			game.prepare_weather_debug()
 			game.weather.set_preview(1,0)

@@ -125,14 +125,15 @@ func _run() -> void:
 	_isolate()
 	game._on_upgrade_selected("pickup_up")
 	game._on_upgrade_selected("speed_up")
+	game.pause_menu.upgrade_pool = game.pause_menu.upgrade_pool.filter(func(card): return card.id in ["regen_up","gun_up","axe_up"])
 	game.spawner._on_boss_defeated()
 	await process_frame
 	var hub: Node = game.rest_hub
-	hub._on_reward_pressed("regen_up")
+	hub.on_card_selected("regen_up")
 	_expect(not game.growth_combo_active and game.player.regen_level == 0, "selecting an unconfirmed rest reward cannot activate a set")
-	hub._on_next_pressed()
+	hub.next_button.pressed.emit()
 	_expect(game.spawner.stage == 2 and game.growth_combo_active and game.player.regen_level == 1 and game.equipment_panel.get_level("regen_up") == 1 and is_equal_approx(game.player.effective_move_speed(), 144), "a real boss-rest regeneration reward equips the missing card and completes the set for the next stage")
-	hub._on_next_pressed()
+	hub.next_button.pressed.emit()
 	_expect(game.player.regen_level == 1 and game.equipment_panel.get_level("regen_up") == 1, "duplicate rest confirmation cannot stack the card or set")
 	for difficulty in [0, 1, 2]:
 		settings.difficulty = difficulty

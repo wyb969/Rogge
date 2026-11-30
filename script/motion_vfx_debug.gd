@@ -1,6 +1,6 @@
 extends Node
 
-# Opt-in presentation sandbox. Uses the real bomb, mortar and Ink Surf controllers.
+# Opt-in presentation sandbox. Uses the real bomb and mortar controllers.
 var game: Node
 var target: Node2D
 var bomber: Node2D
@@ -24,8 +24,6 @@ func _ready() -> void:
 		game.get_node(path).process_mode = Node.PROCESS_MODE_DISABLED
 	game._on_upgrade_selected("bomb")
 	game.bomb_controller._cooldown = 99999
-	game.ink_surf.enable_debug_training()
-	game.ink_surf.charge = 1
 	target = _actor("Enemy_1", Vector2(145,10))
 	bomber = _actor("SporeBomber", Vector2(-195,-30))
 	bomber.projectile_damage = 0 # Harmless practice; normal presets retain real damage.
@@ -36,7 +34,7 @@ func _ready() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_panel)
 	var caption := Label.new()
-	caption.text = L10n.text("纵向移动看彩墨 · 冲刺看残影\n左侧敌方投弹 / 右侧玩家投弹（无伤练习）")
+	caption.text = L10n.text("冲刺看残影\n左侧敌方投弹 / 右侧玩家投弹（无伤练习）")
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.add_theme_color_override("font_color",GamePalette.UI_TEXT)
@@ -92,8 +90,6 @@ func _process(delta: float) -> void:
 	if not _running or get_tree().paused or not game.variety._battle_active(): return
 	_left -= delta
 	if _left <= 0: replay()
-	if game.ink_surf.charge == 0 and game.ink_surf.cooldown <= 0 and not game.player.dashing:
-		game.ink_surf.charge = 1
 
 func owns_pointer(point: Vector2) -> bool:
 	return _running and (replay_button.get_global_rect().has_point(point) or dash_button.get_global_rect().has_point(point))

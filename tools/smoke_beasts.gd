@@ -132,7 +132,7 @@ func _run() -> void :
 			await process_frame
 		if stage_num < latest:
 			_expect(game.rest_hub.visible and paused, "blessing leads into rest before next stage")
-			game.rest_hub._on_reward_pressed("max_hp")
+			game.rest_hub.on_card_selected(game.rest_hub._offered[0])
 			game.rest_hub.next_button.pressed.emit()
 			await create_timer(1.25).timeout
 			_expect(spawner.stage == stage_num + 1 and not paused, "normal route advances to the next guardian stage")

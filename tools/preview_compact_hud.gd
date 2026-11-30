@@ -11,8 +11,6 @@ func _ready() -> void:
 		g.spawner.timer.stop()
 		g.spawner.get_node("Elite").stop()
 		g.variety.notify(L10n.text("宝囊精出现！追上它获得经验和重抽次数"))
-		g.star_chain.fever_left=1.3
-		g.star_chain._update_hud()
 		get_tree().paused=true
 		for size in [Vector2i(900,600),Vector2i(390,844),Vector2i(320,568),Vector2i(844,390)]:
 			get_window().size=size
@@ -22,7 +20,6 @@ func _ready() -> void:
 				assert(button.text.is_empty() and button.icon!=null and not button.tooltip_text.is_empty())
 				assert(not button.get_global_rect().intersects(g.spawner._stage_label.get_global_rect()))
 			assert(not g.variety._notice.is_visible_in_tree())
-			assert(not g.star_chain._bar.is_visible_in_tree() and g.star_chain._label.text=="1.3")
 		g.spawner.stage=5
 		g.spawner.spawn_boss()
 		get_window().size=Vector2i(390,844)

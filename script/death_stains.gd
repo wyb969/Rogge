@@ -213,28 +213,6 @@ func _hide_stamp(index: int) -> void:
 	for part in PARTS_PER_STAIN:
 		multimesh.set_instance_color(index*PARTS_PER_STAIN+part,Color.TRANSPARENT)
 
-# Only the dash mechanic calls this bounded sweep; stationary movement cannot harvest ink.
-func consume_along_segment(from: Vector2, to: Vector2, limit: int) -> int:
-	if limit<=0 or get_tree().paused: return 0
-	var collected := 0
-	var a := to_local(from)
-	var b := to_local(to)
-	for i in MAX_STAINS:
-		var stamp := stamps[i]
-		if stamp.age<AIR_SECONDS or stamp.age>HOLD_SECONDS: continue
-		var closest := Geometry2D.get_closest_point_to_segment(stamp.at,a,b)
-		if stamp.at.distance_squared_to(closest)>24.0*24.0: continue
-		stamp.age = LIFETIME
-		_hide_stamp(i)
-		active_count -= 1
-		collected += 1
-		if collected>=limit: break
-	if active_count==0:
-		_next = 0
-		multimesh.visible_instance_count = 0
-		set_process(false)
-	return collected
-
 var _wall_stamp := 0
 
 func _process(_delta: float) -> void:

@@ -4,8 +4,6 @@ var _next_target := false
 
 func _ready() -> void:
 	super._ready()
-	game.ink_surf.debug_training = false
-	game.ink_surf.clear_combat_effects()
 	bomber.set_elite_status()
 	_panel.get_child(0).text = L10n.text("命中：白闪 + 短顿帧 · 受伤：淡红 + 较强顿帧\n按钮走真实伤害流程；左侧精英 / 右侧普通怪")
 	replay_button.pressed.disconnect(replay)

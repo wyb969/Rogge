@@ -77,7 +77,7 @@ func _run() -> void:
 	var wall_shape := CollisionShape2D.new()
 	wall_shape.shape = box
 	wall.add_child(wall_shape)
-	wall.collision_layer = 8
+	wall.collision_layer = 16
 	wall.collision_mask = 0
 	g.add_child(wall)
 	wall.global_position = outer.global_position + Vector2(-13,0)

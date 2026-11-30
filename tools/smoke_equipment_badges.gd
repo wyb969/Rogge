@@ -68,7 +68,7 @@ func _check_rank_hud(game: Node) -> void:
 		var timer: Control = game.spawner.get_node("UI/HBoxContainer/Second")
 		_expect(absf(game.level_manager.label.get_global_rect().position.x-left)<2 and absf(game.weather._caption.position.x-left)<2, "left text shares its outer edge")
 		_expect(absf(timer.get_global_rect().end.x-right)<2 and absf(timer.get_global_rect().get_center().y-game.spawner._stage_label.get_global_rect().get_center().y)<2, "visible clock digits align with the stage row")
-		for item: Control in [label,panel._growth_label,panel._arsenal_label,game.star_chain._label,game.trials._clock]:
+		for item: Control in [label,panel._growth_label,panel._arsenal_label,game.trials._clock]:
 			_expect(absf(item.get_global_rect().end.x-right)<2, "painted right edge matches left margin: "+str(item.name))
 		_expect(absf(label.get_global_rect().get_center().y-icon_frame.get_global_rect().get_center().y)<1, "rank and icon centers match")
 	paused = true

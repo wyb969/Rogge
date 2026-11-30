@@ -99,7 +99,7 @@ _data = {
 }
 
 [node name="DinoEnemy" type="CharacterBody2D" unique_id=2093337717]
-collision_layer = 8
+collision_layer = 24
 collision_mask = 14
 motion_mode = 1
 script = ExtResource("1")

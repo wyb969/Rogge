@@ -211,7 +211,7 @@ func _display_options(excluded: Array) -> void :
 		h_box_container.remove_child(child)
 		child.free()
 
-	var drawn: = _draw_upgrades(DRAW_COUNT, excluded)
+	var drawn: Array = _draft_source()._draw_upgrades(DRAW_COUNT, excluded)
 	_offered.clear()
 	pending_quality.clear()
 	var game := _get_game()
@@ -233,6 +233,9 @@ func reset_draft() -> void :
 	_offered.clear()
 	_refresh_reroll()
 
+func _draft_source() -> Node:
+	return self
+
 func grant_reroll() -> bool:
 	if rerolls >= MAX_REROLLS: return false
 	rerolls += 1
@@ -241,17 +244,17 @@ func grant_reroll() -> bool:
 
 func _refresh_reroll() -> void :
 	if reroll_button == null: return
-	reroll_button.text = L10n.text("换一组 · 剩余 %d 次") % rerolls
-	reroll_button.disabled = rerolls <= 0
+	reroll_button.text = L10n.text("换一组 · 剩余 %d 次") % _draft_source().rerolls
+	reroll_button.disabled = _draft_source().rerolls <= 0
 	reroll_button.tooltip_text = L10n.text("每局 2 次，击败宝囊精补充；最多储存 3 次")
 
 func _on_reroll() -> void :
-	if not visible or not get_tree().paused or rerolls <= 0: return
-	rerolls -= 1
+	if not visible or not get_tree().paused or _draft_source().rerolls <= 0: return
+	_draft_source().rerolls -= 1
 	var previous: = _offered.duplicate()
 	_display_options(previous)
 	AudioManager.play_pickup()
-	RunDiagnostics.mark("card_reroll", {"remaining": rerolls})
+	RunDiagnostics.mark("card_reroll", {"remaining": _draft_source().rerolls})
 
 func _fit_cards() -> void:
 	_fit_pending = false

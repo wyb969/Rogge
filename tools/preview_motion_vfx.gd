@@ -37,7 +37,6 @@ func _tick() -> void:
 	if _pressed(KEY_F4): Engine.physics_ticks_per_second = 30 if Engine.physics_ticks_per_second == 60 else 60
 	if _pressed(KEY_F6): game.player.reset_dash()
 	var player: Node = game.player
-	var hud: Node2D = player.get_node("InkFootHud")
 	var tr := get_viewport().get_final_transform()
 	var arc_samples: Array = []
 	for bomb in game.bomb_controller._bombs:
@@ -50,7 +49,6 @@ func _tick() -> void:
 		var age := ARC.render_age(slot.previous_age,slot.age)
 		var at := ARC.position_at(slot.origin,slot.target,age-0.25,0.85,45)
 		arc_samples.append({"kind":"enemy","age":slot.age,"visual_age":age,"x":at.x,"y":at.y})
-	var offset: Vector2 = game.ink_surf._caption.global_position-player.global_position
 	var stick: Control = main.mobile_controls.stick_base
 	var data := {
 		"mode":str(main._test_mode),"debug_page":main.debug_page.visible,"menu":main.menu_page.visible,
@@ -58,7 +56,6 @@ func _tick() -> void:
 		"preset":_rect(main.debug_page.get_node("VBoxContainer/DebugMotionVfxButton")),
 		"home":_rect(main.fullscreen_toggle.home_button),
 		"position":[player.global_position.x,player.global_position.y],
-		"hud_offset":[offset.x,offset.y],"hud_visible":hud.visible,"caption":game.ink_surf._caption.text,
 		"dashing":player.dashing,"direction":[player.dash_direction.x,player.dash_direction.y],
 		"ghosts":game.combat_feedback.ghosts.size(),"bomb_rank":game.bomb_controller.level,
 		"canvas":[get_tree().root.size.x,get_tree().root.size.y],"physics_hz":Engine.physics_ticks_per_second,

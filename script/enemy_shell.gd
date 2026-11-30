@@ -110,7 +110,11 @@ var _move_effort: float = 0.0
 var _art_deformed := false
 var _hit_squash: float = 0.0
 
+const CROWD_LAYER := 5
+
 func _ready() -> void :
+	# Weapons and the player still see the full body on the enemy layer.
+	add_collision_exception_with($CrowdCore)
 	set_process(false)
 	queue_redraw()
 	_apply_body_scale()
@@ -427,6 +431,9 @@ func _physics_process(delta: float) -> void :
 	_apply_crowd_motion(delta)
 	var start := global_position
 	var collision = move_and_collide(velocity * delta)
+	if collision and collision.get_collider() is StaticBody2D:
+		var tangent := collision.get_remainder().slide(collision.get_normal())
+		if not tangent.is_zero_approx(): move_and_collide(tangent)
 	var travel := global_position - start
 	if collision:
 		if collision.get_collider() is CharacterBody2D:
@@ -1159,8 +1166,8 @@ func pocket_launch(big: bool) -> bool:
 	if not _ordinary_theme_target() or pocket_rolling or ghost_bound or blade_ice != null or blood_vortex_source != null: return false
 	_cancel_controlled_attack()
 	clear_terrain_impulse()
-	pocket_enemy_mask = get_collision_mask_value(4)
-	set_collision_mask_value(4,false)
+	pocket_enemy_mask = get_collision_mask_value(CROWD_LAYER)
+	set_collision_mask_value(CROWD_LAYER,false)
 	pocket_rolling = true
 	pocket_big = big
 	pocket_sprite_visible = sprite_2d.visible
@@ -1171,7 +1178,7 @@ func pocket_launch(big: bool) -> bool:
 func pocket_land() -> void:
 	if not pocket_rolling: return
 	pocket_rolling = false
-	set_collision_mask_value(4,pocket_enemy_mask)
+	set_collision_mask_value(CROWD_LAYER,pocket_enemy_mask)
 	pocket_big = false
 	sprite_2d.visible = pocket_sprite_visible
 	_apply_body_scale()

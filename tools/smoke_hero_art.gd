@@ -194,7 +194,14 @@ func _run() -> void:
 		check(poses.sprite.material == null and poses.sprite.modulate == Color.WHITE, "native palette " + spec[1])
 		check(poses.sprite.texture.resource_path.ends_with("/%s/poses.png" % spec[1]),"boss skin "+spec[1])
 		var neutral := poses.clips.get_frame_texture(&"idle", 0) as AtlasTexture
-		check(neutral.region.size == Vector2(144, 144), "fine source frame " + spec[1])
+		# Source density can change without scaling the actor or shifting the foot locator.
+		var design := {"lizard":Vector2(3.55,65), "knight":Vector2(3.05,62), "guardian":Vector2(0.85,10)}
+		var expected: Vector2 = design.get(spec[1], Vector2(2.3,45) if spec[2] == 5 else Vector2(3.05,57))
+		var size: Vector2 = neutral.region.size
+		check(size.x == size.y and size * 4 == neutral.atlas.get_size(), "4x4 packed boss cells " + spec[1])
+		check(is_equal_approx(size.y * poses.sprite.scale.y, 48.0 * expected.x), "body extent " + spec[1])
+		check(is_equal_approx((poses.sprite.offset.y + size.y * 21.0/48.0) * poses.sprite.scale.y, expected.y), "foot locator " + spec[1])
+		check(absf(poses.sprite.global_scale.x - 5.0/3.0) < 0.04, "pixel density matches heroes " + spec[1])
 		for action in poses.clips.get_animation_names():
 			for frame in poses.clips.get_frame_count(action):
 				var tile := poses.clips.get_frame_texture(action, frame) as AtlasTexture

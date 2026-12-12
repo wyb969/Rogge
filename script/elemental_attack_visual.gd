@@ -1,6 +1,7 @@
 extends Node2D
 
 
+const DANGER_ART := preload("res://script/danger_art.gd")
 const MAX_SHAPES: = 5
 const MAX_DRAW_CALLS: = 112
 const RED: = preload("res://script/visual_style.gd").DANGER
@@ -9,6 +10,7 @@ const PALETTE: = [GamePalette.ENEMY_RED, GamePalette.ENEMY_ORANGE, GamePalette.T
 var geometry: Array[Dictionary] = []
 var element: = 0
 var active: = false
+var warning_progress := 0.0
 var mode: = "area"
 var age: = 0.0
 var duration: = 0.3
@@ -24,7 +26,7 @@ func _ready() -> void :
 	add_to_group("elemental_attack_visual")
 	top_level = true
 	global_transform = Transform2D.IDENTITY
-	z_index = 4
+	z_index = 3
 	_rng.randomize()
 	clear()
 
@@ -37,7 +39,7 @@ func prepare(kind: int, shapes: Array[Dictionary], attack_mode: String = "area")
 	for shape in geometry:
 		var item: = {"outline": PackedVector2Array(), "fill": PackedVector2Array(), "bolts": []}
 		if shape.kind == "lane":
-			item.fill = _capsule(shape.a, shape.b, shape.width)
+			item.fill = DANGER_ART.capsule_points(shape.a, shape.b, shape.width, 12)
 			item.outline = item.fill.duplicate()
 			item.outline.append(item.outline[0])
 
@@ -55,8 +57,17 @@ func prepare(kind: int, shapes: Array[Dictionary], attack_mode: String = "area")
 	visible = not geometry.is_empty()
 	queue_redraw()
 
+# The parent drives this from its physics countdown. Pauses and controls
+# cannot advance the cue independently. Geometry stays fixed until release.
+func set_warning_progress(value: float) -> void:
+	if active or geometry.is_empty(): return
+	var before := floori(warning_progress * 24.0)
+	warning_progress = clampf(value, 0.0, 1.0)
+	if before != floori(warning_progress * 24.0): queue_redraw()
+
 func activate(seconds: float) -> void :
 	active = true
+	warning_progress = 1.0
 
 	z_index = 6 if mode == "dive" else 4
 	age = 0
@@ -72,7 +83,8 @@ func set_dive_segment(before: Vector2, after: Vector2) -> void :
 
 func clear() -> void :
 	active = false
-	z_index = 4
+	warning_progress = 0.0
+	z_index = 3
 	age = 0
 	geometry.clear()
 	_detail.clear()
@@ -88,25 +100,25 @@ func _process(delta: float) -> void :
 		_redraw_left = 1.0 / 30.0
 		queue_redraw()
 
-func _capsule(a: Vector2, b: Vector2, radius: float) -> PackedVector2Array:
-	var points: = PackedVector2Array()
-	var angle: = (b - a).angle()
-	for i in 13:
-		points.append(b + Vector2.from_angle(angle - PI * 0.5 + PI * i / 12) * radius)
-	for i in 13:
-		points.append(a + Vector2.from_angle(angle + PI * 0.5 + PI * i / 12) * radius)
-	return points
-
 func _draw() -> void :
 	draw_calls_last = 0
 	if geometry.is_empty(): return
+	if not active:
+		var compact := geometry.size() >= 3
+		for i in geometry.size():
+			var shape := geometry[i]
+			if shape.kind == "lane":
+				var detail := _detail[i]
+				draw_calls_last += DANGER_ART.sweep(self, detail.fill, detail.outline, shape.a, shape.b, shape.width, warning_progress, true, compact)
+			else:
+				draw_calls_last += DANGER_ART.circle(self, shape.center, shape.radius, warning_progress, shape.get("inner",0.0))
+		return
 	var tint: Color = PALETTE[element]
 	var edge: = RED
 
-	var guidance: = active and mode != "area"
+	var guidance: = mode != "area"
 	for index in geometry.size():
-		_footprint(geometry[index], _detail[index], edge, 0.035 if guidance else (0.12 if active else 0.09), guidance)
-	if not active: return
+		_footprint(geometry[index], _detail[index], edge, 0.035 if guidance else 0.12, guidance)
 	if mode == "projectile": return
 	if mode == "dive":
 		_draw_dive(tint)

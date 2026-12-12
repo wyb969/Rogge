@@ -32,6 +32,11 @@ const progress = document.querySelector('progress');
 const zh = navigator.language.startsWith('zh') || new URLSearchParams(location.search).has('zh');
 if (zh) config.args.push('--','--zh');
 else { document.documentElement.lang = 'en'; label.textContent = 'Loading…'; }
+const practice = new URLSearchParams(location.search).get('practice');
+if (['monsters','knight','tide'].includes(practice)) {
+  if (!config.args.includes('--')) config.args.push('--');
+  config.args.push('--practice-' + practice);
+}
 function failed(error) {
   label.textContent = String(error);
   progress.hidden = true;

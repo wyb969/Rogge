@@ -137,8 +137,8 @@ func _build_ui() -> void :
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_box)
 
-	_box.add_child(_label(L10n.text("设置  Settings"), 28, true))
-	_box.add_child(_label(L10n.text("语言"), 16, false))
+	_box.add_child(_label("设置  Settings", 28, true))
+	_box.add_child(_label("语言", 16, false))
 	var languages := HBoxContainer.new()
 	languages.name = "LanguagePicker"
 	var language_group := ButtonGroup.new()
@@ -156,51 +156,51 @@ func _build_ui() -> void :
 		languages.add_child(choice)
 		language_buttons.append(choice)
 	_box.add_child(languages)
-	_box.add_child(_label(L10n.text("音量  Volume"), 16, false))
+	_box.add_child(_label("音量  Volume", 16, false))
 	volume_slider = _slider(0.0, 1.0, 0.01)
 	volume_slider.value_changed.connect(_on_volume)
 	volume_slider.drag_ended.connect(_on_volume_released)
 	_box.add_child(volume_slider)
 	volume_value = _label("100%", 14, false)
 	_box.add_child(volume_value)
-	_box.add_child(_label(L10n.text("背景音乐  Music"), 16, false))
+	_box.add_child(_label("背景音乐  Music", 16, false))
 	music_slider = _slider(0, 1, 0.01)
 	music_slider.name = "MusicVolume"
 	music_slider.value_changed.connect( func(value: float): SettingsStore.set_music_linear(value))
 	_box.add_child(music_slider)
-	_box.add_child(_label(L10n.text("游戏音效  Sound effects"), 16, false))
+	_box.add_child(_label("游戏音效  Sound effects", 16, false))
 	sfx_slider = _slider(0, 1, 0.01)
 	sfx_slider.name = "SfxVolume"
 	sfx_slider.value_changed.connect( func(value: float): SettingsStore.set_sfx_linear(value))
 	_box.add_child(sfx_slider)
-	_box.add_child(_label(L10n.text("环境音  Weather ambience"), 16, false))
+	_box.add_child(_label("环境音  Weather ambience", 16, false))
 	ambience_slider = _slider(0, 1, 0.01)
 	ambience_slider.name = "AmbienceVolume"
 	ambience_slider.value_changed.connect( func(value: float): SettingsStore.set_ambience_linear(value))
 	_box.add_child(ambience_slider)
 
-	_box.add_child(_label(L10n.text("按键大小  Button size"), 16, false))
+	_box.add_child(_label("按键大小  Button size", 16, false))
 	size_slider = _slider(SIZE_MIN, SIZE_MAX, 0.05)
 	size_slider.value_changed.connect(_on_size)
 	_box.add_child(size_slider)
 
-	_box.add_child(_label(L10n.text("透明度  Opacity"), 16, false))
+	_box.add_child(_label("透明度  Opacity", 16, false))
 	opacity_slider = _slider(0.25, 1.0, 0.05)
 	opacity_slider.value_changed.connect(_on_opacity)
 	_box.add_child(opacity_slider)
-	_box.add_child(_label(L10n.text("镜头震动  Camera shake"), 16, false))
+	_box.add_child(_label("镜头震动  Camera shake", 16, false))
 	shake_slider = _slider(0.0, 1.0, 0.05)
 	shake_slider.name = "CameraShake"
-	shake_slider.tooltip_text = L10n.text("控制镜头震动和移动惯性；0 关闭额外动效")
+	shake_slider.tooltip_text = "控制镜头震动和移动惯性；0 关闭额外动效"
 	shake_slider.value_changed.connect( func(value: float): SettingsStore.set_camera_shake(value))
 	_box.add_child(shake_slider)
-	_box.add_child(_label(L10n.text("天气特效  Weather FX"), 16, false))
+	_box.add_child(_label("天气特效  Weather FX", 16, false))
 	weather_slider = _slider(0, 1, 0.05)
 	weather_slider.name = "WeatherIntensity"
 	weather_slider.value_changed.connect( func(value: float): SettingsStore.set_weather_intensity(value))
 	_box.add_child(weather_slider)
 
-	_box.add_child(_label(L10n.text("难度  Difficulty"), 16, false))
+	_box.add_child(_label("难度  Difficulty", 16, false))
 	difficulty_button = Button.new()
 	difficulty_button.name = "DifficultyPicker"
 	difficulty_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -232,12 +232,12 @@ func _build_ui() -> void :
 	difficulty_description.name = "DifficultyDescription"
 	_box.add_child(difficulty_description)
 
-	hint_label = _label(L10n.text("拖动摇杆和冲刺键   Drag stick and DASH"), 14, false)
+	hint_label = _label("拖动摇杆和冲刺键   Drag stick and DASH", 14, false)
 	outer.add_child(hint_label)
 
 	back_button = Button.new()
 	back_button.name = "BackButton"
-	back_button.text = L10n.text("返回  Back")
+	back_button.text = "返回  Back"
 	back_button.custom_minimum_size = Vector2(0, 52)
 	_style_action(back_button)
 	back_button.pressed.connect(close_page)

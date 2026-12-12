@@ -11,9 +11,10 @@ const SLASH_HALF_ANGLE := 0.72
 const MORTAR_RADIUS := 44.0
 const BLADE_SPEED := 145.0
 const BLADE_RADIUS := 12.0
-const DANGER := GamePalette.ENEMY_RED
-const EDGE := GamePalette.TELEGRAPH_EDGE
-const INK := GamePalette.INK
+const WARNINGS := preload("res://script/danger_art.gd")
+const CUES := preload("res://script/enemy_cues.gd")
+const MORTAR_HOLD := 0.25
+const IMPACT_SECONDS := 0.18
 class Slot:
 	extends RefCounted
 	var active := false
@@ -37,21 +38,21 @@ var cancelled := 0
 var attempted_hits := 0
 var _running := false
 var _generation := 0
-var _sector := PackedVector2Array()
-var _border := PackedVector2Array()
-var _blade := PackedVector2Array([Vector2(-9,-7),Vector2(1,-4),Vector2(10,-8),Vector2(6,2),Vector2(-1,7),Vector2(-4,0)])
+var _telegraphs := Node2D.new()
 var _warn_audio: AudioStreamPlayer
 var _impact_audio: AudioStreamPlayer
 var _last_warning := -1000
 @onready var game: Node = get_parent()
 
 func _ready() -> void:
-	z_index = 7
+	z_index = 13
+	# Share one ground canvas. Warnings go below the player's silhouette,
+	# while projectiles and impact sprites stay above the player.
+	_telegraphs.z_as_relative = false
+	_telegraphs.z_index = 3
+	_telegraphs.draw.connect(_draw_telegraphs)
+	add_child(_telegraphs)
 	for _i in MAX_ATTACKS: slots.append(Slot.new())
-	_sector.append(Vector2.ZERO)
-	for i in 19: _sector.append(Vector2.from_angle(lerpf(-SLASH_HALF_ANGLE,SLASH_HALF_ANGLE,float(i)/18.0))*SLASH_RADIUS)
-	_border = _sector.duplicate()
-	_border.append(Vector2.ZERO)
 	_warn_audio = AudioStreamPlayer.new()
 	_warn_audio.stream = preload("res://assest/sounds/trial_lock.wav")
 	_warn_audio.volume_db = -24
@@ -84,7 +85,7 @@ func clear_combat_effects() -> void:
 	if _impact_audio!=null: _impact_audio.stop()
 	set_physics_process(false)
 	set_process(false)
-	queue_redraw()
+	_refresh_visuals()
 
 func cast(actor: Node2D, kind: StringName) -> Slot:
 	if not _running or not CAPS.has(kind) or not game.variety._battle_active() or not _source_ready(actor): return null
@@ -107,7 +108,7 @@ func cast(actor: Node2D, kind: StringName) -> Slot:
 	if kind==&"boomerang": free.target = free.origin+free.heading*clampf(direction.length()+45.0,140.0,210.0)
 	free.leg = free.origin.distance_to(free.target)/BLADE_SPEED
 	free.windup = 1.1 if kind==&"mortar" else 0.75
-	free.duration = free.windup+(free.leg*2 if kind==&"boomerang" else 0.18)
+	free.duration = free.windup+(free.leg*2 if kind==&"boomerang" else IMPACT_SECONDS)
 	free.age = 0
 	free.previous_age = 0
 	free.damage = actor.projectile_damage
@@ -120,7 +121,7 @@ func cast(actor: Node2D, kind: StringName) -> Slot:
 		_warn_audio.play()
 	set_physics_process(true)
 	set_process(true)
-	queue_redraw()
+	_refresh_visuals()
 	return free
 
 func _source_ready(actor: Node2D) -> bool:
@@ -131,7 +132,7 @@ func cancel(slot: Slot, owner_actor: Node2D) -> void:
 		slot.active = false
 		slot.source = null
 		cancelled += 1
-		queue_redraw()
+		_refresh_visuals()
 
 static func blade_position(slot: Slot, age: float) -> Vector2:
 	var t := clampf((age-slot.windup)/maxf(slot.leg,0.001),0,2)
@@ -181,59 +182,76 @@ func _physics_process(delta: float) -> void:
 			slot.active = false
 			slot.source = null
 		else: active = true
-	queue_redraw()
+	_refresh_visuals()
 	if not active:
 		set_physics_process(false)
 		set_process(false)
 
 func _process(_delta: float) -> void:
-	if not get_tree().paused: queue_redraw()
+	if not get_tree().paused: _refresh_visuals()
+
+func _refresh_visuals() -> void:
+	_telegraphs.queue_redraw()
+	queue_redraw()
+
+func _draw_telegraphs() -> void:
+	for slot in slots:
+		if not slot.active: continue
+		var warning := slot.age < slot.windup
+		var progress := ARC.render_age(slot.previous_age, slot.age) / slot.windup if warning else 1.0
+		var origin := to_local(slot.origin)
+		var target := to_local(slot.target)
+		if slot.kind == &"cleave":
+			WARNINGS.sector(_telegraphs, origin, SLASH_RADIUS, slot.heading.angle(), SLASH_HALF_ANGLE, progress)
+		elif slot.kind == &"boomerang":
+			if warning: WARNINGS.lane(_telegraphs, origin, target, BLADE_RADIUS, progress, true, true)
+		else:
+			WARNINGS.circle(_telegraphs, target, MORTAR_RADIUS, progress)
 
 func _draw() -> void:
 	for slot in slots:
 		if not slot.active: continue
-		var age := ARC.render_age(slot.previous_age,slot.age)
-		var warning := slot.age<slot.windup
-		var progress := clampf(age/slot.windup,0,1)
-		if slot.kind==&"cleave":
-			draw_set_transform(to_local(slot.origin),slot.heading.angle())
-			var fill_alpha := 0.36+0.14*progress if warning else 0.52
-			draw_colored_polygon(_sector,Color(GamePalette.TELEGRAPH_FILL,fill_alpha))
-			draw_polyline(_border,INK,4.0,false)
-			draw_arc(Vector2.ZERO,SLASH_RADIUS,-SLASH_HALF_ANGLE,SLASH_HALF_ANGLE,18,Color(EDGE,0.35),7.0,false)
-			draw_polyline(_border,EDGE,2.4,false)
-			if warning: draw_arc(Vector2.ZERO,SLASH_RADIUS*progress,-SLASH_HALF_ANGLE,SLASH_HALF_ANGLE,18,Color(EDGE,0.9),2.2,false)
-			draw_set_transform(Vector2.ZERO)
-			if not warning:
-				var swing := clampf((age-slot.windup)/0.18, 0.0, 1.0)
-				FX_ATLAS.sweep(self, CLEAVE, to_local(slot.origin), slot.heading.angle(), SLASH_RADIUS, swing)
-		elif slot.kind==&"boomerang":
-			if warning:
-				draw_line(to_local(slot.origin),to_local(slot.target),INK,5,false)
-				draw_line(to_local(slot.origin),to_local(slot.target),Color(EDGE,0.55+0.4*progress),2.4,false)
-				draw_circle(to_local(slot.target),5,DANGER,false,1.5,false)
-			else:
-				var at := to_local(blade_position(slot,maxf(age,slot.windup)))
-				draw_set_transform(at,(maxf(age,slot.windup)-slot.windup)*14)
-				draw_colored_polygon(_blade,INK)
-				draw_set_transform(at,(maxf(age,slot.windup)-slot.windup)*14,Vector2.ONE*0.72)
-				draw_colored_polygon(_blade,DANGER)
-				draw_line(Vector2(-3,-2),Vector2(4,1),Color(EDGE,0.95),2,false)
-				draw_set_transform(Vector2.ZERO)
+		var age := ARC.render_age(slot.previous_age, slot.age)
+		if slot.age < slot.windup:
+			if slot.kind == &"mortar":
+				_draw_seed(to_local(slot.origin), to_local(slot.target), age - MORTAR_HOLD, slot.windup - MORTAR_HOLD)
+			continue
+		var impact := clampf((age - slot.windup) / IMPACT_SECONDS, 0.0, 1.0)
+		if slot.kind == &"cleave":
+			FX_ATLAS.sweep(self, CLEAVE, to_local(slot.origin), slot.heading.angle(), SLASH_RADIUS, impact)
+		elif slot.kind == &"boomerang":
+			_draw_blade(slot, maxf(age, slot.windup))
 		else:
-			var at := to_local(slot.target)
-			draw_circle(at,MORTAR_RADIUS,Color(GamePalette.TELEGRAPH_FILL,0.28+0.16*progress if warning else 0.46))
-			draw_arc(at,MORTAR_RADIUS,0,TAU,32,Color(EDGE,0.28),6,false)
-			draw_arc(at,MORTAR_RADIUS,0,TAU,32,INK,3,false)
-			draw_arc(at,MORTAR_RADIUS,0,TAU,32,EDGE,1.8,false)
-			if warning:
-				draw_arc(at,MORTAR_RADIUS*progress,0,TAU,24,Color(EDGE,0.85),1.6,false)
-				var seed_at := to_local(ARC.position_at(slot.origin,slot.target,age-0.25,0.85,45.0))
-				draw_circle(seed_at,6,INK)
-				draw_circle(seed_at,4,EDGE)
-			else:
-				var burst := (maxf(age,slot.windup)-slot.windup)/0.18
-				draw_arc(at,MORTAR_RADIUS*(0.3+0.7*burst),0,TAU,24,Color(EDGE,1-burst),4,false)
-				for i in 6:
-					var dir := Vector2.from_angle(i*TAU/6)
-					draw_line(at+dir*10,at+dir*(15+20*burst),Color(DANGER,1-burst),2,false)
+			_draw_burst(to_local(slot.target), impact)
+
+func _draw_blade(slot: Slot, age: float) -> void:
+	# Afterimages sample the real return curve, even at the turnaround.
+	var spin := (age - slot.windup) * 14.0
+	for i in [2, 1, 0]:
+		var lag := float(i) * 0.042
+		if age - lag < slot.windup: continue
+		var at := to_local(blade_position(slot, age - lag))
+		draw_set_transform(at, spin - lag * 14.0)
+		var tint := Color.WHITE if i == 0 else Color(WARNINGS.HOT, 0.42 / i)
+		draw_texture(CUES.blade, Vector2(-10.5, -10.5), tint)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_seed(origin: Vector2, target: Vector2, age: float, flight: float) -> void:
+	# Keep the shell and its three trailing sparks on the same ballistic clock.
+	for i in range(3, 0, -1):
+		var previous := age - 0.025 * i
+		if previous < 0: continue
+		var point := ARC.position_at(origin, target, previous, flight, 45.0)
+		var side := 5.0 - i
+		draw_rect(Rect2(point - Vector2.ONE * side * 0.5, Vector2.ONE * side), Color(WARNINGS.HOT, 1.0 / i))
+	var at := ARC.position_at(origin, target, age, flight, 45.0)
+	draw_texture(CUES.seed_orb, at - Vector2(6.5, 6.5))
+
+func _draw_burst(at: Vector2, burst: float) -> void:
+	var reach := MORTAR_RADIUS * (0.3 + 0.7 * burst)
+	draw_arc(at, reach, 0, TAU, 24, Color(WARNINGS.LIGHT, 1.0 - burst), 3.0)
+	for i in 6:
+		var dir := Vector2.from_angle((i + 0.17) * TAU / 6.0)
+		var end := at + dir * (15 + 20 * burst)
+		draw_line(end - dir * 9, end, Color(WARNINGS.HOT, 1.0 - burst), 2.0)
+		draw_texture(CUES.star, end - Vector2(4.5, 4.5), Color(Color.WHITE, 1.0 - burst))

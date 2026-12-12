@@ -15,6 +15,9 @@ var lock_beep_count: = 0
 var attacks: = 0
 var _lock_audio: AudioStreamPlayer
 var _attack_audio: AudioStreamPlayer
+const TRACK_SECONDS := 1.25
+const LASER_LOCK_SECONDS := 0.3
+const SLASH_LOCK_SECONDS := 0.5
 const LASER_LENGTH: = 680.0
 const LASER_HALF_WIDTH: = 14.0
 const SLASH_RADIUS: = 112.0
@@ -35,8 +38,10 @@ func _setup_body_art() -> void:
 	sprite_2d.vframes = 1
 	sprite_2d.frame = 0
 	sprite_2d.offset = Vector2.ZERO
-	sprite_2d.texture = preload("res://assest/sprites/trials/clockwork_octopus.svg") if kind == "power" else preload("res://assest/sprites/trials/blink_wizard.svg")
-	sprite_2d.scale = Vector2.ONE * (0.86 if kind == "power" else 0.7)
+	sprite_2d.texture = preload("res://rogge_art/pixel-bosses/trials/clockwork_octopus.png") if kind == "power" else preload("res://rogge_art/pixel-bosses/trials/blink_wizard.png")
+	sprite_2d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Keep the original 128-unit artwork footprint and centred beam origin.
+	sprite_2d.scale = Vector2.ONE * (0.86 if kind == "power" else 0.7) * 128.0 / sprite_2d.texture.get_width()
 	base_sprite_scale = sprite_2d.scale
 
 func _ready() -> void :
@@ -96,20 +101,20 @@ func _step_power(delta: float) -> void :
 			move_and_slide()
 			if left <= 0:
 				trial_state = TrialState.TRACK
-				left = 1.25
+				left = TRACK_SECONDS
 				_beep_left = 0
 		TrialState.TRACK:
 			aim_angle = (player.global_position - global_position).angle()
 			_beam_origin = global_position
 			_beep_left -= delta
 			if _beep_left <= 0:
-				_lock_audio.pitch_scale = 1.0 + (1.25 - left) * 0.45
+				_lock_audio.pitch_scale = 1.0 + (TRACK_SECONDS - left) * 0.45
 				_lock_audio.play()
 				lock_beep_count += 1
 				_beep_left = 0.16 if left < 0.45 else 0.24
 			if left <= 0:
 				trial_state = TrialState.LOCK
-				left = 0.3
+				left = LASER_LOCK_SECONDS
 				_lock_audio.pitch_scale = 1.75
 				_lock_audio.play()
 		TrialState.LOCK:
@@ -169,7 +174,7 @@ func teleport_near_player() -> void :
 	_exposed = false
 	_hit_landed = false
 	trial_state = TrialState.LOCK
-	left = 0.5
+	left = SLASH_LOCK_SECONDS
 	sprite_2d.modulate = Color.WHITE
 
 func attack_contains(point: Vector2) -> bool:
@@ -235,36 +240,52 @@ func _draw() -> void :
 	draw_set_transform(Vector2.ZERO)
 	if kind == "power":
 		if trial_state == TrialState.TRACK:
-			var target: = player.global_position - global_position
-			draw_line(Vector2.ZERO, target, Color(1.0, 0.12, 0.12, 0.8), 1.5, true)
-			draw_arc(target, 18, 0, TAU, 32, Color(1, 0.2, 0.15), 2, true)
-			draw_line(target - Vector2(24, 0), target + Vector2(24, 0), Color.WHITE, 1, true)
-			draw_line(target - Vector2(0, 24), target + Vector2(0, 24), Color.WHITE, 1, true)
+			var target: Vector2 = player.global_position - global_position
+			var t := clampf(1.0 - left / TRACK_SECONDS, 0, 1)
+			var aim := target.normalized() if not target.is_zero_approx() else Vector2.RIGHT
+			DANGER_ART.lane(self, Vector2.ZERO, aim * LASER_LENGTH, LASER_HALF_WIDTH, t, false, true)
+			_draw_sight(target, t)
 		elif trial_state == TrialState.LOCK or trial_state == TrialState.ACTIVE:
-			var origin: = _beam_origin - global_position
-			var end: = origin + Vector2.from_angle(aim_angle) * LASER_LENGTH
-			var side: = Vector2.from_angle(aim_angle).orthogonal() * LASER_HALF_WIDTH
-			var points: = PackedVector2Array([origin - side, end - side, end + side, origin + side])
-			draw_colored_polygon(points, Color(1, 0.1, 0.1, 0.23 if trial_state == TrialState.LOCK else 0.7))
-			points.append(points[0])
-			draw_polyline(points, Color(0.02, 0.02, 0.03), 5, true)
-			draw_polyline(points, Color(1, 0.3, 0.2), 2, true)
-			if trial_state == TrialState.ACTIVE:
+			var origin := _beam_origin - global_position
+			var end := origin + Vector2.from_angle(aim_angle) * LASER_LENGTH
+			if trial_state == TrialState.LOCK:
+				DANGER_ART.lane(self, origin, end, LASER_HALF_WIDTH, 1.0 - left / LASER_LOCK_SECONDS)
+			else:
+				var points := DANGER_ART.capsule_points(origin, end, LASER_HALF_WIDTH)
+				draw_colored_polygon(points, Color(1, 0.1, 0.1, 0.7))
+				points.append(points[0])
+				draw_polyline(points, Color(0.02, 0.02, 0.03), 5, true)
+				draw_polyline(points, Color(1, 0.3, 0.2), 2, true)
 				draw_line(origin, end, Color(0.85, 1.0, 1.0), 8, true)
 	else:
 		if not vulnerable():
 			draw_arc(Vector2.ZERO, 42, 0, TAU, 32, Color(0.66, 0.4, 0.95, 0.65), 2, true)
-		if trial_state == TrialState.LOCK or trial_state == TrialState.ACTIVE:
-			var points: = PackedVector2Array([Vector2.ZERO])
+		if trial_state == TrialState.LOCK:
+			DANGER_ART.sector(self, Vector2.ZERO, SLASH_RADIUS, aim_angle, SLASH_HALF_ANGLE, 1.0 - left / SLASH_LOCK_SECONDS)
+		elif trial_state == TrialState.ACTIVE:
+			var points := PackedVector2Array([Vector2.ZERO])
 			for i in 33:
 				points.append(Vector2.from_angle(aim_angle - SLASH_HALF_ANGLE + 2 * SLASH_HALF_ANGLE * i / 32.0) * SLASH_RADIUS)
-			draw_colored_polygon(points, Color(1, 0.1, 0.13, 0.28 if trial_state == TrialState.LOCK else 0.55))
+			draw_colored_polygon(points, Color(1, 0.1, 0.13, 0.55))
 			points.append(points[0])
 			draw_polyline(points, Color(0.02, 0.02, 0.03), 6, true)
 			draw_polyline(points, Color(1.0, 0.35, 0.25), 2.5, true)
-			if trial_state == TrialState.ACTIVE:
-				var angle: = aim_angle - SLASH_HALF_ANGLE + 2 * SLASH_HALF_ANGLE * clampf(1 - left / 0.16, 0, 1)
-				draw_line(Vector2.from_angle(angle) * 15, Vector2.from_angle(angle) * SLASH_RADIUS, Color(1.0, 0.94, 0.76), 5, true)
+			var angle := aim_angle - SLASH_HALF_ANGLE + 2 * SLASH_HALF_ANGLE * clampf(1 - left / 0.16, 0, 1)
+			draw_line(Vector2.from_angle(angle) * 15, Vector2.from_angle(angle) * SLASH_RADIUS, Color(1.0, 0.94, 0.76), 5, true)
+
+# The four jaws follow the target only while tracking. Their disappearance
+# and the red corridor mark the first moment the player can sidestep.
+func _draw_sight(target: Vector2, t: float) -> void:
+	var radius := lerpf(37, 19, t)
+	var edge := DANGER_ART.edge(t, false)
+	for i in 4:
+		var axis := Vector2.from_angle(i * PI * 0.5 + (1.0 - t) * 0.75)
+		var center := target + axis * radius
+		var corner := axis.orthogonal() * 6
+		var jaws := PackedVector2Array([center - corner + axis * 4, center, center + corner + axis * 4])
+		draw_polyline(jaws, DANGER_ART.INK, 5)
+		draw_polyline(jaws, edge, 2.5)
+		draw_line(center + axis * 4, center + axis * 8, DANGER_ART.LIGHT, 2)
 
 func _request_hitstop(_scale: float, _duration_real: float) -> void :
 	pass

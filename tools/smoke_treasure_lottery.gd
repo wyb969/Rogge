@@ -40,18 +40,31 @@ func _run() -> void :
 	_expect(spawner.spawn_treasure_guardian() == null, "cannot spawn twice")
 	guardian.global_position = Vector2.ZERO
 	player.global_position = Vector2(50, 0)
+	game.weather.set_preview(4)
 	guardian.attack_left = 0.0
 	guardian.contact_timer = 10.0
 	guardian._physics_process(0.01)
 	var hp: float = player.player_health
 	guardian._physics_process(0.4)
 	_expect(player.player_health == hp and guardian.warning_left > 0.0, "red slam warning is harmless")
+	var strike: Vector2 = guardian.global_position
+	_expect(not strike.is_zero_approx(), "wind still moves both the guardian and pending strike")
 	player.hurt_lock = 0.0
 	guardian._physics_process(0.5)
 	_expect(player.player_health < hp and guardian.impact_left > 0.0, "warned circle deals actual damage")
+	_expect(guardian._impact_center == strike and guardian.global_position != strike, "wind cannot drag a spent impact away from its hit position")
 	hp = player.player_health
+	game.weather.set_preview(5)
+	guardian.velocity = Vector2.LEFT * 50
+	var before_slide: Vector2 = guardian.global_position
 	guardian._physics_process(0.05)
+	_expect(guardian._impact_center == strike and guardian.global_position != before_slide, "ice momentum leaves the impact anchored to the hit position")
 	_expect(player.player_health == hp, "slam cannot hit twice")
+	guardian.attack_left = 0
+	guardian._physics_process(0.25)
+	_expect(is_equal_approx(guardian.warning_left, guardian.GUARDIAN_WINDUP), "guardian starts a complete second warning")
+	guardian._cancel_controlled_attack()
+	_expect(guardian.warning_left == 0 and guardian.impact_left == 0, "control clears the slam and its warning in the same tick")
 
 	guardian.global_position = Vector2(5000, 5000)
 	spawner.remove_far_enemy()

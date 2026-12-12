@@ -210,11 +210,11 @@ func _layout() -> void:
 		card.queue_redraw()
 		portraits[i].position = Vector2(0,2*ui)
 		portraits[i].size = (Vector2(gutter+4,h-4) if split else Vector2(w,art_h-4))*ui
-		var name_size := 10.0 if split else clampf(w*(0.105 if zh else 0.077),11,18)
+		var name_size := 10.0 if split else clampf(w*0.105,12,18)
 		UiFonts.apply_to_label(names[i], roundi(name_size*ui), true)
 		names[i].position = Vector2(gutter+4,art_h)*ui
 		names[i].size = Vector2(w-gutter-8,name_h)*ui
-		var perk_size := 10.0 if split else clampf(w*(0.09 if zh else 0.075),10,16)
+		var perk_size := 10.0 if split else clampf(w*0.09,11,16)
 		UiFonts.apply_to_label(perks[i], roundi(perk_size*ui))
 		var text_w := ceilf(perks[i].get_theme_font("font").get_string_size(perks[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,perks[i].get_theme_font_size("font_size")).x)+2
 		var pad := ((w+gutter)*ui - text_w - (icon+5)*ui)*0.5
@@ -224,13 +224,13 @@ func _layout() -> void:
 		perks[i].size = Vector2(text_w,icon*ui)
 		summaries[i].visible = show_summary
 		if show_summary:
-			var body_size := roundi(clampf(w*(0.083 if zh else 0.062),11,15)*ui)
+			var body_size := roundi(clampf(w*0.083,12,15)*ui)
 			UiFonts.apply_to_label(summaries[i],body_size)
 			var line_width := (w-16)*ui
 			if zh:
 				# Keep the Chinese ability phrase intact on each line.
 				var columns := 9.5 if HEROES.START_CARDS[i] == "rune_bolt" else 7.5
-				line_width = minf(line_width,body_size*columns)
+				line_width = minf(line_width,(body_size+1)*columns)
 			summaries[i].position = Vector2((w*ui-line_width)*0.5,(h-detail_h-10)*ui)
 			summaries[i].size = Vector2(line_width,detail_h*ui)
 

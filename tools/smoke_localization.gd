@@ -16,6 +16,25 @@ func english(text: String, context: String) -> void:
 func inside(control: Control, context: String) -> void:
 	var bounds := Rect2(Vector2.ZERO,root.get_visible_rect().size).grow(2)
 	expect(bounds.encloses(control.get_global_rect()),context+" fits: "+str(control.get_global_rect()))
+func check_fonts() -> void:
+	var ui := UiFonts.ui() as FontVariation
+	var bold := UiFonts.ui_bold() as FontVariation
+	expect(ui != null and bold != null and ui.base_font == bold.base_font, "shared pixel face at both weights")
+	if ui == null: return
+	expect(main.menu_page.get_theme_font("font", "Label") == ui, "scene text and generated labels use the same face")
+	expect(main.menu_page.get_theme_font("font", "TooltipLabel") == ui, "tooltips match labels")
+	expect(main.menu_page.get_theme_font("normal_font", "RichTextLabel") == ui, "rich text matches labels")
+	# Inspect the imported file itself, without the fallback chain or OS fonts.
+	var supported := ui.base_font.get_supported_chars()
+	for locale in L10n.LANGUAGES:
+		var catalog := load("res://locale/messages.%s.translation" % locale) as Translation
+		var lines := catalog.get_translated_message_list()
+		expect(not lines.is_empty(), "loaded translations for " + locale)
+		var missing := ""
+		for line in lines:
+			for c in line:
+				if c.unicode_at(0) > 32 and not supported.contains(c) and not missing.contains(c): missing += c
+		expect(missing.is_empty(), "pixel font covers " + locale + " catalog, missing " + missing)
 func run() -> void:
 	chinese.compile("[\\x{4e00}-\\x{9fff}]")
 	store = root.get_node("SettingsStore")
@@ -25,6 +44,7 @@ func run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await settle()
+	check_fonts()
 	main._on_setting_button_pressed()
 	await settle()
 	var page: Node = main.get_node("SettingsPage")
@@ -114,7 +134,7 @@ func run() -> void:
 			menu.hide()
 	main.show_main_menu()
 	store.set_language("en")
-	if failures.is_empty(): print("LOCALIZATION OK: %d checks; default, live switch, persistence, migration, stats parity, all cards, four powers and three layouts"%checks)
+	if failures.is_empty(): print("LOCALIZATION OK: %d checks; pixel coverage, default, live switch, persistence, migration, stats parity, all cards, four powers and three layouts"%checks)
 	else:
 		for failure in failures: push_error(failure)
 	quit(0 if failures.is_empty() else 1)

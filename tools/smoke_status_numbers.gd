@@ -9,6 +9,9 @@ func admit() -> void :
 	BUDGET._tokens = 36
 	BUDGET._frame = -1
 	BUDGET._stamp = Time.get_ticks_msec()
+func wait_ms(duration: int) -> void:
+	var deadline := Time.get_ticks_msec() + duration
+	while Time.get_ticks_msec() < deadline: await process_frame
 func _run() -> void :
 	Engine.max_fps = 120 # Real-time popup/hitstop assertions need real display cadence.
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -55,11 +58,11 @@ func _run() -> void :
 	game.effect_container.add_child(heal)
 	heal.show_heal("+5")
 	expect( not heal._status and heal.label.get_theme_color("font_color") == Color(0.4, 1, 0.55), "healing text remains green")
-	await create_timer(0.13, true, false, true).timeout
-	expect(is_instance_valid(burn) and burn.label.get_theme_color("font_color").g < TEXT.STATUS_YELLOW.g and burn.label.get_theme_color("font_color").g > TEXT.STATUS_RED.g, "the real existing popup tween transitions through orange")
-	await create_timer(0.13, true, false, true).timeout
+	await wait_ms(130)
+	expect(is_instance_valid(burn) and burn.label.get_theme_color("font_color").g < TEXT.STATUS_YELLOW.g and burn.label.get_theme_color("font_color").g > TEXT.STATUS_RED.g, "the popup transitions through orange")
+	await wait_ms(135)
 	expect(is_instance_valid(burn) and burn.label.get_theme_color("font_color").is_equal_approx(TEXT.STATUS_RED), "abnormal numbers finish red before expiry")
-	await create_timer(0.14, true, false, true).timeout
+	await wait_ms(135)
 	expect( not is_instance_valid(burn), "gradient adds no extra popup lifetime")
 	var boss: Node = load("res://scenes/boss.tscn").instantiate()
 	boss.set_player(game.player)
@@ -74,7 +77,7 @@ func _run() -> void :
 	var popup: Node = game.effect_container.get_children().back()
 	expect(boss.boss_current_health == boss_hp - 5 and popup._status, "real boss poison uses the same bounded yellow/red popup")
 	main.show_main_menu()
-	if failures.is_empty(): print("STATUS NUMBERS OK: real burn ticks/frost/poison and frozen bonus, plain/heal colors, yellow-orange-red tween/lifetime, bounded boss status routing and return")
+	if failures.is_empty(): print("STATUS NUMBERS OK: real burn ticks/frost/poison and frozen bonus, plain/heal colors, yellow-orange-red fade/lifetime, bounded boss status routing and return")
 	else:
 		for failure in failures: push_error(failure)
 	quit(0 if failures.is_empty() else 1)

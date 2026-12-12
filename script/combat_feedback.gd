@@ -18,6 +18,15 @@ class GhostLayer:
 var _ghost_layer: Node2D
 const MAX_BURSTS_PER_FRAME: = 8
 const BURSTS_PER_SECOND: = 42.0
+enum Pulse { RING, CRITICAL, ELITE }
+const CRIT_TICK := preload("res://assest/sounds/treasure_tick.wav")
+const POPUP_HISTORY := 6
+var _popup_centers := PackedVector2Array()
+var _popup_expiry := PackedInt64Array()
+var _popup_lanes := PackedInt32Array()
+var _popup_index := 0
+var _crit_audio := AudioStreamPlayer.new()
+var _last_crit := -1000
 var shards: Array[Dictionary] = []
 var rings: Array[Dictionary] = []
 var ghosts: Array[Dictionary] = []
@@ -68,10 +77,19 @@ func _ready() -> void :
 	silhouette.shader = preload("res://shaders/dash_ghost.gdshader")
 	_ghost_layer.material = silhouette
 	add_child(_ghost_layer)
+	_popup_centers.resize(POPUP_HISTORY)
+	_popup_expiry.resize(POPUP_HISTORY)
+	_popup_lanes.resize(POPUP_HISTORY)
+	AudioManager.configure_sfx(_crit_audio)
+	_crit_audio.stream = CRIT_TICK
+	_crit_audio.max_polyphony = 1
+	_crit_audio.volume_db = -5
+	_crit_audio.pitch_scale = 1.36
+	add_child(_crit_audio)
 	for _i in MAX_SHARDS:
-		_free_shards.append({"p": Vector2.ZERO, "v": Vector2.ZERO, "left": 0.0, "life": 0.0, "color": Color.WHITE, "size": 0.0})
+		_free_shards.append({"p": Vector2.ZERO, "v": Vector2.ZERO, "left": 0.0, "life": 0.0, "color": Color.WHITE, "size": 0.0, "spark": false})
 	for _i in MAX_RINGS:
-		_free_rings.append({"p": Vector2.ZERO, "color": Color.WHITE, "radius": 0.0, "life": 0.0, "left": 0.0})
+		_free_rings.append({"p": Vector2.ZERO, "color": Color.WHITE, "radius": 0.0, "life": 0.0, "left": 0.0, "kind": Pulse.RING})
 	for _i in MAX_GHOSTS:
 		_free_ghosts.append({"p": Vector2.ZERO, "scale": Vector2.ONE, "rotation": 0.0, "texture": null, "left": 0.0})
 	_stamp = Time.get_ticks_msec()
@@ -102,6 +120,10 @@ func reset() -> void :
 	_tokens = BURSTS_PER_SECOND
 	_in_frame = 0
 	_last_reward = -1000
+	_last_crit = -1000
+	_crit_audio.stop()
+	_popup_expiry.fill(0)
+	_popup_index = 0
 	suppressed = 0
 	if is_instance_valid(_camera):
 		_camera.offset = _origin
@@ -123,25 +145,37 @@ func _admit() -> bool:
 	_tokens -= 1
 	return true
 
-func _burst(at: Vector2, direction: Vector2, tint: Color, count: int, speed: float) -> void :
-	for _i in mini(count, MAX_SHARDS - shards.size()):
-		var angle: = direction.angle() + _rng.randf_range(-0.9, 0.9) if not direction.is_zero_approx() else _rng.randf() * TAU
+func _burst(at: Vector2, direction: Vector2, tint: Color, count: int, speed: float, spark := false) -> void :
+	var center := to_local(at)
+	var radial := direction.is_zero_approx()
+	var aim := _rng.randf() * TAU if radial else direction.angle()
+	for i in mini(count, MAX_SHARDS - shards.size()):
+		var angle: float
+		# Separate the streaks instead of letting three random angles coincide.
+		if spark:
+			var spread := TAU * i / count if radial else lerpf(-1.04, 1.04, float(i) / maxi(1, count - 1))
+			angle = aim + spread + _rng.randf_range(-0.17, 0.17)
+		else:
+			angle = aim + _rng.randf_range(-0.9, 0.9) if not radial else _rng.randf() * TAU
+		var axis := Vector2.from_angle(angle)
 		var duration: = _rng.randf_range(0.12, 0.24)
 		var shard: Dictionary = _free_shards.pop_back()
-		shard.p = to_local(at)
-		shard.v = Vector2.from_angle(angle) * _rng.randf_range(speed * 0.4, speed)
+		shard.spark = spark
+		shard.p = center + axis * 10.0 if spark else center
+		shard.v = axis * _rng.randf_range(speed * (0.68 if spark else 0.4), speed)
 		shard.left = duration
 		shard.life = duration
 		shard.color = tint
 		shard.size = _rng.randf_range(1.0, 2.0)
 		shards.append(shard)
 
-func _ring(at: Vector2, tint: Color, radius: float, life: float) -> void :
+func _ring(at: Vector2, tint: Color, radius: float, life: float, kind := Pulse.RING) -> void :
 	if rings.size() >= MAX_RINGS: return
 	var ring: Dictionary = _free_rings.pop_back()
 	ring.p = to_local(at)
 	ring.color = tint
 	ring.radius = radius
+	ring.kind = kind
 	ring.life = life
 	ring.left = life
 	rings.append(ring)
@@ -156,13 +190,40 @@ func spray(at: Vector2, direction: Vector2, tint: Color, count: int, speed: floa
 
 func hit(at: Vector2, direction: Vector2, heavy: bool = false) -> void :
 	if not _admit(): return
-	_burst(at, direction, Color(0.94, 0.9, 0.76), 5 if heavy else 3, 105 if heavy else 75)
-	if heavy: _ring(at, Color(1, 0.93, 0.78, 0.65), 13, 0.14)
+	_burst(at, direction, GamePalette.MARKER_GOLD if heavy else GamePalette.WEATHER_SUN, 5 if heavy else 3, 238 if heavy else 172, true)
+	if heavy: _ring(at, Color(1, 0.93, 0.78, 0.65), 19, 0.14)
+
+# Track only the last few admitted popups, never the crowd. Alternate nearby
+# numbers between left and right lanes so a quick double hit stays legible.
+func register_popup(at: Vector2, critical: bool) -> int:
+	if not is_processing(): return 0
+	var now := Time.get_ticks_msec()
+	var lane := 0
+	for i in POPUP_HISTORY:
+		var idx := (_popup_index + POPUP_HISTORY - 1 - i) % POPUP_HISTORY
+		if now >= _popup_expiry[idx]: break
+		if at.distance_squared_to(_popup_centers[idx]) < 576:
+			lane = -1 if _popup_lanes[idx] > 0 else _popup_lanes[idx] + 1
+			break
+	_popup_centers[_popup_index] = at
+	_popup_expiry[_popup_index] = now + 180
+	_popup_lanes[_popup_index] = lane
+	_popup_index = (_popup_index + 1) % POPUP_HISTORY
+	if critical and now - _last_crit >= 155:
+		_last_crit = now
+		_ring(at, GamePalette.COIN_GOLD, 24, 0.165, Pulse.CRITICAL)
+		# A tiny metallic overtone, never a second impact or a music duck.
+		_crit_audio.play()
+	return lane
 
 func kill(at: Vector2, tint: Color, elite: bool = false) -> void :
 	if not _admit(): return
-	_burst(at, Vector2.ZERO, tint.clamp(Color(0, 0, 0, 0), Color.WHITE).lightened(0.12), 9 if elite else 5, 100)
-	_ring(at, Color(0.84, 0.88, 0.83, 0.42), 22 if elite else 14, 0.18)
+	var edge := GamePalette.COIN_GOLD if elite else tint.clamp(Color.BLACK, Color.WHITE).lightened(0.12)
+	_burst(at, Vector2.ZERO, edge, 9 if elite else 5, 282 if elite else 158, true)
+	if elite:
+		_ring(at, GamePalette.MARKER_GOLD, 33, 0.24, Pulse.ELITE)
+	else:
+		_ring(at, Color(0.84, 0.88, 0.83, 0.42), 16, 0.18)
 	if elite: camera_impulse(1.8)
 	AudioManager.play_juice("elite" if elite else "kill")
 
@@ -265,11 +326,34 @@ func _draw() -> void :
 		var progress: float = 1.0 - ring.left / ring.life
 		var color: Color = ring.color
 		color.a *= 1.0 - progress
-		draw_arc(ring.p, lerpf(3, ring.radius, 1.0 - pow(1.0 - progress, 3)), 0, TAU, 24, color, 1.2, false)
+		var radius := lerpf(3 if ring.kind == Pulse.RING else 13, ring.radius, 1.0 - pow(1.0 - progress, 3))
+		if ring.kind == Pulse.RING:
+			draw_arc(ring.p, radius, 0, TAU, 24, color, 1.2, false)
+		else:
+			_draw_accent(ring.p, radius, color, ring.kind == Pulse.ELITE)
 	for shard in shards:
 		var color: Color = shard.color
 		color.a *= clampf(shard.left / shard.life * 1.5, 0, 1)
-		draw_line(shard.p, shard.p - shard.v.normalized() * shard.size * 2.2, color, shard.size, false)
+		var axis: Vector2 = shard.v.normalized()
+		if shard.spark:
+			# Bright square tip and a short tapering trail snapped to world pixels.
+			var head: Vector2 = shard.p.round()
+			var tail: Vector2 = head - axis * (1.0 + 4.0 * shard.size * color.a)
+			draw_line(tail.round(), head, color, roundf(shard.size), false)
+			draw_rect(Rect2(head - Vector2.ONE, Vector2(2, 2)), Color(GamePalette.HIT_FLASH_WHITE, color.a))
+		else:
+			draw_line(shard.p, shard.p - axis * shard.size * 2.2, color, shard.size, false)
+
+func _draw_accent(center: Vector2, radius: float, color: Color, elite: bool) -> void:
+	# Open corners leave room for the silhouette and for nearby attack warnings.
+	for i in 4:
+		var angle := PI * 0.5 * i + (PI * 0.25 if elite else 0.0)
+		var point := (center + Vector2.from_angle(angle) * radius).round()
+		var span := roundf(1 + color.a * (5.0 if elite else 3.0))
+		if elite: draw_arc(center, radius, angle - 0.4, angle + 0.4, 4, color, 2, false)
+		draw_rect(Rect2(point - Vector2(span, 1), Vector2(2 * span, 2)), color)
+		draw_rect(Rect2(point - Vector2(1, span), Vector2(2, 2 * span)), color)
+		draw_rect(Rect2(point - Vector2.ONE, Vector2(2, 2)), Color(GamePalette.HIT_FLASH_WHITE, color.a))
 
 func terrain_launch(direction: Vector2) -> void:
 	camera_impulse(5.0,direction)

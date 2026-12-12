@@ -145,9 +145,9 @@ func set_display_size(dimensions: Vector2, ui: float, row_layout: bool) -> void:
 	if rarity_label.visible:
 		UiFonts.apply_to_label(rarity_label, int((9 if narrow else 12)*ui), true)
 		rarity_label.position = Vector2(padding,4*ui+ribbon)
-	var title_size := int((13 if narrow else 17)*ui)
-	while title_size>int(8*ui) and UiFonts.ui().get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_CENTER,-1,title_size).x>text_width: title_size-=1
-	UiFonts.apply_to_label(title_label,title_size)
+	var title_size := int((14 if narrow else 18)*ui)
+	while title_size>int(8*ui) and UiFonts.ui_bold().get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_CENTER,-1,title_size).x>text_width: title_size-=1
+	UiFonts.apply_to_label(title_label,title_size,true)
 	for label in [title_label,desc_label,stats_label]: label.custom_minimum_size=Vector2.ZERO
 	title_label.position=Vector2(padding,top+icon_size+8*ui)
 	title_label.size=Vector2(text_width,title_height)
@@ -156,7 +156,7 @@ func set_display_size(dimensions: Vector2, ui: float, row_layout: bool) -> void:
 	stats_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	UiFonts.apply_to_label(stats_label,int((9 if narrow else 12)*ui))
 	stats_label.add_theme_font_override("normal_font",UiFonts.ui_bold())
-	var stat_font:=int((10 if narrow else 14)*ui)
+	var stat_font:=int((12 if narrow else 15)*ui)
 	while stat_font>int(8*ui) and UiFonts.ui_bold().get_multiline_string_size(stats_label.get_parsed_text(),HORIZONTAL_ALIGNMENT_LEFT,-1,stat_font).x>text_width: stat_font-=1
 	stats_label.add_theme_font_size_override("normal_font_size",stat_font)
 	desc_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -164,7 +164,7 @@ func set_display_size(dimensions: Vector2, ui: float, row_layout: bool) -> void:
 	desc_label.position=stats_label.position+Vector2(0,stat_height+8*ui)
 	desc_label.size=Vector2(text_width,body_height)
 	desc_label.add_theme_constant_override("line_separation",maxi(1,int(ui)))
-	_style_description(int((11 if narrow else 14)*ui))
+	_style_description(int((12 if narrow else 16)*ui))
 	_fit_description.call_deferred(ui)
 	icon.custom_minimum_size=Vector2.ZERO
 	icon.size=Vector2.ONE*icon_size

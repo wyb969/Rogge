@@ -134,11 +134,12 @@ func _refresh(lang: String) -> void:
 func _place(item: Control, center: Vector2, extent: Vector2, font_size: float) -> void:
 	item.custom_minimum_size = extent.round()
 	if item is Button:
-		UiFonts.apply_to_button(item,roundi(font_size))
+		var primary := item.name == &"StartButton"
+		UiFonts.apply_to_button(item,roundi(font_size),primary)
 		item.add_theme_constant_override("icon_max_width",roundi(font_size))
 		item.add_theme_constant_override("h_separation",roundi(font_size*0.55))
 		if item.icon:
-			var width := UiFonts.ui().get_string_size(L10n.text(item.text),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(font_size)).x
+			var width := item.get_theme_font("font").get_string_size(L10n.text(item.text),HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(font_size)).x
 			var margin := maxf(2,roundf((extent.x-width-font_size*1.55)*0.5))
 			for state in ["normal","pressed","hover"]:
 				item.get_theme_stylebox(state).content_margin_left = margin
@@ -157,12 +158,12 @@ func _layout() -> void:
 	var y := minf(size.y*0.50,size.y-425*unit) if tall else size.y*0.263
 	var w := 304*unit
 	var h := maxf(46*unit, minf(44*ui,62*unit))
-	var label := 15.5*unit if SettingsStore.language == "en" else 17.0*unit
+	var label := 18.0*unit
 	_place(title,Vector2(mid,y),Vector2(385,99)*unit,0)
 	var first := y+112*unit
 	var gap := 12*unit
 	var start_h := maxf(58*unit, h)
-	_place(box.get_node("StartButton"),Vector2(mid,first),Vector2(w,start_h),23*unit)
+	_place(box.get_node("StartButton"),Vector2(mid,first),Vector2(w,start_h),24*unit)
 	var second := first + (start_h+h)*0.5+gap
 	_place(practice_button,Vector2(mid,second),Vector2(w,h),label+2*unit)
 	var third := second+h+gap
@@ -171,7 +172,7 @@ func _layout() -> void:
 	var touch := DisplayServer.is_touchscreen_available() or tall
 	controls.text = "左侧摇杆移动   右侧冲刺" if touch else "↑ ↓ ← → 方向键移动   Shift 冲刺\nE 技能   Q 切换"
 	var hint_h := (40 if touch else 62)*unit
-	_place(controls,Vector2(mid,third+h/2+gap+hint_h/2),Vector2(410*unit,hint_h),15*unit if SettingsStore.language=="zh_CN" else 13*unit)
+	_place(controls,Vector2(mid,third+h/2+gap+hint_h/2),Vector2(410*unit,hint_h),16*unit)
 	var corner := clampf(ui,unit*0.84,unit*1.32)
 	_place(box.get_node("DebugButton"),size-Vector2(51,30)*corner,Vector2(76,38)*corner,13*corner)
 	_place(language,Vector2(size.x-110*ui,28*ui),Vector2(78,40)*ui,14*ui)

@@ -131,7 +131,9 @@ func _advance_battle(delta: float) -> void:
 			if state_left <= 0:
 				begin_attack()
 		State.WARN:
-			if state_left <= 0:
+			if state_left > 0:
+				attack_visual.set_warning_progress(1.0 - state_left / warning_seconds())
+			else:
 				state = State.ACTIVE
 				state_left = clampf(dive_start.distance_to(dive_end) / dive_speed() + 0.05, 0.3, 1.3) if dive else 0.3
 				_active_duration = state_left
@@ -311,7 +313,17 @@ func _draw() -> void :
 	draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.45))
 	draw_set_transform(Vector2.ZERO)
 	if phase == 2:
-		draw_arc(Vector2.ZERO, 62.0 + sin(_elapsed * 5) * 3, 0, TAU, 48, Color(COLORS[element], 0.6), 2.0, true)
+		# Floating motes show the enraged state. Reserve complete rings for
+		# real damage boundaries, so the aura cannot read as a second AOE.
+		for i in 8:
+			var t := fposmod(_elapsed * 0.93 + i * 0.381966, 1.0)
+			var x := (-1 if i % 2 == 0 else 1) * (45.0 + 9.0*sin(i*5.1 + t*PI))
+			var point := Vector2(x,35.0-t*98.0).snapped(Vector2.ONE)
+			var alpha := smoothstep(0.0,0.19,t) * (1.0-smoothstep(0.67,1.0,t))
+			draw_rect(Rect2(point-Vector2(1,4),Vector2(2,8)),Color(COLORS[element],alpha))
+			draw_rect(Rect2(point-Vector2(3,1),Vector2(6,2)),Color(COLORS[element],alpha))
+			draw_rect(Rect2(point-Vector2(1,1),Vector2(2,2)),Color(GamePalette.WEATHER_SUN,alpha))
+
 func _build_hud() -> void :
 	var layer: = CanvasLayer.new()
 	layer.layer = 90

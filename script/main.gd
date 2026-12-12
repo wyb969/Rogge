@@ -86,6 +86,20 @@ func _ready() -> void :
 
 	show_main_menu()
 
+	# Explicit playtest links use existing presets once. Home still returns to
+	# the full title screen and does not carry equipment into a new run.
+	for arg in OS.get_cmdline_user_args():
+		match arg:
+			"--practice-monsters": await _launch_run(&"tactical_enemies")
+			"--practice-knight": await _launch_run(&"knight")
+			"--practice-tide": await _launch_run(&"beast_3")
+			_: continue
+		break
+
+func _exit_tree() -> void:
+	if self == get_tree().current_scene:
+		Input.set_custom_mouse_cursor(null)
+
 func _configure_render_budget() -> void :
 	if _fitting_render_budget: return
 	_fitting_render_budget = true

@@ -64,7 +64,7 @@ func _run() -> void:
 	game.pause_menu.upgrade_pool = [entry]
 	game.pause_menu.show_upgrade_options()
 	var card: Node = game.pause_menu.h_box_container.get_child(0)
-	_expect(card.icon.texture != null and card.desc_label.text.contains("20%") and card.desc_label.text.contains("150%"), "real card shows its sunglasses icon and first-rank statistics")
+	_expect(card.icon.texture != null and card.stats_label.text.contains("20%") and card.tooltip_text.contains("150%"), "card shows its icon and first-rank chance, with damage multiplier in the tooltip")
 	for viewport_size in [Vector2i(390, 844), Vector2i(1066, 600)]:
 		root.size = viewport_size
 		for _i in 5: await process_frame

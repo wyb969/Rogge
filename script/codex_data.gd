@@ -236,7 +236,7 @@ const EXTRA = [
 		"id": "dino",
 		"category": 2,
 		"title": "狂奔巨蜥",
-		"icon": "res://rogge_art/bosses/lizard/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/lizard/poses.png",
 		"detail": "第一关首领以追踪蓄力和冲锋压迫玩家。预警锁定后横向闪避，在冲锋后的硬直反击；二阶段要注意连续冲锋。",
 		"frames": 4
 	},
@@ -244,7 +244,7 @@ const EXTRA = [
 		"id": "knight",
 		"category": 2,
 		"title": "钢铁骑士",
-		"icon": "res://rogge_art/bosses/knight/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/knight/poses.png",
 		"detail": "第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。",
 		"frames": 4
 	},
@@ -252,7 +252,7 @@ const EXTRA = [
 		"id": "tide",
 		"category": 2,
 		"title": "潮汐巨象",
-		"icon": "res://rogge_art/bosses/tide/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/tide/poses.png",
 		"detail": "水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。",
 		"frames": 4
 	},
@@ -260,7 +260,7 @@ const EXTRA = [
 		"id": "thunder",
 		"category": 2,
 		"title": "雷鬃狮王",
-		"icon": "res://rogge_art/bosses/thunder/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/thunder/poses.png",
 		"detail": "雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。",
 		"frames": 4
 	},
@@ -268,7 +268,7 @@ const EXTRA = [
 		"id": "gale",
 		"category": 2,
 		"title": "苍风双隼",
-		"icon": "res://rogge_art/bosses/wind-ranged/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/wind-ranged/poses.png",
 		"detail": "风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。",
 		"frames": 4
 	},
@@ -276,7 +276,7 @@ const EXTRA = [
 		"id": "aegis",
 		"category": 2,
 		"title": "熔岩玄龟",
-		"icon": "res://rogge_art/bosses/aegis/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/aegis/poses.png",
 		"detail": "防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。",
 		"frames": 4
 	},
@@ -284,7 +284,7 @@ const EXTRA = [
 		"id": "treasure",
 		"category": 2,
 		"title": "宝藏守卫",
-		"icon": "res://rogge_art/bosses/guardian/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/guardian/poses.png",
 		"detail": "中途出现的精英奖励敌人，生命较多，会预警后重击周围。击败后获得老虎机奖励：随机一张卡通常升两级，少量情况升三级或一级。",
 		"frames": 4
 	},
@@ -292,14 +292,14 @@ const EXTRA = [
 		"id": "trial_power",
 		"category": 3,
 		"title": "力量试炼",
-		"icon": "res://assest/sprites/trials/clockwork_octopus.svg",
+		"icon": "res://rogge_art/pixel-bosses/trials/clockwork_octopus.png",
 		"trial": "power"
 	},
 	{
 		"id": "trial_speed",
 		"category": 3,
 		"title": "速度试炼",
-		"icon": "res://assest/sprites/trials/blink_wizard.svg",
+		"icon": "res://rogge_art/pixel-bosses/trials/blink_wizard.png",
 		"trial": "speed"
 	},
 	{

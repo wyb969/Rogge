@@ -38,14 +38,25 @@ func _run() -> void :
 					var builds: int = fx.build_count
 					var geometry: Array = boss.shapes.duplicate(true)
 					_expect(fx.visible and not fx.active and not fx.is_processing(), "warning is a cached harmless footprint")
+					_expect(is_zero_approx(fx.warning_progress), "every new attack starts a fresh warning")
 					_expect(fx.geometry == geometry and fx.geometry.size() <= 5, "warning and elemental effects use the real damage geometry")
 					var before: float = game.player.player_health
 					boss._physics_process(boss.warning_seconds() * 0.5)
 					_expect(game.player.player_health == before, "red warning has no premature damage")
+					_expect(is_equal_approx(fx.warning_progress, 0.5), "telegraph timer follows the physics windup")
+					if DisplayServer.get_name() != "headless":
+						# Inspect a single frozen frame before environmental controls
+						# can interrupt this manually stepped attack.
+						paused = true
+						await RenderingServer.frame_post_draw
+						paused = false
+						_expect(fx.draw_calls_last > 0 and fx.draw_calls_last <= fx.MAX_DRAW_CALLS, "rendered warning stays inside the drawing budget")
+						_expect(is_equal_approx(fx.warning_progress, 0.5), "paused render leaves the warning clock unchanged")
 					game.player.global_position += Vector2(10, 40)
 					_expect(fx.geometry == geometry and fx.global_transform == Transform2D.IDENTITY, "telegraph and its visual remain world-locked after the player moves")
 					boss._physics_process(boss.warning_seconds() * 0.5 + 0.001)
 					_expect(fx.active and fx.is_processing() and fx.element == stage - 3, "warning-to-active transition starts the matching elemental renderer")
+					_expect(is_equal_approx(fx.warning_progress, 1), "activation completes the warning")
 					_expect(fx.build_count == builds, "activation reuses prepared geometry instead of rebuilding it per frame")
 					var ranged: bool = stage == 5 and boss.role == 0
 					if ranged:
@@ -80,6 +91,7 @@ func _run() -> void :
 					boss.state = boss.State.RECOVER
 					boss._update_attack_visual()
 					_expect( not fx.visible and not fx.active and fx.geometry.is_empty(), "recovery clears the damaging presentation immediately")
+					_expect(is_zero_approx(fx.warning_progress), "recovery leaves no stale warning progress")
 			seed(969)
 			var next_roll: = randi()
 			seed(969)

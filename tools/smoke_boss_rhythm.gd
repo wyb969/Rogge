@@ -33,10 +33,16 @@ func _run() -> void :
 	boss.rush_timer.stop()
 	boss.global_position = Vector2(-160, 0)
 	boss.start_charge_attack()
+	expect(is_zero_approx(boss.charge_progress()), "initial warning starts with an empty timer")
 	var target: Vector2 = boss.target_position
 	player.global_position = Vector2(20, 35)
 	boss._physics_process(0.12)
 	expect( not boss.warning_locked and boss.target_position != target, "windup tracks actual player movement before the final lock")
+	expect(boss.line.get_point_position(1).is_equal_approx(boss.target_position + boss.rush_feedback.center_offset), "aim line and swept hurt boxes share the same axis")
+	var progress: float = boss.charge_progress()
+	boss.boss_current_health = boss.health_max_value * 0.5
+	expect(progress > 0 and is_equal_approx(progress, boss.charge_progress()), "mid-windup enrage cannot reset or advance the current warning")
+	boss.boss_current_health = boss.health_max_value
 	boss._physics_process(0.41)
 	expect(boss.warning_locked, "a visible final lock stops targeting before the charge")
 	target = boss.target_position
@@ -60,6 +66,7 @@ func _run() -> void :
 	player.hurt_lock = 0
 	boss._contact_left = 0
 	boss.start_moving_charge()
+	expect(boss.rush_feedback._polygon.is_empty() and not boss.line.visible, "release clears the pending warning in the same tick")
 	boss._physics_process(0.8)
 	expect(player.player_health == hp - 60 and boss.charge_state == boss.ChargeState.RECOVER, "a slow frame cannot tunnel over the player or apply two hits")
 	player.hurt_lock = 0
@@ -79,6 +86,7 @@ func _run() -> void :
 	expect(boss.charge_state == boss.ChargeState.RECOVER and boss._combo_left == 1, "double rush has a distinct inter-rush breathing beat")
 	boss._physics_process(0.35)
 	expect(boss.charge_state == boss.ChargeState.WARN and not boss.warning_locked and boss._state_left >= 0.7, "second rush gets its own full new warning")
+	expect(is_zero_approx(boss.charge_progress()), "follow-up timing restarts independently")
 	expect(boss.lock_seconds() >= 0.9, "the follow-up leaves enough locked time to walk out while dash is cooling down")
 	var walk_distance: float = player.SPEED * (boss.lock_seconds() - 0.17)
 	var walk_exit: Vector2 = player.global_position + boss.charge_direction.orthogonal() * walk_distance

@@ -293,8 +293,12 @@ func _show_modal(title: String, body: String) -> void :
 		child.queue_free()
 	_title.text = title
 	_body.text = body
-	var icons := {"power": "clockwork_octopus", "speed": "blink_wizard", "wooden": "wooden_dummy"}
-	_icon.texture = load("res://assest/sprites/trials/%s.svg" % icons[kind])
+	var icons := {
+		"power": "res://rogge_art/pixel-bosses/trials/clockwork_octopus.png",
+		"speed": "res://rogge_art/pixel-bosses/trials/blink_wizard.png",
+		"wooden": "res://assest/sprites/trials/wooden_dummy.svg",
+	}
+	_icon.texture = load(icons[kind])
 	_modal.show()
 
 func _button(text_value: String, callback: Callable) -> Button:

@@ -980,6 +980,7 @@ func prepare_tactical_enemy_debug() -> void:
 		var actor: Node2D = spawner.enemy.instantiate()
 		actor.set_player_ref(player)
 		actor.set_enemy_data(data[i])
+		spawner._monster_art.apply(actor, spawner.stage, data[i])
 		actor.health = 320*run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))

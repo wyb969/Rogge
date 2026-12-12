@@ -57,6 +57,13 @@ var _combo_left: = 0
 var _attack_round: = 0
 var _chain_warning: = false
 const LOCK_SECONDS: = 0.34
+const DANGER_ART := preload("res://script/danger_art.gd")
+var _charge_windup := 0.0
+
+func charge_progress() -> float:
+	# Damage can cross the enrage threshold mid-windup. Only the next rush
+	# has a shorter fuse, so keep this cast's original duration.
+	return clampf(1.0 - _state_left / maxf(0.001, _charge_windup), 0.0, 1.0)
 
 func set_poison_exposure(active: bool, slow: float, tint: Color) -> void :
 	poison_slow = slow if active and not is_control_immune() else 1.0
@@ -109,7 +116,7 @@ func _ready() -> void :
 	line.width = 1.2
 	line.default_color = Color(1.0, 0.28, 0.24, 0.7)
 	line.top_level = true
-	line.z_index = 6
+	line.z_index = 3
 	add_child(line)
 	line.global_transform = Transform2D.IDENTITY
 	line.add_point(Vector2.ZERO)
@@ -138,9 +145,13 @@ func _aim_charge() -> void :
 	_distance_left = clampf(direction.length() + 60, MIN_CHARGE_DISTANCE, 420)
 	target_position = global_position + charge_direction * _distance_left
 	update_facing_direction(target_position)
-	line.set_point_position(0, global_position)
-	line.set_point_position(1, target_position)
+	_position_warning_line(target_position)
 	if rush_feedback != null: rush_feedback.path_changed()
+
+func _position_warning_line(target: Vector2) -> void:
+	var offset: Vector2 = rush_feedback.center_offset if rush_feedback != null else Vector2.ZERO
+	line.set_point_position(0, global_position + offset)
+	line.set_point_position(1, target + offset)
 
 func _death_stain_kind() -> StringName:
 	return &"charger_boss"
@@ -193,7 +204,7 @@ func _physics_process(delta: float) -> void :
 				if _state_left <= lock_seconds():
 					warning_locked = true
 					AudioManager.play_juice("boss_lock")
-			line.default_color = Color(1, 0.25, 0.18, 0.9) if warning_locked else Color(1, 0.68, 0.26, 0.7)
+			line.default_color = Color(DANGER_ART.edge(charge_progress(), warning_locked), 0.28)
 			if _state_left <= 0: start_moving_charge()
 		ChargeState.CHARGE:
 			var step: = minf(maxf(delta, 0), _state_left)
@@ -256,17 +267,19 @@ func update_facing_direction(target_pos: Vector2) -> void :
 func show_warning_line_and_then_charge(target_pos: Vector2) -> void :
 	if is_dying:
 		return
-	line.set_point_position(0, global_position)
-	line.set_point_position(1, target_pos)
+	_position_warning_line(target_pos)
 	line.modulate = Color.WHITE
+	line.default_color = Color(DANGER_ART.edge(0.0, false), 0.28)
 	line.show()
 	charge_state = ChargeState.WARN
 	_state_left = warning_duration()
+	_charge_windup = _state_left
 
 func start_moving_charge() -> void :
 	if is_dying or charge_state != ChargeState.WARN:
 		return
 	line.hide()
+	if rush_feedback != null: rush_feedback.clear_warning()
 	charge_state = ChargeState.CHARGE
 	_state_left = MAX_CHARGE_SECONDS
 	is_charging = true

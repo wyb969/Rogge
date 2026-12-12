@@ -74,6 +74,13 @@ func _run() -> void :
 	player.dashing = true
 	actor._physics_process(0.16)
 	_expect(actor.trial_state == actor.TrialState.ACTIVE and player.player_health == hp, "dash immunity works against the laser")
+	var axis := Vector2.from_angle(angle)
+	var tip: Vector2 = actor._beam_origin + axis * actor.LASER_LENGTH
+	var outline: PackedVector2Array = actor.DANGER_ART.capsule_points(actor._beam_origin, tip, actor.LASER_HALF_WIDTH)
+	for point: Vector2 in [actor._beam_origin - axis * 13, tip + axis * 13]:
+		_expect(actor.attack_contains(point) and Geometry2D.is_point_in_polygon(point, outline), "laser art and damage both include the rounded caps")
+	for point: Vector2 in [actor._beam_origin - axis * 15, tip + axis * 15]:
+		_expect(not actor.attack_contains(point) and not Geometry2D.is_point_in_polygon(point, outline), "laser art and damage both stop at radius 14")
 	player.dashing = false
 	player.hurt_lock = 0
 	actor._physics_process(0.01)

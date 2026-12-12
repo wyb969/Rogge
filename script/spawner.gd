@@ -113,7 +113,13 @@ func _ready() -> void :
 	_ensure_stage_theme()
 	var clock: HBoxContainer = $UI/HBoxContainer
 	clock.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	clock.alignment = BoxContainer.ALIGNMENT_END
+	clock.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Equal minute and second cells center the separator and keep the edge
+	# aligned with the equipment column as the digits change.
+	%Mintue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	%Mintue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	%Second.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	%Second.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	clock.draw.connect(func(): clock.draw_style_box(preload("res://script/painted_ui.gd").TIDE, Rect2(Vector2.ZERO, clock.size)))
 	_ensure_stage_label()
 	_apply_spawn_pressure()
@@ -621,7 +627,7 @@ func _ensure_stage_label() -> void :
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiFonts.apply_to_label(label, 22, true)
 	label.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.06, 1))
-	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_constant_override("outline_size", 3)
 	_stage_label = label
 	get_viewport().size_changed.connect(_fit_stage_label)
 	_fit_stage_label()
@@ -633,18 +639,17 @@ func _fit_stage_label() -> void:
 	_stage_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	var top: float=HUD_LAYOUT.header_top(self)
 	_stage_label.position=Vector2(HUD_LAYOUT.SIDE_MARGIN*ui,top*ui)
-	_stage_label.scale = Vector2.ONE * ui
-	_stage_label.size=Vector2(180,30)
 	_stage_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	_stage_label.clip_text=true
-	UiFonts.apply_to_label(_stage_label,16,true)
+	UiFonts.apply_to_label(_stage_label,int(16*ui),true)
 	var clock: HBoxContainer=$UI/HBoxContainer
-	clock.scale = Vector2.ONE * ui
 	clock.position=Vector2(vp.x-(HUD_LAYOUT.SIDE_MARGIN+96)*ui,top*ui)
-	clock.size=Vector2(96,30)
 	clock.add_theme_constant_override("separation",0)
 	for child in clock.get_children():
-		if child is Label: UiFonts.apply_to_label(child,16,true)
+		if child is Label: UiFonts.apply_to_label(child,int(16*ui),true)
+	# Resize after the labels recalculate their font metrics on rotation.
+	_stage_label.set_deferred("size",Vector2(180,30)*ui)
+	clock.set_deferred("size",Vector2(96,30)*ui)
 
 func _refresh_stage_label() -> void :
 	if _stage_label == null or not is_instance_valid(_stage_label):

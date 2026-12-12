@@ -63,7 +63,9 @@ const SPAWN_INTERVAL_MIN: Array[float] = [0.7, 0.55]
 const SPAWN_INTERVAL_PER_MIN: = 0.045
 const ALIVE_CAP: Array[int] = [32, 44]
 const ALIVE_PER_MIN: = 2
-const WAVE_PER_MIN: = 0.5
+const WAVE_PER_MIN := 0.32
+const WAVE_CYCLE := 16.0
+const PRESSURE_MINUTES := 5.0
 const WAVE_PER_LEVEL: = 0.22
 
 var _monster_art := preload("res://script/stage_monster_art.gd").new()
@@ -83,6 +85,7 @@ var _pattern_stage: int = -1
 var _pattern_level: int = -1
 var _stage_label: Label
 var _stage_seconds: float = 0.0
+var _wave_remainder := 0.0
 var _offense_cards: int = 0
 var _mini_spawned: = false
 var _mini_cleared: = false
@@ -217,7 +220,7 @@ func threat_damage_multiplier_for(level: int, stage_seconds: float, cards: int, 
 
 func _pressure(level: int, stage_seconds: float, cards: int) -> float:
 	var lv: = float(clampi(level, 0, 40))
-	var mins: = clampf(stage_seconds / 60.0, 0.0, 5.0)
+	var mins: = clampf(stage_seconds / 60.0, 0.0, PRESSURE_MINUTES)
 	var from_level: = 1.0 + LEVEL_LINEAR * lv + LEVEL_QUAD * lv * lv
 	var from_time: = 1.0 + TIME_PER_MIN * mins
 	var from_cards: = 1.0 + CARD_STEP * float(clampi(cards, 0, 20))
@@ -229,7 +232,7 @@ func _stage_row(row: Array[float], stage_num: int) -> float:
 
 func _apply_spawn_pressure() -> void :
 	var idx: = clampi(stage, 1, SPAWN_INTERVAL.size()) - 1
-	var mins: = _stage_seconds / 60.0
+	var mins := minf(_stage_seconds / 60.0, PRESSURE_MINUTES)
 	var interval: = maxf(SPAWN_INTERVAL[idx] - SPAWN_INTERVAL_PER_MIN * mins, SPAWN_INTERVAL_MIN[idx])
 	if timer:
 		timer.wait_time = interval
@@ -317,8 +320,19 @@ func get_random_position(angle: float = -1.0) -> Vector2:
 	var spawn_angle: = angle
 	if spawn_angle < 0.0:
 		spawn_angle = randf_range(0.0, TAU)
-	var spawn_distance: = distance + randf_range(-40.0, 80.0)
-	return player.global_position + spawn_distance * Vector2.RIGHT.rotated(spawn_angle)
+	var direction := Vector2.RIGHT.rotated(spawn_angle)
+	var spawn_distance := distance + randf_range(-40.0, 80.0)
+	if stage == 1 and _stage_seconds < 18.0:
+		# Bring the opening wave to the camera edge, accounting for orientation.
+		# Reuse the ordinary distance roll, so the first wave needs no extra RNG.
+		var camera := get_viewport().get_camera_2d()
+		var half := get_viewport().get_visible_rect().size * 0.5
+		if camera: half /= camera.zoom
+		var edge := minf(half.x / maxf(0.001, absf(direction.x)), half.y / maxf(0.001, absf(direction.y)))
+		var margin := 44.0 + 0.2 * (spawn_distance - distance + 40.0)
+		var opening := clampf(edge + margin, 340.0, max_distance - 64.0)
+		spawn_distance = lerpf(opening, spawn_distance, smoothstep(8.0, 18.0, _stage_seconds))
+	return player.global_position + spawn_distance * direction
 
 func amount_spawn(num: int = 1):
 	var count: = clampi(num, 0, MAX_WAVE_SIZE_STAGE2 if stage >= 2 else MAX_WAVE_SIZE)
@@ -331,13 +345,27 @@ func amount_spawn(num: int = 1):
 		spawn(get_random_position(angle), false)
 
 func _calc_wave_size() -> int:
-
-	var cap: = MAX_WAVE_SIZE_STAGE2 if stage >= 2 else MAX_WAVE_SIZE
-	var mins: = _stage_seconds / 60.0
-	var size: = 1 + int(mins * WAVE_PER_MIN) + int(float(current_level) * WAVE_PER_LEVEL)
+	# Carry partial enemies to the next wave instead of charging one whole
+	# extra enemy at once when the player crosses a level threshold.
+	var mins := minf(_stage_seconds / 60.0, PRESSURE_MINUTES)
+	var size := 1.0 + 0.16 * maxi(0, current_level - 1) + mins * WAVE_PER_MIN
+	var cap := MAX_WAVE_SIZE
 	if stage >= 2:
-		size += 1
-	return clampi(size, 1, cap)
+		cap = MAX_WAVE_SIZE_STAGE2
+		size = 1.55 + current_level * WAVE_PER_LEVEL + mins * WAVE_PER_MIN
+		# Short lulls for collecting drops, with gentler arrivals after rest.
+		var entrance := lerpf(0.58 if stage == 2 else 0.78, 1.0, smoothstep(0.0, 15.0 if stage == 2 else 10.0, _stage_seconds))
+		var cycle := 1.0 - 0.16 * cos(TAU * _stage_seconds / WAVE_CYCLE)
+		size *= entrance * cycle
+		if stage_boss_countdown >= 0.0 and not _endless_trial:
+			size *= lerpf(0.60, 1.0, smoothstep(0.0, 5.0, stage_boss_countdown))
+	var budget := clampf(size, 1.0, cap) + _wave_remainder
+	_wave_remainder = budget - floorf(budget)
+	return floori(budget)
+
+func _waves_blocked() -> bool:
+	return (_run_closed or _rest_open or _transitioning or _boss_fight_active
+			or (stage == 3 and _mini_spawned and not _mini_reward_claimed))
 
 func on_enemy_killed(dead_enemy: Node2D = null) -> void :
 	enemy_killed_num += 1
@@ -347,9 +375,7 @@ func on_enemy_killed(dead_enemy: Node2D = null) -> void :
 	if get_parent().star_chain != null: get_parent().star_chain.note_kill(dead_enemy)
 
 func _on_timer_timeout() -> void :
-	if _run_closed:
-		return
-	if _boss_fight_active:
+	if _waves_blocked():
 		return
 	_apply_spawn_pressure()
 	if stage <= 1 and not _stage1_boss_cleared and current_level >= boss_level:
@@ -359,9 +385,7 @@ func _on_timer_timeout() -> void :
 	amount_spawn(_calc_wave_size())
 
 func _on_elite_timeout() -> void :
-	if _run_closed:
-		return
-	if _boss_fight_active:
+	if _waves_blocked():
 		return
 	if stage <= 1 and current_level >= boss_level:
 		return
@@ -514,6 +538,7 @@ func _enter_stage(next_stage: int) -> void :
 	_stage1_boss_cleared = true
 	_clear_minions()
 	_stage_seconds = 0.0
+	_wave_remainder = 0.0
 	max_distance = 980.0
 	distance = 620.0
 	_pattern_stage = -1

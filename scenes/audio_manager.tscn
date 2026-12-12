@@ -1,20 +1,21 @@
 [gd_scene format=3 uid="uid://c2wk8mvxmn002"]
 
 [ext_resource type="Script" uid="uid://diawytdwevvx8" path="res://script/audio_manager.gd" id="1"]
-[ext_resource type="AudioStream" uid="uid://cb23ig08x8f07" path="res://assest/sounds/coin.wav" id="2"]
-[ext_resource type="AudioStream" uid="uid://c0mfitid3fqhp" path="res://assest/sounds/power_up.wav" id="3"]
-[ext_resource type="AudioStream" uid="uid://o7v26g0ih0rx" path="res://assest/sounds/hurt.wav" id="4"]
-[ext_resource type="AudioStream" uid="uid://cqq5qp6nc6low" path="res://assest/sounds/tap.wav" id="5"]
+[ext_resource type="AudioStream" uid="uid://lfwxrb4vaexd" path="res://assest/sounds/pulse/coin.wav" id="2"]
+[ext_resource type="AudioStream" uid="uid://byv4fuolivuai" path="res://assest/sounds/pulse/level.wav" id="3"]
+[ext_resource type="AudioStream" uid="uid://bcgkyj1hlju2t" path="res://assest/sounds/pulse/hurt.wav" id="4"]
+[ext_resource type="AudioStream" uid="uid://cs4rf2qcl3rqy" path="res://assest/sounds/pulse/impact.wav" id="5"]
 [ext_resource type="AudioStream" uid="uid://be7g3lwq88fnf" path="res://assest/sounds/juice_shot_0.wav" id="6"]
 [ext_resource type="AudioStream" uid="uid://n76mkbmoa1rg" path="res://assest/sounds/boss_bgm.mp3" id="7"]
 [ext_resource type="AudioStream" uid="uid://7savwj7fwag5" path="res://assest/sounds/menu_bgm.mp3" id="8"]
 [ext_resource type="AudioStream" uid="uid://cmcm01it01kmi" path="res://assest/sounds/victory.mp3" id="9"]
 [ext_resource type="AudioStream" uid="uid://niq1m1dqsrvv" path="res://assest/sounds/game_over.mp3" id="10"]
-[ext_resource type="AudioStream" uid="uid://c1xrt8q3gh32b" path="res://assest/sounds/explosion.wav" id="11"]
+[ext_resource type="AudioStream" uid="uid://d32a8arrvmbpy" path="res://assest/sounds/pulse/warning.wav" id="11"]
 [ext_resource type="AudioStream" uid="uid://b43citufom735" path="res://assest/sounds/drone_spawn.wav" id="12"]
-[ext_resource type="AudioStream" uid="uid://b5rgo8avlybcf" path="res://assest/sounds/drone_attack.wav" id="13"]
+[ext_resource type="AudioStream" uid="uid://bohifomjg0qf1" path="res://assest/sounds/pulse/drone.wav" id="13"]
 [ext_resource type="AudioStream" uid="uid://bcx4gxvapib7x" path="res://assest/sounds/drone_despawn.wav" id="14"]
 [ext_resource type="AudioStream" uid="uid://g3qg27ixqnjk" path="res://assest/sounds/healing_pickup.wav" id="15"]
+[ext_resource type="AudioStream" uid="uid://daronthkgijth" path="res://assest/sounds/pulse/alarm.wav" id="16"]
 
 [node name="AudioManager" type="Node" unique_id=2023769010]
 process_mode = 3
@@ -53,7 +54,7 @@ stream = ExtResource("10")
 stream = ExtResource("11")
 
 [node name="BossAlarmAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=276238815]
-stream = ExtResource("3")
+stream = ExtResource("16")
 
 [node name="DroneSpawnAudioPlayer" type="AudioStreamPlayer" parent="." unique_id=1684751481]
 stream = ExtResource("12")

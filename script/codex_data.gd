@@ -388,6 +388,9 @@ static func entries() -> Array[Dictionary]:
 	for id in EQUIPMENT.EQUIP_DEFS:
 		var def: Dictionary = EQUIPMENT.EQUIP_DEFS[id]
 		result.append({"id":id,"category":0,"title":def.title,"icon":def.icon,"detail":CARDS[id].detail})
+	for group: String in EQUIPMENT.COMBOS.PAIRS:
+		var pair: Dictionary = EQUIPMENT.COMBOS.PAIRS[group]
+		result.append({"id":"combo_"+group,"category":4,"title":pair.title,"icon":"equipment:"+pair.members[0],"detail":pair.hint})
 	for source in EXTRA:
 		var entry: Dictionary = source.duplicate()
 		if entry.has("power"): entry.title = POWERS.TITLES[entry.power]
@@ -416,6 +419,8 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 		var inventory: Variant = game.get("forge") if is_instance_valid(game) else null
 		if not is_instance_valid(game) or (inventory != null and inventory.enabled):
 			body = quality_summary(entry.id)
+			var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
+			if not combo.is_empty(): body += "\n\n" + combo
 			if not is_instance_valid(game): return body
 			body += "\n\n" + inventory.card_preview(entry.id)
 			return body

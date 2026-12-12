@@ -37,6 +37,12 @@ var _last_enemy_hurt_msec: = -10000
 var _sfx_rng: = RandomNumberGenerator.new()
 var _pickup_stamp: = -1000
 var _pickup_note: = 0
+var _pickup_beat := 0
+var _last_drone_msec := -1000
+var _last_heal_msec := -1000
+var _impact_chain := 0
+const COIN := preload("res://assest/sounds/pulse/coin.wav")
+const COIN_SOFT := preload("res://assest/sounds/pulse/coin_soft.wav")
 const PICKUP_SCALE: = [0, 2, 4, 7, 9, 12]
 var _juice_players: = {}
 var _juice_stamps: = {}
@@ -56,7 +62,18 @@ var _mix_tick: = 0
 var _applied_music_gain: = -1.0
 var _applied_mix_generation: = -1
 var mix_writes: = 0
-const JUICE_SOUNDS: = {"dash": preload("res://assest/sounds/juice_dash.wav"), "kill": preload("res://assest/sounds/juice_kill.wav"), "ready": preload("res://assest/sounds/juice_ready.wav"), "boss_lock": preload("res://assest/sounds/juice_boss_lock.wav"), "boss_rush": preload("res://assest/sounds/juice_boss_rush.wav")}
+const PAIR_GAINS := {"prism": -13.0, "storm": -7.0, "miasma": -10.0}
+const JUICE_SOUNDS := {
+	"prism": preload("res://assest/sounds/pulse/prism.wav"),
+	"storm": preload("res://assest/sounds/pulse/storm.wav"),
+	"miasma": preload("res://assest/sounds/pulse/miasma.wav"),
+	"dash": preload("res://assest/sounds/pulse/dash.wav"),
+	"kill": preload("res://assest/sounds/pulse/pop.wav"),
+	"elite": preload("res://assest/sounds/pulse/pop.wav"),
+	"ready": preload("res://assest/sounds/juice_ready.wav"),
+	"boss_lock": preload("res://assest/sounds/juice_boss_lock.wav"),
+	"boss_rush": preload("res://assest/sounds/juice_boss_rush.wav"),
+}
 const BEAST_SOUNDS: = [preload("res://assest/sounds/beast_power_tide.wav"), preload("res://assest/sounds/beast_power_thunder.wav"), preload("res://assest/sounds/beast_power_gale.wav"), preload("res://assest/sounds/beast_power_aegis.wav")]
 
 func _ready() -> void :
@@ -74,12 +91,21 @@ func _ready() -> void :
 		if not child is AudioStreamPlayer: continue
 		child.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		child.bus = "Music" if child in music_players else "SFX"
+	# The source tracks range from -8.6 to -23 LUFS. Trim to roughly -20.5
+	# before the player's independent Music slider and short effect ducking.
+	menu_audio_player.volume_db = -12
+	game_over_audio_player.volume_db = -8
+	# Catch coincident peaks from skills, rewards and music without boosting the bed.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, limiter)
 	shoot_audio_player.stream = GUN_CUES[0]
 	shoot_audio_player.max_polyphony = 1
 	for key in JUICE_SOUNDS:
 		var player: = AudioStreamPlayer.new()
 		player.stream = JUICE_SOUNDS[key]
-		player.volume_db = {"kill": -10.0, "dash": -8.0, "ready": -11.0, "boss_lock": -10.0, "boss_rush": -11.0}[key]
+		player.volume_db = PAIR_GAINS[key] if PAIR_GAINS.has(key) else {"kill": -10.0, "elite": -5.0, "dash": -4.0, "ready": -8.0, "boss_lock": -3.0, "boss_rush": -6.0}[key]
 		player.max_polyphony = 1
 		configure_sfx(player)
 		add_child(player)
@@ -113,12 +139,14 @@ func configure_sfx(player: AudioStreamPlayer) -> void :
 	player.bus = "SFX"
 
 func focus_sfx(seconds: float = 0.2) -> void :
+	if SettingsStore.sfx_linear <= 0.001: return
 	_focus_until_msec = maxi(_focus_until_msec, Time.get_ticks_msec() + int(seconds * 1000))
 
 func _process(_delta: float) -> void :
 	var now: = Time.get_ticks_msec()
 	var dt: = clampf(float(now - _mix_tick) / 1000.0, 0, 0.1)
 	_mix_tick = now
+	if SettingsStore.sfx_linear <= 0.001: _focus_until_msec = 0
 	var target: = 0.55 if now < _focus_until_msec else 1.0
 	_music_duck = lerpf(_music_duck, target, 1 - exp( - dt * (35 if target < _music_duck else 5)))
 	if absf(_music_duck - target) < 0.001: _music_duck = target
@@ -181,30 +209,49 @@ func play_pickup() -> void :
 	var now: = Time.get_ticks_msec()
 	if now - _pickup_stamp < 65: return
 	_pickup_note = 0 if now - _pickup_stamp > 450 else mini(_pickup_note + 1, 5)
+	# Once the melody reaches the octave, articulate every fourth note.
+	# Keep the real pitch in sync with the XP glow, even on the quieter beats.
+	_pickup_beat = (_pickup_beat + 1) % 4 if _pickup_note == 5 else 3
+	var soft := _pickup_note == 5 and _pickup_beat != 0
 	_pickup_stamp = now
 	_ensure_web_ready()
+	var cue := COIN_SOFT if soft else COIN
+	if pick_coin_audio_player.stream != cue: pick_coin_audio_player.stream = cue
 	pick_coin_audio_player.pitch_scale = pow(2.0, float(PICKUP_SCALE[_pickup_note]) / 12.0)
-	pick_coin_audio_player.volume_db = -10
+	pick_coin_audio_player.volume_db = -12.0 if soft else -8.0
 	pick_coin_audio_player.play()
 	pickup_tone_played.emit(pick_coin_audio_player.pitch_scale)
 
 func reset_pickup_combo() -> void :
 	_pickup_stamp = -1000
 	_pickup_note = 0
+	_pickup_beat = 0
+	pick_coin_audio_player.stop()
+	pick_coin_audio_player.stream = COIN
 	pick_coin_audio_player.pitch_scale = 1
 
 func play_juice(kind: String) -> void :
 	if not _juice_players.has(kind): return
 	var now: = Time.get_ticks_msec()
-	if now - int(_juice_stamps.get(kind, -1000)) < (140 if kind == "kill" else 100): return
+	var gap := now - int(_juice_stamps.get(kind, -1000))
+	var gap_min := 140 if kind in ["kill","elite"] else 100
+	if PAIR_GAINS.has(kind): gap_min = 320
+	if gap < gap_min: return
 	_juice_stamps[kind] = now
-	if kind != "ready": focus_sfx()
+	if kind not in ["ready","kill"] and not PAIR_GAINS.has(kind): focus_sfx()
 	_ensure_web_ready()
 	var player: AudioStreamPlayer = _juice_players[kind]
 	player.pitch_scale = _sfx_rng.randf_range(0.97, 1.03)
+	if kind == "kill":
+		player.volume_db = -13.0 if gap < 315 or now < _focus_until_msec else -9.0
+	elif kind == "elite":
+		player.pitch_scale *= 0.76
 	player.play()
 
 func play_healing_pickup() -> void :
+	var now := Time.get_ticks_msec()
+	if now - _last_heal_msec < 120: return
+	_last_heal_msec = now
 	focus_sfx()
 	_ensure_web_ready()
 	healing_pickup_audio_player.pitch_scale = _sfx_rng.randf_range(0.97, 1.03)
@@ -227,13 +274,14 @@ func stop_beast_power_audio() -> void :
 
 func play_enemy_hurt() -> void :
 	var now: = Time.get_ticks_msec()
-	if now - _last_enemy_hurt_msec < 100:
-		return
+	var gap := now - _last_enemy_hurt_msec
+	if gap < 100: return
+	_impact_chain = mini(_impact_chain + 1, 6) if gap < 240 else 0
 	_last_enemy_hurt_msec = now
 	_ensure_web_ready()
 	enemy_hurt_audio_player.pitch_scale = _sfx_rng.randf_range(0.95, 1.08)
 	var rapid_gun: = _gun_chain >= 3 and now - _last_shot_msec < 220
-	enemy_hurt_audio_player.volume_db = -14 if rapid_gun else -6
+	enemy_hurt_audio_player.volume_db = -14 if rapid_gun or now < _focus_until_msec else -6 - _impact_chain
 	enemy_hurt_audio_player.play()
 
 func play_upgrade() -> void :
@@ -251,11 +299,13 @@ func play_drone_spawn() -> void :
 	drone_spawn_audio_player.play()
 
 func play_drone_attack() -> void :
+	var now := Time.get_ticks_msec()
+	var gap := now - _last_drone_msec
+	if gap < 100 or drone_attack_audio_player == null: return
+	_last_drone_msec = now
 	_ensure_web_ready()
-	if drone_attack_audio_player == null:
-		return
 	drone_attack_audio_player.pitch_scale = _sfx_rng.randf_range(0.97, 1.06)
-	drone_attack_audio_player.volume_db = -4.0
+	drone_attack_audio_player.volume_db = -14.0 if gap < 240 or now < _focus_until_msec else -10.0
 	drone_attack_audio_player.play()
 
 func play_drone_despawn() -> void :
@@ -263,11 +313,27 @@ func play_drone_despawn() -> void :
 	if drone_despawn_audio_player == null:
 		return
 	drone_despawn_audio_player.pitch_scale = _sfx_rng.randf_range(0.9, 1.05)
-	drone_despawn_audio_player.volume_db = -3.0
+	drone_despawn_audio_player.volume_db = -16.0
 	drone_despawn_audio_player.play()
 
-func play_menu_bgm() -> void :
+func _stop_combat_cues() -> void:
 	stop_gun_audio()
+	reset_pickup_combo()
+	stop_beast_power_audio()
+	for player in _juice_players.values(): player.stop()
+	for player in [boss_warning_audio_player, boss_alarm_audio_player, enemy_hurt_audio_player,
+			hurt_audio_player, drone_attack_audio_player, drone_spawn_audio_player,
+			drone_despawn_audio_player, healing_pickup_audio_player, upgrade_audio_player]:
+		player.stop()
+	_juice_stamps.clear()
+	_last_drone_msec = -1000
+	_last_enemy_hurt_msec = -1000
+	_last_heal_msec = -1000
+	_impact_chain = 0
+	_focus_until_msec = 0
+
+func play_menu_bgm() -> void :
+	_stop_combat_cues()
 	weather_audio.stop()
 	_desired_bgm = BgmKind.MENU
 	_stop_result_sfx()
@@ -276,6 +342,7 @@ func play_menu_bgm() -> void :
 	_play_bgm_player(menu_audio_player)
 
 func play_game_bgm(stage: int = 1, new_run: bool = false) -> void :
+	if new_run: _stop_combat_cues()
 	_desired_bgm = BgmKind.GAME
 	_stop_result_sfx()
 	menu_audio_player.stop()
@@ -293,11 +360,11 @@ func preview_game_bgm_next() -> void :
 
 func play_boss_bgm(stage: int = 1) -> void :
 	var selected: AudioStream = BEAST_MUSIC[clampi(stage - 3, 0, 3)] if stage >= 3 else (KNIGHT_BOSS_MUSIC if stage == 2 else FIRST_BOSS_MUSIC)
-	_play_encounter_bgm(BgmKind.BOSS, selected, -4.0 if stage >= 2 else 0.0)
+	_play_encounter_bgm(BgmKind.BOSS, selected, 2.0 if stage >= 3 else (-6.0 if stage == 2 else -5.0))
 	_ensure_web_ready()
 
 func play_forge_bgm() -> void:
-	_play_encounter_bgm(BgmKind.FORGE, FORGE_MUSIC, -6.0)
+	_play_encounter_bgm(BgmKind.FORGE, FORGE_MUSIC, -4.0)
 
 func _play_encounter_bgm(kind: BgmKind, selected: AudioStream, gain_db: float) -> void:
 	_desired_bgm = kind
@@ -311,28 +378,12 @@ func _play_encounter_bgm(kind: BgmKind, selected: AudioStream, gain_db: float) -
 	_play_bgm_player(boss_audio_player)
 
 func play_boss_warning() -> void :
-
+	focus_sfx(0.9)
 	_ensure_web_ready()
-	if boss_warning_audio_player:
-		boss_warning_audio_player.pitch_scale = 0.85
-		boss_warning_audio_player.volume_db = 2.0
-		boss_warning_audio_player.play()
-	_play_boss_alarm_pattern()
-
-func _play_boss_alarm_pattern() -> void :
-	if boss_alarm_audio_player == null:
-		return
-
-	for i in 3:
-		var t: = get_tree().create_timer(0.12 + float(i) * 0.22)
-		var pitch: = 0.9 + float(i) * 0.18
-		t.timeout.connect( func():
-			if not is_instance_valid(boss_alarm_audio_player):
-				return
-			boss_alarm_audio_player.pitch_scale = pitch
-			boss_alarm_audio_player.volume_db = 1.5
-			boss_alarm_audio_player.play()
-		)
+	# Both layers start together. The three pulses are baked into the alarm
+	# clip so pausing or leaving combat cannot schedule orphan sounds.
+	boss_warning_audio_player.play()
+	boss_alarm_audio_player.play()
 
 func play_victory() -> void :
 	_desired_bgm = BgmKind.NONE
@@ -349,6 +400,7 @@ func play_game_over() -> void :
 		game_over_audio_player.play()
 
 func stop_bgm() -> void :
+	_stop_combat_cues()
 	weather_audio.stop()
 	_desired_bgm = BgmKind.NONE
 	menu_audio_player.stop()

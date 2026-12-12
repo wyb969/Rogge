@@ -168,7 +168,7 @@ func _fit_equipment() -> void :
 	var height: = icon_height + status_rows * 20.0 + (4.0 if status_rows > 0 else 0.0)
 	var hud_ui: float=HUD_LAYOUT.display_scale(self)
 	var top := (HUD_LAYOUT.header_top(self)+154)*hud_ui
-	var budget := maxf(1.0, vp.y - top - 12 * hud_ui)
+	var budget := maxf(60 * hud_ui, vp.y - top - maxf(12 * hud_ui, HUD_LAYOUT.bottom_clearance(hud_ui)))
 	var factor: = minf(1.0, budget / maxf(height, 1))
 	var grid_width := SLOT_FOOTPRINT.x * slot_list.columns + 8.0 * (slot_list.columns - 1)
 	var width: = maxf(grid_width, 128.0 if status_rows > 0 else 0.0)
@@ -183,7 +183,7 @@ func _fit_quality_equipment() -> void:
 	var vp := get_viewport_rect().size
 	var ui: float = HUD_LAYOUT.display_scale(self)
 	var top: float = HUD_LAYOUT.header_top(self) + HUD_LAYOUT.SIDE_COLUMN_OFFSET
-	var budget := maxf(90, vp.y/ui - top - 18)
+	var budget := maxf(60 if OS.has_feature("web") else 90, vp.y/ui - top - maxf(18,HUD_LAYOUT.bottom_clearance(ui)/ui))
 	var status_rows := int(_arsenal_label.visible) + int(_growth_label.visible)
 	var spacing := 3
 	var rows_fit := maxi(1, floori((budget - status_rows*20) / (QUALITY_FOOTPRINT.y + spacing)))
@@ -353,6 +353,10 @@ func refresh_combo_borders() -> void:
 		if not is_instance_valid(border): continue
 		var group := COMBOS.group_for(id)
 		var active := crimson_active if group == "crimson" else (growth if group == "growth" else arsenal)
+		if COMBOS.PAIRS.has(group):
+			active = true
+			for member in COMBOS.members_for(group):
+				if get_level(member) == 0: active = false
 		if group == "dragon": active = dragon_active
 		if group == "pocket": active = pocket_active
 		if group == "dimension": active = dimension_active

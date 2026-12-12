@@ -66,6 +66,34 @@ func claim_start(main: Node, perk: String, group: String = "", rerolls: int = 0)
 	await process_frame
 	return rolled
 
+func _check_picker(main: Node) -> void:
+	var original := TranslationServer.get_locale()
+	var picker: Node = main.hero_picker
+	for lang in ["zh_CN", "en"]:
+		TranslationServer.set_locale(lang)
+		for viewport in [Vector2i(900,600), Vector2i(390,844), Vector2i(568,320), Vector2i(320,240)]:
+			root.size = viewport
+			main._on_start_button_pressed()
+			for tick in 4: await process_frame
+			var full: Rect2 = main.fullscreen_toggle.button.get_global_rect()
+			for control in [picker.title,picker.back] + picker.cards:
+				var bounds: Rect2 = control.get_global_rect()
+				check(root.get_visible_rect().encloses(bounds) and not full.intersects(bounds), "hero control fits beside fullscreen %s %s" % [lang,viewport])
+			for i in picker.cards.size():
+				var id: String = ROSTER.START_CARDS[i]
+				var card: Rect2 = picker.cards[i].get_global_rect()
+				check(picker.icons[i].texture.resource_path == picker.EQUIPMENT.EQUIP_DEFS[id].icon,"matching perk art " + id)
+				check(picker.summaries[i].text == picker.CODEX.summary(id),"summary follows the selected language " + id)
+				if viewport.y >= 600: check(picker.summaries[i].visible, "room for ability hint " + id)
+				for item in [picker.names[i], picker.icons[i], picker.perks[i], picker.portraits[i], picker.summaries[i]]:
+					if not item.visible: continue
+					check(card.grow(0.5).encloses(item.get_global_rect()), "content fits the hero card " + id)
+					if item is Label:
+						check(item.get_line_count() == item.get_visible_line_count(), "all lines shown %s %s %s" % [lang,viewport,id])
+			picker.back.pressed.emit()
+			check(not picker.is_processing(), "no hidden portrait animation")
+	TranslationServer.set_locale(original)
+
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -91,6 +119,7 @@ func _run() -> void:
 			if growth or arsenal or crimson or dragon or pocket or dimension: jackpots += 1
 		check(jackpots == 30, "exactly 30 jackpot buckets")
 	var picker: Node = main.hero_picker
+	await _check_picker(main)
 	for index in 4:
 		root.size = Vector2i(390,844) if index % 2 == 0 else Vector2i(900,600)
 		main._on_start_button_pressed()

@@ -105,13 +105,17 @@ func _physics_process(delta: float) -> void:
 	_scan_left -= delta
 	if _scan_left <= 0.0 or _left <= 0.0:
 		_scan_left = SCAN_STEP
+		var generation := _generation
 		_scan(_scan_elapsed)
+		if generation != _generation: return
 		_scan_elapsed = 0.0
 	_redraw_left -= delta
 	if _redraw_left <= 0.0:
 		_redraw_left = 1.0 / 30.0
 		queue_redraw()
-	if _left <= 0.0: clear_combat_effects()
+	if _left <= 0.0:
+		if game.lightning_ring.level > 0: game.skill_pairs.collapse(_center, _stats.radius)
+		clear_combat_effects()
 
 func _scan(elapsed: float) -> void:
 	var generation := _generation
@@ -158,3 +162,10 @@ func _draw() -> void:
 	var bounds := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
 	draw_circle(center, radius, Color(0.11, 0.08, 0.18, 0.12 * fade))
 	draw_texture_rect_region(GRAVITY, bounds, FX_ATLAS.frame(GRAVITY, fposmod(age / 1.4, 1.0)), Color(1, 1, 1, fade))
+	if _left < 0.85 and game.lightning_ring.level > 0:
+		var charge := 1.0 - _left / 0.85
+		draw_arc(center, radius, 0, TAU, 48, Color(GamePalette.PLAYER_CYAN, charge), 2)
+		for i in 7:
+			var angle := TAU*i/7.0 + charge*PI
+			var p := center + Vector2.from_angle(angle)*radius
+			draw_arc(p, 2+3*charge, angle, angle+TAU, 4, Color(GamePalette.HIT_FLASH_WHITE,charge), 2)

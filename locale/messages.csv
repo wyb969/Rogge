@@ -1795,3 +1795,24 @@ Meeseeks 盒子,Meeseeks Box,Meeseeks 盒子
 鞭梢甩出范围鞭花，十二级解锁回抽二次命中。,The whip tip cracks in an area. The return swing can hit again at Lv.12.,鞭梢甩出范围鞭花，十二级解锁回抽二次命中。
 冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。,Dashing releases a shockwave. Each contributing weapon adds twice its level in damage.,冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。
 %s ×%d（每张 +1 级）,%s ×%d (+1 level each),%s ×%d（每张 +1 级）
+折光弦,Prism Line,折光弦
+雷暴之眼,Storm Eye,雷暴之眼
+毒雾逆流,Backdraft,毒雾逆流
+符文飞弹 + 脉冲法阵。飞弹反弹时会牵出光弦，移动瞄准，短暂蓄力后对弦上的敌人造成一次法阵伤害。,Rune Bolt + Pulse Aura. Each ricochet draws a line back to you. Move to aim before it deals one pulse of damage along the line.,符文飞弹 + 脉冲法阵。飞弹反弹时会牵出光弦，移动瞄准，短暂蓄力后对弦上的敌人造成一次法阵伤害。
+黑洞 + 闪电戒指。黑洞收拢时，将敌群引入雷环。黑洞消失时，环内所有敌人受到一次戒指的雷击伤害。,Black Hole + Lightning Ring. Lure enemies into the electric ring as the vortex collapses. Every enemy inside takes one lightning strike when it closes.,黑洞 + 闪电戒指。黑洞收拢时，将敌群引入雷环。黑洞消失时，环内所有敌人受到一次戒指的雷击伤害。
+剧毒踪迹 + 踏风徽记。冲刺结束时引爆最近六团毒雾，追加两秒毒伤。重叠只命中一次，毒雾继续生效。,Poison Trail + Wind Emblem. Dash to burst your six newest clouds for two extra seconds of poison damage. Overlapping bursts hit once. The clouds linger.,剧毒踪迹 + 踏风徽记。冲刺结束时引爆最近六团毒雾，追加两秒毒伤。重叠只命中一次，毒雾继续生效。
+%s 将失效,Lose %s,%s 将失效
+激活组合,Combo,激活组合
+联动练习,Combo Practice,联动练习
+移动瞄准反弹光弦,Move to aim the ricochet beam,移动瞄准反弹光弦
+黑洞消散时落雷,Lightning on vortex collapse,黑洞消散时落雷
+冲刺引爆身后毒雾,Dash to detonate your poison trail,冲刺引爆身后毒雾
+同时装备这三组技能，练习进度不计入存档。,Try all three. No progress saved.,同时装备这三组技能，练习进度不计入存档。
+进入练习,Play,进入练习
+技能图鉴,Codex,技能图鉴
+"↑ ↓ ← → 方向键移动   Shift 冲刺
+E 技能   Q 切换","Arrow keys to move   Shift to dash
+E power   Q cycle","↑ ↓ ← → 方向键移动   Shift 冲刺
+E 技能   Q 切换"
+左侧摇杆移动   右侧冲刺,Left stick to move   DASH to dodge,左侧摇杆移动   右侧冲刺
+觉醒,Awaken,觉醒

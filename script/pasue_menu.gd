@@ -6,6 +6,7 @@ extends CanvasLayer
 signal upgrade_selected(upgrade_id: String)
 
 const DRAW_COUNT: = 3
+const _DRAFT_SETS := preload("res://script/equipment_combos.gd")
 const PREVIEW := preload("res://script/card_preview.gd")
 const LIGHTNING_RING: = preload("res://script/lightning_ring.gd")
 var growth_hint: Label
@@ -23,6 +24,7 @@ var rerolls: = 2
 var reroll_button: Button
 var reroll_hint: Label
 var _offered: Array = []
+var _rerolled: Array = []
 var pending_quality: Dictionary = {}
 var _draft_rng: = RandomNumberGenerator.new()
 var _fit_pending: = false
@@ -198,6 +200,7 @@ func _queue_fit_cards() -> void :
 
 
 func show_upgrade_options():
+	_rerolled.clear()
 	get_tree().paused = true
 	visible = true
 	var player: = get_tree().get_first_node_in_group("player")
@@ -211,7 +214,7 @@ func _display_options(excluded: Array) -> void :
 		h_box_container.remove_child(child)
 		child.free()
 
-	var drawn: = _draw_upgrades(DRAW_COUNT, excluded)
+	var drawn: = _draw_upgrades(DRAW_COUNT, excluded, _offered)
 	_offered.clear()
 	pending_quality.clear()
 	var game := _get_game()
@@ -231,6 +234,7 @@ func reset_draft() -> void :
 	pending_quality.clear()
 	rerolls = 2
 	_offered.clear()
+	_rerolled.clear()
 	_refresh_reroll()
 
 func grant_reroll() -> bool:
@@ -250,6 +254,7 @@ func _on_reroll() -> void :
 	rerolls -= 1
 	var previous: = _offered.duplicate()
 	_display_options(previous)
+	_rerolled.append_array(previous)
 	AudioManager.play_pickup()
 	RunDiagnostics.mark("card_reroll", {"remaining": rerolls})
 
@@ -271,7 +276,7 @@ func _fit_cards() -> void:
 	var height_limit := available-60*ui
 	var width := minf((vp.x-48*ui-gap*(count-1))/count,minf(220*ui,height_limit/1.618))
 	# Preserve readable text on narrow phones; roomy screens use the golden ratio.
-	var height := minf(height_limit,maxf(width*1.618,(228 if not pending_quality.is_empty() else 200)*ui))
+	var height := minf(height_limit,maxf(width*1.618,(264 if width/ui < 96 else 228)*ui))
 	for card in h_box_container.get_children(): card.set_display_size(Vector2(width,height),ui,false)
 	h_box_container.add_theme_constant_override("h_separation",int(gap))
 	h_box_container.add_theme_constant_override("v_separation",int(gap))
@@ -301,27 +306,78 @@ func _shuffle(pool: Array) -> void :
 		pool[i] = pool[other]
 		pool[other] = value
 
-func _draw_upgrades(count: int, excluded: Array = []) -> Array:
+# Weight only the dedicated progress and discovery slots. The third slot
+# remains an unrestricted draw from the unused pool.
+func _discovery_weight(panel: Node, id: String) -> int:
+	var group := _DRAFT_SETS.group_for(id)
+	if group.is_empty(): return 1
+	var members := _DRAFT_SETS.members_for(group)
+	var held := 0
+	for member in members:
+		if panel.get_level(member) > 0: held += 1
+	if held == 0: return 1
+	if held + 1 == members.size(): return 4 if members.size() == 2 else 5
+	return 2
+
+func _draft_slot(pool: Array, game: Node, owned: bool, need_attack: bool, previous: Array) -> int:
+	var candidates: Array[int] = []
+	var fresh := false
+	for i in pool.size():
+		var id: String = pool[i].id
+		if (game.equipment_panel.get_level(id) > 0) != owned: continue
+		if need_attack and id not in game.forge.STARTER.WEAPONS and id not in game.forge.OTHER_ATTACKS: continue
+		if id not in previous and not fresh:
+			candidates.clear()
+			fresh = true
+		if fresh and id in previous: continue
+		candidates.append(i)
+	if candidates.is_empty(): return -1
+	var weights := PackedInt32Array()
+	var total := 0
+	for index in candidates:
+		var id: String = pool[index].id
+		var weight := 1
+		if owned:
+			if game.forge.enabled and game.equipment_panel.get_level(id) % 3 == 2: weight = 2
+		else:
+			weight = _discovery_weight(game.equipment_panel, id)
+		total += weight
+		weights.append(total)
+	var roll := _draft_rng.randi_range(0, total - 1)
+	for i in candidates.size():
+		if roll < weights[i]: return candidates[i]
+	return -1
+
+func _draw_upgrades(count: int, excluded: Array = [], previous: Array = []) -> Array:
 	var eligible: = available_upgrades()
 	var pool: Array = []
+	var older: Array = []
 	var fallback: Array = []
 	for entry in eligible:
-		if str(entry.id) in excluded: fallback.append(entry)
+		if entry.id in excluded: fallback.append(entry)
+		elif not excluded.is_empty() and entry.id in _rerolled: older.append(entry)
 		else: pool.append(entry)
-	_shuffle(pool)
-	_shuffle(fallback)
-
-	while pool.size() < mini(count, eligible.size()) and not fallback.is_empty(): pool.append(fallback.pop_back())
+	# Small custom pools revisit older draws before the immediately rejected one.
+	for bucket in [older, fallback]:
+		if pool.size() >= count: break
+		_shuffle(bucket)
+		while pool.size() < count and not bucket.is_empty(): pool.append(bucket.pop_back())
 	var result: Array = []
 	var game: = _get_game()
 	if game != null and count >= 2:
-
+		var need_attack := true
+		for id in game.forge.STARTER.WEAPONS + game.forge.OTHER_ATTACKS:
+			if game.equipment_panel.get_level(id) > 0:
+				need_attack = false
+				break
 		for owned in [true, false]:
-			for i in pool.size():
-				if (game.equipment_panel.get_level(str(pool[i].id)) > 0) == owned:
-					result.append(pool[i])
-					pool.remove_at(i)
-					break
+			var i := _draft_slot(pool, game, owned, need_attack and not owned, previous)
+			if i < 0 and not owned and need_attack: i = _draft_slot(pool, game, false, false, previous)
+			if i >= 0: result.append(pool.pop_at(i))
+	_shuffle(pool)
+	for i in range(pool.size() - 1, -1, -1):
+		if result.size() == count: break
+		if pool[i].id not in previous: result.append(pool.pop_at(i))
 	while result.size() < count and not pool.is_empty(): result.append(pool.pop_back())
 	_shuffle(result)
 	return result
@@ -338,14 +394,23 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 	var result := data.duplicate(true)
 	var game := _get_game()
 	var id: String = result.get("id", "")
+	if game != null:
+		result.combo = _DRAFT_SETS.completes_set(game.equipment_panel,id)
 	if game != null and pending_quality.has(id):
 		var tier: int = pending_quality[id]
 		result.tier = tier
+		var next: int = game.equipment_panel.get_level(id) + 1
+		result.rank_color = CodexData.QUALITY.COLORS[CodexData.QUALITY.tier_for(next)]
 		result.title = L10n.text(str(game.equipment_panel.EQUIP_DEFS[id].title))
 		result.short_desc = CodexData.summary(id)
-		if game.equipment_panel.get_level(id) == 8: result.short_desc = CodexData.quality_summary(id)
-		result.draft_line = game.forge.card_preview(id, tier)
+		if next == 9:
+			result.awakening = true
+			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
+		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
+		if next == 9: result.desc += "\n" + CodexData.summary(id)
+		var hint := _DRAFT_SETS.hint_for(id)
+		if not hint.is_empty(): result.desc += "\n" + hint
 		return result
 	result.merge(PREVIEW.build(game, id), true)
 	result.short_desc = CodexData.summary(id)

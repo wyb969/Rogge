@@ -16,6 +16,9 @@ const CYCLE_SECONDS: = 240.0
 const TRANSITION_SECONDS: = 2.5
 const MAX_RAIN: = 96
 const MAX_SNOW: = 64
+const SURFACE_LIMIT := 28
+const SURFACE_CELL := 102.0
+const SIDES := [-1,1]
 static var _last_opening: = -1
 var running: = false
 var current_weather: = Weather.CLEAR
@@ -33,6 +36,7 @@ var spikes: Node2D
 var electric_grid: Node2D
 var minefield: Node2D
 var cloud_strength: = 0.0
+var surface_marks := 0
 var rain_count: = 0
 var snow_count: = 0
 var _start_phase: = 0.0
@@ -45,12 +49,14 @@ var _rng: = RandomNumberGenerator.new()
 var _rain: = PackedVector4Array()
 var _snow: = PackedVector4Array()
 var _snow_stars: = PackedVector3Array()
+var _motes := PackedVector3Array()
 var _snow_positions: = PackedVector2Array()
 var _snow_elapsed: = 0.0
 var _snow_seeded: = false
 var _background: Node
 var _field: WeatherField
 var _snow_field: WeatherField
+var _surface_field: WeatherField
 var _ui: CanvasLayer
 var _caption: Label
 var _redraw_left: = 0.0
@@ -65,8 +71,10 @@ class WeatherField:
 	extends Node2D
 	var weather: Node
 	var world_snow: = false
+	var world_surface := false
 	func _draw() -> void :
-		if world_snow: weather.draw_snow(self)
+		if world_surface: weather.draw_surface(self)
+		elif world_snow: weather.draw_snow(self)
 		else: weather.draw_weather(self)
 
 func _ready() -> void :
@@ -79,12 +87,20 @@ func _ready() -> void :
 		_snow.append(Vector4(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
 	_snow_stars.resize(MAX_SNOW / 4)
 	_snow_positions.resize(MAX_SNOW)
+	_motes.resize(SURFACE_LIMIT)
 	_field = WeatherField.new()
 	_field.name = "WeatherField"
 	_field.weather = self
 	_field.top_level = true
 	_field.z_index = -5
 	add_child(_field)
+	_surface_field = WeatherField.new()
+	_surface_field.name = "SurfaceWeather"
+	_surface_field.weather = self
+	_surface_field.world_surface = true
+	_surface_field.top_level = true
+	_surface_field.z_index = -26 # Above grass, below hazards, actors and drops.
+	add_child(_surface_field)
 	_snow_field = WeatherField.new()
 	_snow_field.name = "WorldSnowField"
 	_snow_field.weather = self
@@ -145,6 +161,7 @@ func begin_run() -> void :
 	set_process(true)
 	_field.show()
 	_snow_field.show()
+	_surface_field.show()
 	_caption.show()
 	apply_stage(1, true)
 	AudioManager.weather_audio.bind_environment(self, current_weather, daylight)
@@ -183,6 +200,7 @@ func _select(kind: int, immediate: bool) -> void :
 	_advance_snow()
 	_field.queue_redraw()
 	_snow_field.queue_redraw()
+	_surface_field.queue_redraw()
 
 func stop() -> void :
 	AudioManager.weather_audio.detach(self)
@@ -193,10 +211,12 @@ func stop() -> void :
 	if spikes != null: spikes.stop()
 	if electric_grid != null: electric_grid.stop()
 	if minefield != null: minefield.stop()
+	_background.set_breeze(0)
 	_background.set_ice_cover(0)
 	_background.set_snow_cover(0)
 	rain_count = 0
 	snow_count = 0
+	surface_marks = 0
 	set_process(false)
 	if _field != null:
 		_field.hide()
@@ -204,6 +224,9 @@ func stop() -> void :
 	if _snow_field != null:
 		_snow_field.hide()
 		_snow_field.queue_redraw()
+	if _surface_field != null:
+		_surface_field.hide()
+		_surface_field.queue_redraw()
 	if _caption != null: _caption.hide()
 	if _preview != null: _preview.hide()
 	if _background != null:
@@ -236,6 +259,7 @@ func _process(delta: float) -> void :
 		_update_environment()
 	_field.queue_redraw()
 	_snow_field.queue_redraw()
+	if _surface_field.visible: _surface_field.queue_redraw()
 
 func _snow_bounds() -> Rect2:
 
@@ -280,11 +304,14 @@ func _update_environment() -> void :
 	var boss_factor: = 0.72 if get_parent().spawner._boss_fight_active else 1.0
 	rain_count = int(MAX_RAIN * _weights[Weather.RAIN] * intensity * boss_factor)
 	snow_count = int(MAX_SNOW * _weights[Weather.SNOW] * intensity * boss_factor)
+	_surface_field.visible = intensity > 0.0 and (_weights[0] + _weights[1] + _weights[2]) > 0.01
+	if not _surface_field.visible: surface_marks = 0
 	var period: = 0 if daylight > 0.72 else (1 if daylight < 0.18 else (2 if solar_phase < 0.5 else 3))
 	var stamp: = (int(current_weather) * 4 + period)*3+hazard_kind
 	if stamp != _caption_stamp:
 		_caption_stamp = stamp
 		_caption.text = L10n.text(NAMES[current_weather]) + " · " + time_name() + " · " + L10n.text(HAZARD_NAMES[hazard_kind])
+	_background.set_breeze((0.48 + _weights[Weather.WIND] * 1.85) * intensity)
 	_background.set_snow_cover(_weights[Weather.SNOW] * intensity)
 	if winter != null: winter.sync(_weights[Weather.SNOW] * intensity)
 	_background.set_ice_cover(_weights[Weather.ICE]) # Gameplay surface stays identifiable at zero cosmetic FX.
@@ -311,6 +338,54 @@ func draw_weather(canvas: Node2D) -> void :
 		var point: = Vector2(x, y)
 		var alpha: = (0.12 + seed.w * 0.1) * lerpf(0.25, 1, smoothstep(20, 85, point.distance_to(hero)))
 		canvas.draw_line(point, point + Vector2(-2.0, 9.0 + seed.z * 9), Color(0.64, 0.79, 0.95, alpha), 0.8 + seed.w * 0.4, false)
+
+# Ground splashes in rain, drifting pollen in sun and fireflies at dusk.
+# Each motion is a function of world position and the pausable weather clock.
+# The camera only determines which cells to draw. No particle nodes or combat RNG.
+func draw_surface(canvas: Node2D) -> void:
+	surface_marks = 0
+	if not running or not _surface_field.visible: return
+	var bounds := _snow_bounds()
+	var low := Vector2i((bounds.position / SURFACE_CELL).floor())
+	var high := Vector2i((bounds.end / SURFACE_CELL).ceil())
+	var light: float = (_weights[0] + 0.55 * _weights[1]) * SettingsStore.weather_intensity
+	var rain := float(rain_count) / MAX_RAIN
+	var mote_count := 0
+	var warm := GamePalette.WEATHER_SUN
+	for y in range(low.y,high.y):
+		if surface_marks >= SURFACE_LIMIT: break
+		for x in range(low.x,high.x):
+			if surface_marks >= SURFACE_LIMIT: break
+			var hash_i: int = _background.cell_hash(x, y)
+			var seed: Vector4 = _rain[hash_i % MAX_RAIN]
+			var at := (Vector2(x,y) + Vector2(seed.x,seed.y)) * SURFACE_CELL
+			if not bounds.has_point(at): continue
+			var phase := seed.z * TAU
+			if rain > 0.01:
+				var t := fposmod(elapsed * (1.35 + seed.w) + phase, 1.0)
+				var r := roundi(t * 7.0) + 1
+				var water := Color(GamePalette.ICE_REFLECTION, rain * (1.0 - t) * 0.35)
+				for side in SIDES:
+					canvas.draw_rect(Rect2(at + Vector2(-r * 0.5, side * r * 0.4), Vector2(r,1)), water)
+					canvas.draw_rect(Rect2(at + Vector2(side * r,0), Vector2(1.5,1)), water)
+			if light > 0.01:
+				var time := elapsed * (0.7 + seed.w * 0.45) + phase
+				var point := at + Vector2(cos(time) * 13, sin(time * 1.4) * 7)
+				var pulse := light * (0.46 + 0.42 * sin(time * 2.2))
+				_motes[mote_count] = Vector3(point.x,point.y,pulse)
+				mote_count += 1
+			surface_marks += 1
+	# Keep each texture in one contiguous batch, including during rain transitions.
+	var core_alpha: float = 0.8 - daylight * 0.39
+	for i in mote_count:
+		var mote := _motes[i]
+		canvas.draw_rect(Rect2(Vector2(mote.x,mote.y) - Vector2.ONE, Vector2(2,2)), Color(warm,mote.z * core_alpha))
+	if daylight >= 0.95 or mote_count == 0: return
+	var glow: Texture2D = preload("res://script/combat_lighting.gd").glow_texture()
+	var halo_alpha: float = 0.28 * (1.0 - daylight)
+	for i in mote_count:
+		var mote := _motes[i]
+		canvas.draw_texture_rect(glow, Rect2(Vector2(mote.x,mote.y) - Vector2(9,9),Vector2(18,18)), false, Color(warm,mote.z * halo_alpha))
 
 func draw_snow(canvas: Node2D) -> void :
 	if not running or not _snow_seeded: return

@@ -42,3 +42,14 @@ static func display_scale(owner: Node) -> float:
 
 static func header_top(owner: Node) -> float:
 	return 54.0 if owner.get_viewport().get_visible_rect().size.x/display_scale(owner)<600 else 14.0
+
+# CSS pixels per virtual control, independent of browser pixel density.
+static func control_scale_for(ui: float, user_scale: float) -> float:
+	if not OS.has_feature("web"): return user_scale
+	return maxf(1.0, 0.76 * ui) * user_scale
+
+static func bottom_clearance(ui: float) -> float:
+	if not OS.has_feature("web"): return 0.0
+	# Allow a player-defined position to override the default safe area.
+	if SettingsStore.has_custom_dash(): return 0.0
+	return 28.0 + 92.0 * control_scale_for(ui,SettingsStore.control_scale) + 6.0 * ui

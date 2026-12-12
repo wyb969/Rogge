@@ -49,7 +49,9 @@ func _run() -> void :
 	game.pause_menu.upgrade_pool = [entry]
 	game.pause_menu.show_upgrade_options()
 	var card: Node = game.pause_menu.h_box_container.get_child(0)
-	_expect(card.desc_label.text.contains("30") and card.desc_label.text.contains("180") and card.icon.texture != null, "real card shows its next stats and original icon")
+	# Compact cards show damage. The full preview carries secondary stats.
+	_expect(card.stats_label.text.contains("30") and card.icon.texture != null, "draft shows next damage and original icon")
+	_expect(game.pause_menu._lightning_ring_desc().contains("180"), "full preview shows first targeting range")
 	card.selected.emit("lightning_ring")
 	_expect(ring.level == 1 and game.equipment_panel.get_level("lightning_ring") == 1 and game.spawner._offense_cards == 1, "card selection unlocks controller, HUD and offense scaling together")
 	var one: Node = _enemy(game, Vector2(50, 0))
@@ -67,7 +69,8 @@ func _run() -> void :
 	_expect(one.health == hp, "visual restrikes never apply repeat damage")
 	game.pause_menu.show_upgrade_options()
 	card = game.pause_menu.h_box_container.get_child(0)
-	_expect(card.desc_label.text.contains("44") and card.desc_label.text.contains("204"), "next card reflects stronger damage and wider range")
+	_expect(card.stats_label.text.contains("44"), "next draft reflects stronger damage")
+	_expect(game.pause_menu._lightning_ring_desc().contains("204"), "full preview reflects wider range")
 	card.selected.emit("lightning_ring")
 	_expect(ring.level == 2 and game.equipment_panel.get_level("lightning_ring") == 2, "repeated selection upgrades the same item")
 	_expect(ring.strike() == 3 and is_equal_approx(third.health, 964.8), "level two adds a third bolt and reaches the previously distant enemy")

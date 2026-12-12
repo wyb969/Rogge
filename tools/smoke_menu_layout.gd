@@ -83,10 +83,14 @@ func _check_menu(main: Node, size: Vector2i, label: String, failures: Array[Stri
 	_expect_inside(debug, vp, "debug entry %s" % label, failures)
 	_expect_inside(title, vp, "title %s" % label, failures)
 	_expect_inside(hint, vp, "controls hint %s" % label, failures)
-	if not (hint.text.contains("↑ ↓ ← →") or hint.text.contains("Arrow keys")) or not hint.text.contains("Shift") or hint.text.contains("WASD"):
-		failures.append("controls hint %s missing keyboard keys" % label)
-	if not (hint.text.contains("方向键") and hint.text.contains("摇杆")) and not (hint.text.contains("Arrow keys") and hint.text.contains("stick")):
-		failures.append("controls hint %s missing touch or arrow text" % label)
+	var practice: Button = main.menu_page.practice_button
+	_expect_inside(practice,vp,"practice %s"%label,failures)
+	if hint.get_global_rect().intersects(debug.get_global_rect()) or hint.get_global_rect().intersects(settings.get_global_rect()):
+		failures.append("control tips overlap menu actions")
+	if vp.y > vp.x or DisplayServer.is_touchscreen_available():
+		if not hint.text.contains("摇杆") and not hint.text.contains("stick"): failures.append("touch move hint missing")
+	elif not (hint.text.contains("↑ ↓ ← →") or hint.text.contains("Arrow keys")) or not hint.text.contains("Shift"):
+		failures.append("keyboard movement hint missing")
 	if start.custom_minimum_size.y < 48.0:
 		failures.append("start %s button is too short (%s)" % [label, start.custom_minimum_size])
 	if start.custom_minimum_size.x > vp.x - 16.0:

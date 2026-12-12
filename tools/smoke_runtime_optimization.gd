@@ -44,6 +44,26 @@ func _run() -> void :
 	targets[0].add_to_group("EnemyGroup")
 	var picked: Array[Node2D] = registry.nearest_visible(Vector2.ZERO, 40000, 2, game, Rect2(-10, -10, 300, 100), Transform2D.IDENTITY)
 	_expect(picked == [targets[0], targets[1]], "limited nearest selection preserves order, radius, owner and visibility")
+	var view := Rect2(-200, -200, 400, 400)
+	targets[0].position = Vector2(-100, 0)
+	targets[3].position = Vector2(0, 50)
+	picked = registry.nearest_visible(Vector2.ZERO, 10000, 3, game, view, Transform2D.IDENTITY)
+	_expect(picked == [targets[1], targets[3], targets[0]], "stable ties include the exact radius and displace the last far target")
+	picked = registry.nearest_visible(Vector2.ZERO, 2500, 1, game, view, Transform2D.IDENTITY)
+	_expect(picked == [targets[1]], "an equally close later target cannot steal the last slot")
+	targets[1].health = 0
+	picked = registry.nearest_visible(Vector2.ZERO, 10000, 2, game, Rect2(-200, -1, 400, 2), Transform2D.IDENTITY)
+	_expect(picked == [targets[0], targets[2]], "dead and offscreen near targets never tighten the cutoff")
+	targets[1].health = 10000
+	targets[0].position = Vector2.ZERO
+	targets[3].position = Vector2(150, 0)
+	game.remove_child(targets[1])
+	_expect(registry.nearest(Vector2(150, 0)) == targets[3], "removing a middle slot keeps its replacement searchable immediately")
+	targets[3].health = 0
+	_expect(registry.nearest(Vector2(150, 0)) == targets[2], "the moved actor and its health metadata stay paired")
+	targets[3].health = 10000
+	game.add_child(targets[1])
+	_expect(registry.nearest(Vector2(50, 0)) == targets[1], "same-frame reentry registers the actor once")
 	seed(969)
 	var expected: = randi()
 	seed(969)
@@ -105,6 +125,7 @@ func _run() -> void :
 	var decor: int = background.decoration_rebuilds
 	for _i in 100: background._update_coverage()
 	_expect(background.coverage_rebuilds == ground and background.decoration_rebuilds == decor, "stationary frames do not rebuild ground polygons or decorations")
+	_expect(background.ground.polygon.size() == 4 and background.ground.polygon[2] == Vector2.ONE and background.ground.scale.is_equal_approx(background._coverage_half), "fixed ground quad covers the same world area without changing vertex buffers")
 	var audio: Node = root.get_node("AudioManager")
 	audio._focus_until_msec = 0
 	audio._music_duck = 1

@@ -119,10 +119,10 @@ func refill_practice() -> void:
 	for card in PRACTICE_CARDS:
 		add_card(card)
 
-func card_preview(id: String, _tier := -1) -> String:
+func card_preview(id: String, _tier := -1, compact := false) -> String:
 	var level: int = _summary(id,cards).n
 	var after := STATS.describe(game,id,level+1,power_for(level+1),1,COMBOS.completes_crimson(game.equipment_panel,id))
-	return "Lv.%d → Lv.%d   %s" % [level,level+1,after]
+	return ("+%d → +%d\n%s" if compact else "Lv.%d → Lv.%d   %s") % [level,level+1,after]
 
 func _card(uid: int) -> Dictionary:
 	for card in cards:
@@ -182,6 +182,9 @@ func preview(uid: int, subs: Array) -> Dictionary:
 		out.warnings.append(L10n.text("口袋保龄球将失效"))
 	if game.equipment_panel.dimension_active and not _set_active(kept,COMBOS.DIMENSION_MEMBERS):
 		out.warnings.append(L10n.text("跨维度外包将失效"))
+	for pair: Dictionary in COMBOS.PAIRS.values():
+		if _set_active(cards,pair.members) and not _set_active(kept,pair.members):
+			out.warnings.append(L10n.text("%s 将失效") % L10n.text(pair.title))
 	if crimson_before and not crimson_after:
 		out.warnings.append(L10n.text("绯刃四式将失效"))
 		for member in COMBOS.CRIMSON_MEMBERS:

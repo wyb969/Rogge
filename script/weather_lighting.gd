@@ -1,5 +1,6 @@
 extends Node2D
 # One lamp, one world-space shaft pass and one decoration batch. No shadow maps.
+const RELIEFS := preload("res://script/ground_reliefs.gd")
 const LIGHT_RADIUS := 135.0
 const MAX_DECOR_SHADOWS := 32
 const GLOW := preload("res://script/combat_lighting.gd")
@@ -122,6 +123,9 @@ func draw_scenery(canvas: Node2D) -> void:
 	decor_shadows_last = 0
 	for sprite in weather._background._decor_sprites:
 		if not sprite.visible: continue
-		project_sprite(canvas, sprite, sprite.global_position + Vector2(0,16 if not is_zero_approx(sprite.rotation) else 9) * sprite.scale, true, sprite.rotation)
+		# Small tufts and stones are tightly cropped. Project from their own
+		# base rather than the old fixed height of the full-size grass tile.
+		var feet: Vector2 = sprite.global_position + RELIEFS.foot_offset(sprite)
+		project_sprite(canvas, sprite, feet, true, sprite.rotation)
 		decor_shadows_last += 1
 		if decor_shadows_last >= MAX_DECOR_SHADOWS: break

@@ -2,6 +2,7 @@ extends CanvasLayer
 
 
 
+const LAYOUT := preload("res://script/boss_hud_layout.gd")
 const BASE_STICK_RADIUS: = 56.0
 const BASE_DASH_SIZE: = 92.0
 const LAYOUT_MARGIN: = 8.0
@@ -82,6 +83,7 @@ func begin_layout_edit() -> void :
 	dash_button.reset_feedback()
 	dash_button.set_cooldown(1, true, false)
 	layout_edit = true
+	root.modulate.a = 1.0
 	visible = true
 	MobileInput.controls_enabled = false
 	MobileInput.clear_move()
@@ -144,6 +146,8 @@ func _apply_metrics(vp: Vector2) -> void :
 	if SettingsStore:
 		scale = SettingsStore.control_scale
 		_opacity = SettingsStore.control_opacity
+	var ui := LAYOUT.display_scale(self)
+	scale = LAYOUT.control_scale_for(ui, scale)
 	stick_radius = BASE_STICK_RADIUS * scale
 	var stick_size: = Vector2.ONE * stick_radius * 2.0
 	var dash_size: = Vector2.ONE * BASE_DASH_SIZE * scale
@@ -153,6 +157,7 @@ func _apply_metrics(vp: Vector2) -> void :
 	stick_base.modulate = Color(1, 1, 1, _opacity)
 	dash_button.modulate = Color(1, 1, 1, _opacity)
 	if dash_label:
+		UiFonts.apply_to_label(dash_label, roundi(18.0 * scale))
 		dash_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		dash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -244,6 +249,13 @@ func _input(event: InputEvent) -> void :
 	if not MobileInput.controls_enabled:
 		return
 
+	# Leave pointer controls reachable, but give the battlefield more contrast
+	# when the keyboard is the active input device.
+	if event is InputEventKey and event.pressed and not event.echo and _stick_touch_index < 0 and _dash_touch_index < 0:
+		if event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_SHIFT]:
+			root.modulate.a = 0.24
+	elif event is InputEventScreenTouch or event is InputEventMouseButton:
+		root.modulate.a = 1.0
 	if event is InputEventScreenTouch:
 		if _handle_touch(event):
 			get_viewport().set_input_as_handled()

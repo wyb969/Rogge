@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://bpq08oe76nkfc" path="res://script/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/fullscreen_toggle.tscn" id="2"]
 [ext_resource type="PackedScene" uid="uid://dt017iy8db7ce" path="res://scenes/color_rect.tscn" id="3"]
-[ext_resource type="Script" uid="uid://cghxpg5qufeya" path="res://script/responsive_stack.gd" id="4"]
-[ext_resource type="Script" uid="uid://rfhvrtdcoc71" path="res://script/start_button.gd" id="5"]
+[ext_resource type="Script" path="res://script/summit_menu.gd" id="4"]
+[ext_resource type="Script" path="res://script/summit_art.gd" id="5"]
 [ext_resource type="Script" uid="uid://d2jxpjaoi6laj" path="res://script/debug_menu_layout.gd" id="6"]
 [ext_resource type="PackedScene" uid="uid://blijgmqawg5pt" path="res://scenes/game_end_ui.tscn" id="7"]
 
@@ -31,7 +31,10 @@ size_flags_vertical = 4
 [node name="ColorRect" parent="mainUI/Control" unique_id=116583636 instance=ExtResource("3")]
 layout_mode = 1
 
-[node name="MenuCenter" type="CenterContainer" parent="mainUI/Control" unique_id=1530981207]
+[node name="SummitArt" type="Control" parent="mainUI/Control"]
+script = ExtResource("5")
+
+[node name="MenuCenter" type="Control" parent="mainUI/Control" unique_id=1530981207]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -41,35 +44,31 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("4")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="mainUI/Control/MenuCenter" unique_id=1309560024]
+[node name="VBoxContainer" type="Control" parent="mainUI/Control/MenuCenter" unique_id=1309560024]
 layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
+
 
 [node name="TitleLabel" type="Label" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=1256842799]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
-text = "Game Rogge"
+text = ""
 
 [node name="StartButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=669121202]
 layout_mode = 2
 offset_transform_enabled = true
 theme_override_font_sizes/font_size = 30
 text = "Start"
-script = ExtResource("5")
 
 [node name="SettingButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=1703502888]
 layout_mode = 2
 offset_transform_enabled = true
 theme_override_font_sizes/font_size = 30
 text = "Settings"
-script = ExtResource("5")
 
 [node name="DebugButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=750096881]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Debug"
-script = ExtResource("5")
 
 [node name="ControlsHint" type="Label" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=2092761605]
 layout_mode = 2

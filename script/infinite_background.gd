@@ -7,19 +7,21 @@ extends Node2D
 @export var tint: Color = Color(0.227451, 0.321569, 0.415686, 1.0)
 @export var tile_size: float = 16.0
 @export var cover_margin: float = 1.45
-@export var decor_cell: float = 96.0
-@export var decor_chance: float = 0.09
+@export var decor_cell: float = 84.0
+@export var decor_chance: float = 0.32
 
 @onready var ground: Polygon2D = $GroundPoly
 @onready var decor_root: Node2D = $DecorRoot
 
 var _shader_mat: ShaderMaterial
 var _snow_material: ShaderMaterial
+var _reliefs: Node2D
 var snow_cover := 0.0
+var _ice_cover := 0.0
 var _decor_sprites: Array[Sprite2D] = []
 var _decor_regions: Array[Rect2] = []
 var _decor_atlases: Array[AtlasTexture] = []
-var _decor_modulate: Color = Color(0.78, 0.84, 0.72, 0.95)
+var _decor_modulate: Color
 var stage_grade: float = 0.0
 var _coverage_half: = Vector2(-1, -1)
 var _coverage_center: = Vector2(INF, INF)
@@ -33,6 +35,9 @@ var decoration_rebuilds: = 0
 # Quiet edges on the moss painting; plain flagstones inside the tide painting's frame.
 const MOSS_FLOOR_REGION := Vector4(38, 60, 860, 530)
 const TIDE_FLOOR_REGION := Vector4(228, 130, 668, 474)
+# Mean source RGB for each crop isolates the brush detail from the palette.
+const MOSS_MEAN := Vector3(0.253, 0.324, 0.253)
+const TIDE_MEAN := Vector3(0.110, 0.193, 0.252)
 const PALETTE_NAMES: Array[String] = GamePalette.STAGE_NAMES
 var PALETTE_TINTS: Array[Color]:
 	get:
@@ -73,13 +78,18 @@ func _setup_decor_pool() -> void :
 	_snow_material = ShaderMaterial.new()
 	_snow_material.shader = preload("res://shaders/snow_decor.gdshader")
 	_snow_material.set_shader_parameter("snow_tint", GamePalette.SNOW_GROUND)
+	_reliefs = preload("res://script/ground_reliefs.gd").new()
+	_reliefs.z_index = -20 # -40 in world space, under tracks and projections.
+	add_child(_reliefs)
+	# Whole clumps, wet timber, wildflowers, stone and rushes. Only the
+	# last crop needs its quarter turn to stand upright.
 	_decor_regions = [
-		Rect2(160, 32, 32, 32), 
-		Rect2(128, 64, 32, 32), 
-		Rect2(64, 64, 32, 32), 
-		Rect2(96, 96, 32, 32), 
-		Rect2(160, 128, 32, 32), 
-		Rect2(0, 32, 32, 32), 
+		Rect2(12, 0, 36, 32),
+		Rect2(72, 0, 44, 32),
+		Rect2(135, 8, 18, 16),
+		Rect2(168, 108, 18, 13),
+		Rect2(64, 64, 32, 32),
+		Rect2(0, 32, 32, 32),
 	]
 	for region in _decor_regions:
 		var atlas: = AtlasTexture.new()
@@ -124,7 +134,10 @@ func _update_coverage() -> void :
 		_coverage_center = snapped_center
 	if resized:
 		_coverage_half = half
-		ground.polygon = PackedVector2Array([Vector2( - half.x, - half.y), Vector2(half.x, - half.y), Vector2(half.x, half.y), Vector2( - half.x, half.y)])
+		# Keep a static unit quad. Rewriting Polygon2D indices on each rotation
+		# rebinds an element buffer as an array buffer in WebGL (Godot 4.7.2).
+		# The shader uses MODEL_MATRIX so texture scale stays in world units.
+		ground.scale = half
 		coverage_rebuilds += 1
 	if moved or resized or _decor_dirty:
 		_update_decorations(snapped_center, half)
@@ -153,12 +166,14 @@ func _update_decorations(center: Vector2, half: Vector2) -> void :
 		for cx in range(min_c.x, max_c.x + 1):
 			if idx >= _decor_sprites.size():
 				break
-			var h: = _cell_hash(cx, cy)
-			if (h % 1000) / 1000.0 > decor_chance:
+			var h := cell_hash(cx + 53 * palette_id, cy - 23 * palette_id)
+			if (cx == 0 and cy == 0) or (h % 1000) / 1000.0 > decor_chance:
 				continue
 			var spr: = _decor_sprites[idx]
 			idx += 1
-			var variant: int = h % _decor_atlases.size()
+			var variant := (h >> 16) % _decor_atlases.size()
+			# Flagstones favour rock and small weeds over fallen trees.
+			if palette_id % 2 != 0 and variant < 2: variant += 2
 			spr.texture = _decor_atlases[variant]
 			spr.rotation = PI*0.5 if variant == 5 else 0.0 # Side-facing foliage tip becomes upright; reset reused slots.
 			var jitter: = Vector2(
@@ -167,9 +182,11 @@ func _update_decorations(center: Vector2, half: Vector2) -> void :
 			)
 			spr.global_position = Vector2(float(cx) * decor_cell, float(cy) * decor_cell) + jitter
 			spr.modulate = _decor_modulate
-			spr.scale = Vector2.ONE * (0.85 + float((h >> 11) % 40) / 100.0)
+			spr.flip_h = variant != 5 and (h & 1024) != 0
+			spr.scale = Vector2.ONE * (0.75 if variant < 2 else 1.0)
 			spr.visible = true
 
+	_reliefs.refresh(_decor_sprites, idx, palette_id)
 	while idx < _decor_sprites.size():
 		_decor_sprites[idx].visible = false
 		idx += 1
@@ -191,12 +208,13 @@ func _apply_palette(idx: int) -> void :
 	stage_grade = 1.0
 
 	var color: = PALETTE_TINTS[idx]
-	_decor_modulate = Color(color.r + 0.08, color.g + 0.1, color.b + 0.07, 0.72)
+	_decor_modulate = Color(color.r + 0.70, color.g + 0.66, color.b + 0.73, 0.79)
 	_decor_dirty = true
 	set_stage_tint(color)
 	if _shader_mat:
 		var use_moss := idx % 2 == 0
 		_shader_mat.set_shader_parameter("painted_region_px", MOSS_FLOOR_REGION if use_moss else TIDE_FLOOR_REGION)
+		_shader_mat.set_shader_parameter("paint_mean", MOSS_MEAN if use_moss else TIDE_MEAN)
 		_shader_mat.set_shader_parameter("painted_ground", preload("res://script/painted_ui.gd").MOSS_GROUND if use_moss else preload("res://script/painted_ui.gd").TIDE_GROUND)
 		_shader_mat.set_shader_parameter("grade", stage_grade)
 		_shader_mat.set_shader_parameter("vignette", GamePalette.stage_vignette(idx))
@@ -214,21 +232,32 @@ func set_environment_light(ambient: Color, sun: float, direction: Vector2, clock
 	_shader_mat.set_shader_parameter("environment_time", clock)
 	_shader_mat.set_shader_parameter("cloud_strength", cloud)
 	decor_root.modulate = ambient
+	_reliefs.modulate = ambient
+	_snow_material.set_shader_parameter("environment_time", clock)
 	_snow_material.set_shader_parameter("snow_tint", GamePalette.SNOW_GROUND * ambient)
 
-func _cell_hash(x: int, y: int) -> int:
-	var n: = x * 374761393 + y * 668265263
+func set_breeze(amount: float) -> void:
+	_snow_material.set_shader_parameter("breeze", amount)
+
+func cell_hash(x: int, y: int) -> int:
+	var n: = x * 374761393 + y * 668265263 + 2027
 	n = (n ^ (n >> 13)) * 1274126177
 	return abs(n)
 
 func set_snow_cover(amount: float) -> void:
 	snow_cover = clampf(amount, 0, 1)
+	_update_relief_cover()
 	_shader_mat.set_shader_parameter("snow_cover", snow_cover)
 	_snow_material.set_shader_parameter("snow_cover", snow_cover)
 
 func set_ice_cover(amount: float) -> void:
-	_shader_mat.set_shader_parameter("ice_cover", clampf(amount,0,1))
+	_ice_cover = clampf(amount, 0, 1)
+	_update_relief_cover()
+	_shader_mat.set_shader_parameter("ice_cover", _ice_cover)
 	_shader_mat.set_shader_parameter("ice_tint", GamePalette.ICE_GROUND)
+
+func _update_relief_cover() -> void:
+	_reliefs.self_modulate.a = clampf(1.0 - snow_cover * 0.86 - _ice_cover * 0.73, 0.0, 1.0)
 
 func set_ice_view(center: Vector2, tilt: Vector2, gloss: float) -> void:
 	_shader_mat.set_shader_parameter("ice_view_position",center)

@@ -16,6 +16,7 @@ const HEROES := preload("res://script/hero_roster.gd")
 var hero_picker := preload("res://script/hero_picker.gd").new()
 var starter_lottery := preload("res://script/starter_lottery.gd").new()
 var hero_index := 0
+var practice := preload("res://script/pair_practice.gd").new()
 var game: Node = null
 var mobile_controls: CanvasLayer = null
 var fullscreen_toggle: CanvasLayer = null
@@ -56,8 +57,17 @@ func _ready() -> void :
 	var menu_box := $mainUI/Control/MenuCenter/VBoxContainer
 	menu_box.add_child(codex_button)
 	menu_box.move_child(codex_button,4)
-	for item in menu_box.get_children():
-		if item is Button: preload("res://script/painted_ui.gd").style_button(item)
+	menu_page.configure()
+	$mainUI/Control.add_child(practice)
+	menu_page.practice.connect(func():
+		menu_page.hide()
+		build_version_label.hide()
+		practice.open())
+	practice.play.connect(func(): _launch_run(&"pairs"))
+	practice.cancelled.connect(func():
+		menu_page.show()
+		build_version_label.show()
+		menu_page.practice_button.grab_focus())
 
 	hero_picker.hide()
 	$mainUI/Control.add_child(hero_picker)
@@ -134,6 +144,7 @@ func _ensure_fullscreen_toggle() -> void:
 
 
 func show_main_menu() -> void :
+	practice.hide()
 	starter_lottery.hide()
 	if session_menu: session_menu.dismiss()
 	fullscreen_toggle.set_home_available(false)
@@ -141,6 +152,7 @@ func show_main_menu() -> void :
 	hero_picker.hide()
 	debug_page.hide()
 	menu_page.show()
+	menu_page.get_node("VBoxContainer/StartButton").grab_focus()
 	build_version_label.show()
 	Engine.time_scale = 1.0
 	main_ui.show()
@@ -155,10 +167,11 @@ func show_main_menu() -> void :
 
 func _layout_build_version() -> void :
 	var vp: = get_viewport().get_visible_rect().size
-	var ui_scale: = 2.0 if vp.y > vp.x else 1.0
-	UiFonts.apply_to_label(build_version_label, int(16 * ui_scale))
+	var ui_scale := maxf(0.8, minf(vp.x/540.0,vp.y/600.0))
+	build_version_label.modulate = Color("#aec5d2")
+	UiFonts.apply_to_label(build_version_label, int(12 * ui_scale))
 	build_version_label.position = Vector2(14 * ui_scale, vp.y - 36 * ui_scale)
-	build_version_label.size = Vector2(vp.x - 28 * ui_scale, 24 * ui_scale)
+	build_version_label.size = Vector2(vp.x * 0.58, 24 * ui_scale)
 
 
 func start_game(rolled_start := false) -> void :
@@ -360,6 +373,9 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"pairs":
+			for pair: Dictionary in preload("res://script/equipment_combos.gd").PAIRS.values():
+				for id in pair.members: game._on_upgrade_selected(id)
 		&"forge":
 			game.spawner.stop_run()
 			var practice_levels := {"axe_up":3,"gun_up":1,"drone_up":1,"bomb":1,"speed_up":2,"regen_up":1,"pickup_up":1,"ice_wave":6,"critical_glasses":8}

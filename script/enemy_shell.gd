@@ -39,6 +39,7 @@ var is_elite: bool = false
 var _death_started: bool = false
 var _hit_flash_left: = 0.0
 var _game_ref: WeakRef
+var _motion_surface: Node
 const DEATH_STAINS := preload("res://script/death_stains.gd")
 const TACTICAL_AI := preload("res://script/tactical_enemy_ai.gd")
 var tactical_ai: RefCounted
@@ -258,6 +259,7 @@ func scale_offense(mult: float) -> void :
 
 func set_player_ref(player_ref: CharacterBody2D) -> void :
 	player_reference = player_ref
+	_motion_surface = null
 	if player_ref != null and player_ref.get_parent() != null and player_ref.get_parent().has_method("spawn_xp_coin"):
 		_game_ref = weakref(player_ref.get_parent())
 
@@ -426,16 +428,16 @@ func _physics_process(delta: float) -> void :
 		knockback = knockback.move_toward(Vector2.ZERO, knockback_decay * delta)
 	_apply_crowd_motion(delta)
 	var start := global_position
-	var collision = move_and_collide(velocity * delta)
-	var travel := global_position - start
+	var collision := move_and_collide(velocity * delta)
+	var end := global_position
+	var travel := end - start
 	if collision:
-		if collision.get_collider() is CharacterBody2D:
-			var other = collision.get_collider()
-			var away = (global_position - other.global_position).normalized()
-			knockback = away * 10.0
+		var other := collision.get_collider() as CharacterBody2D
+		if other != null:
+			knockback = (end - other.global_position).normalized() * 10.0
 
 	if is_instance_valid(player_reference):
-		_try_contact(global_position.distance_to(player_reference.global_position))
+		_try_contact(end.distance_to(player_reference.global_position))
 	if tactical_ai != null and tactical_ai.committed:
 		_face(tactical_ai.facing, false)
 	elif dash_windup > 0.0 or is_dashing:
@@ -694,9 +696,8 @@ func _apply_move_juice(delta: float, ground_travel: float = 0.0) -> void :
 	var cruise: = maxf(speed, 8.0)
 
 	var walk_sheet := _has_action_art
-	var target := clampf(velocity.length() / cruise, 0.0, 1.0)
-	if walk_sheet and delta > 0.0:
-		target = clampf(ground_travel / (delta * cruise), 0.0, 1.0)
+	var target := ground_travel / (delta * cruise) if walk_sheet and delta > 0.0 else velocity.length() / cruise
+	target = clampf(target, 0.0, 1.0)
 	_move_effort = move_toward(_move_effort, target, delta * 6.0)
 	_hit_squash = maxf(0.0, _hit_squash - delta * 5.0)
 	var effort: = _move_effort
@@ -707,8 +708,9 @@ func _apply_move_juice(delta: float, ground_travel: float = 0.0) -> void :
 			var stride := maxf(14.0 * body_scale, speed / 5.5)
 			_wobble = fposmod(_wobble + TAU * ground_travel / stride, TAU)
 			var pose := _action_column(delta, ground_travel)
-			if sprite_2d.frame_coords.x != pose:
-				sprite_2d.frame_coords = Vector2i(pose, sprite_2d.frame_coords.y)
+			var frame := sprite_2d.frame_coords
+			if frame.x != pose:
+				sprite_2d.frame_coords = Vector2i(pose, frame.y)
 				if is_elite:
 					_sync_elite_frame(sprite_2d)
 		if _hit_squash == 0 and _hit_recoil.length_squared() < 0.01 and not is_dashing and dash_windup <= 0 and shot_windup <= 0 and slam_windup <= 0 and _blast_left <= 0 and contact_recovery_left <= 0 and not terrain_impulse.is_active():
@@ -1021,11 +1023,17 @@ func _apply_environment_motion(delta: float, previous_velocity: Vector2) -> void
 	# Never drift a committed attack away from its telegraph or break contact recovery.
 	if is_dashing or dash_windup>0 or slam_windup>0 or slam_time_left>0 or shot_windup>0 or contact_recovery_left>0 or is_frozen(): return
 	if tactical_ai != null and tactical_ai.committed: return
-	var owner := _game_owner()
-	if owner == null or owner.get("weather") == null: return
-	var surface: Node = owner.weather.surface
-	var ice: float = surface.ice_amount()
-	var desired: Vector2 = velocity + surface.wind_velocity(0.75 * crowd_control_scale())
+	# Cache the run-owned node, never its forces. Weather can change mid-step.
+	if not is_instance_valid(_motion_surface):
+		var owner := _game_owner()
+		if owner == null or owner.get("weather") == null: return
+		_motion_surface = owner.weather.surface
+	var ice: float = _motion_surface.ice_amount()
+	var desired := velocity
+	if _motion_surface.wind != Vector2.ZERO:
+		desired += _motion_surface.wind_velocity(0.75 * crowd_control_scale())
+	elif ice <= 0:
+		return
 	if ice > 0 and _airflow_left<=0 and _blast_left<=0 and _gravity_left<=0:
 		velocity = previous_velocity.move_toward(desired,lerpf(900.0,180.0,ice)*delta)
 	else:
@@ -1093,7 +1101,7 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	set_process(true)
 
 func _tick_environment_control(delta: float) -> bool:
-	var stunned := _tick_electric_stun(delta)
+	var stunned := electric_stun_left > 0 and _tick_electric_stun(delta)
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
 		velocity = Vector2.ZERO
@@ -1101,7 +1109,7 @@ func _tick_environment_control(delta: float) -> bool:
 	if ghost_bound:
 		velocity = Vector2.ZERO
 		return true
-	if terrain_impulse.tick(self,delta): return true
+	if terrain_impulse.left > 0 and terrain_impulse.tick(self,delta): return true
 	if not stunned and is_instance_valid(blood_vortex_source):
 		blood_vortex_source.pull_body(self, delta, crowd_control_scale())
 		return true

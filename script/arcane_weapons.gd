@@ -188,6 +188,9 @@ func _physics_process(delta: float) -> void:
 			if tx<=ty+0.001: rune.direction.x *= -1.0
 			if ty<=tx+0.001: rune.direction.y *= -1.0
 			_flash("rune_bounce",rune.at,13)
+			if levels.pulse_aura > 0:
+				var pulse: Dictionary = forged_stats.pulse_aura if forged_stats.has("pulse_aura") else stats_for("pulse_aura",levels.pulse_aura)
+				game.skill_pairs.rune_rebound(rune.at, pulse.damage)
 		if rune.age>=rune.duration: rune.active = false
 
 func _sweep(rune: Dictionary, from: Vector2, to: Vector2) -> void:

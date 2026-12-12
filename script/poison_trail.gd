@@ -23,6 +23,7 @@ var _exposed: = {}
 var _stats: = {"dps": 0.0, "radius": 24.0, "slow": 1.0}
 var _remove_ids: Array[int] = []
 var _markers: StatusMarkers
+var _mist: ImageTexture
 @onready var game: Node = get_parent()
 
 class StatusMarkers:
@@ -36,6 +37,8 @@ static func stats_for(rank: int) -> Dictionary:
 
 func _ready() -> void :
 	z_index = -2
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mist = _mist_atlas()
 	for i in MAX_CLOUDS: _clouds.append({"at": Vector2.ZERO, "left": 0.0, "phase": float(i) * 2.39996})
 	_markers = StatusMarkers.new()
 	_markers.z_index = 14
@@ -169,23 +172,54 @@ func extra_tick_damage_for(actor: Node2D) -> float:
 	if not entry.inside or entry.actor.get_ref() != actor: return 0.0
 	return float(_stats.dps)
 
+func newest_clouds(out: Array[Vector2], limit: int) -> void:
+	for i in mini(limit, MAX_CLOUDS):
+		var cloud := _clouds[(_next + MAX_CLOUDS - 1 - i) % MAX_CLOUDS]
+		if cloud.left <= 0.0: break
+		out.append(cloud.at)
+
 func active_clouds() -> int:
 	var count: = 0
 	for cloud in _clouds:
 		if cloud.left > 0: count += 1
 	return count
 
+# Four tiles share one texture. The faint outer edge tracks the combat radius
+# while the inner curls rise, so stacked clouds leave the floor visible.
+static func _mist_atlas() -> ImageTexture:
+	var atlas := Image.create(96,24,false,Image.FORMAT_RGBA8)
+	for frame in 4:
+		for y in 24:
+			for x in 24:
+				var p := Vector2(x-11.5,y-11.5)
+				var d := p.length()
+				if d > 12: continue
+				var phase := frame*PI*0.5
+				var curl := sin(p.angle()*3.0 + d*0.54 + phase)
+				var billow := d + 1.5*curl + cos(p.x*0.7 + phase)
+				var color := Color(GamePalette.POISON_DARK,0.085)
+				if billow < 9: color = Color(GamePalette.POISON_DARK,0.22)
+				if billow < 7: color = Color(GamePalette.POISON,0.27)
+				if billow < 4: color = Color(GamePalette.POISON,0.40)
+				if absf(billow-6) < 0.8 and curl < -0.60:
+					color = Color(GamePalette.POISON_LIGHT,0.36)
+				atlas.set_pixel(frame*24+x,y,color)
+	return ImageTexture.create_from_image(atlas)
+
 func _draw() -> void :
 	if level <= 0: return
 	var radius: float = _stats.radius
+	var half_size := Vector2.ONE*radius
+	var frame := int(_clock*7.0)
 	for cloud in _clouds:
 		if cloud.left <= 0: continue
-		var fade: = minf(1, cloud.left / 0.7)
-		var at: Vector2 = to_local(cloud.at)
-		var offset: = Vector2(sin(cloud.phase + _clock) * 5, -3)
-		draw_circle(at, radius, Color(GamePalette.POISON_DARK, 0.34 * fade))
-		draw_circle(at + offset, radius * 0.68, Color(GamePalette.POISON, 0.48 * fade))
-		draw_circle(at + Vector2(5, -7 - fposmod(_clock * 9 + cloud.phase, 12)), 1.4, Color(GamePalette.POISON_LIGHT, 0.7 * fade))
+		var fade := minf(1.0, cloud.left / 0.95)
+		var at := to_local(cloud.at).round()
+		var tile := (frame+int(cloud.phase))%4
+		draw_texture_rect_region(_mist, Rect2(at-half_size,half_size*2), Rect2(tile*24,0,24,24), Color(Color.WHITE,fade))
+		var rise := fposmod(_clock*0.9+cloud.phase,1.0)
+		var mote := Vector2(sin(cloud.phase + _clock*2)*radius*0.58, -radius*rise)
+		draw_rect(Rect2((at+mote).round(),Vector2.ONE*(3 if rise < 0.45 else 2)),Color(GamePalette.POISON_LIGHT,0.86*fade*sin(PI*rise)))
 
 func draw_status(canvas: Node2D) -> void :
 	for entry in _exposed.values():

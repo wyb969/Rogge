@@ -96,6 +96,11 @@ func _refresh_label() -> void :
 		control.offset_top=8*ui
 		control.offset_bottom=48*ui
 		control.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		if not _home_available and i == 0:
+			control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			control.offset_right = -12*ui
+			control.offset_left = -52*ui
+			continue
 		control.offset_right=group_width*0.5-44*i*ui
 		control.offset_left=control.offset_right-40*ui
 		for state in ["normal","hover","pressed","disabled","focus"]:

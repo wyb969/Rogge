@@ -64,6 +64,7 @@ const RELIC_WEAPONS := preload("res://script/relic_weapons.gd")
 var relic_weapons: Node2D
 const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
 var arcane_weapons: Node2D
+var skill_pairs: Node2D
 var star_chain: Node2D
 var bomb_controller: Node2D
 var arsenal_combo: Node2D
@@ -191,6 +192,9 @@ func _ready() -> void :
 	arcane_weapons = ARCANE_WEAPONS.new()
 	arcane_weapons.name = "ArcaneWeapons"
 	add_child(arcane_weapons)
+	skill_pairs = preload("res://script/skill_pairs.gd").new()
+	skill_pairs.name = "SkillPairs"
+	add_child(skill_pairs)
 	relic_weapons = RELIC_WEAPONS.new()
 	relic_weapons.name = "RelicWeapons"
 	add_child(relic_weapons)
@@ -339,6 +343,7 @@ func _reset_skill_controllers() -> void :
 	if ice_wave: ice_wave.reset()
 	if black_hole: black_hole.reset()
 	if arcane_weapons: arcane_weapons.reset()
+	if skill_pairs: skill_pairs.clear_combat_effects()
 	if star_chain: star_chain.reset()
 	if relic_weapons: relic_weapons.reset()
 	if bomb_controller: bomb_controller.reset()
@@ -1134,7 +1139,7 @@ func _show_next_reward() -> void :
 			treasure_lottery = TREASURE_LOTTERY.new()
 			treasure_lottery.reward_claimed.connect(_on_treasure_claimed)
 			add_child(treasure_lottery)
-		treasure_lottery.open_lottery(pause_menu.available_upgrades(), equipment_panel)
+		treasure_lottery.open_lottery(pause_menu.available_upgrades(), equipment_panel, forge.enabled)
 	elif _blessing_pending >= 0:
 		var defeated_stage: = _blessing_pending
 		_blessing_pending = -1

@@ -48,6 +48,30 @@ func run() -> void:
 			reset += 1
 			expect(is_zero_approx(sprite.rotation),"recycled slots reset rotation for other art")
 	expect(upright>0 and reset>0,"fixture covers foliage and other decoration types")
+	# Revisit a stage after moving across negative coordinates. Terrain stamps
+	# and sprites share anchors without depending on the combat random stream.
+	var points: PackedVector3Array = bg._reliefs._anchors.duplicate()
+	var atlas_id: int = bg._reliefs._atlas.get_instance_id()
+	seed(137)
+	var after_decor := randi()
+	seed(137)
+	for stage in range(1, 7):
+		bg.apply_stage(stage)
+		bg._update_decorations(Vector2(-420, 380), Vector2(400,300))
+		expect(bg._reliefs._stage == stage - 1 and bg._reliefs._atlas.get_instance_id() == atlas_id, "each stage selects a unique motif in the shared stamp texture")
+		expect(bg._reliefs._anchors.size() <= bg._decor_sprites.size(), "stamps stay within the scenery pool")
+	bg.apply_stage(1)
+	bg._update_decorations(Vector2.ZERO,Vector2(800,800))
+	expect(bg._reliefs._anchors == points and randi() == after_decor, "same world anchors on return without combat RNG")
+	w.set_preview(2,0.5)
+	await process_frame
+	expect(w._surface_field.visible and w._surface_field.z_index < -10 and w.surface_marks <= w.SURFACE_LIMIT, "rain ripples stay behind hazards and within budget")
+	w.set_preview(0,0.5)
+	expect(w._surface_field.visible and w._surface_field.global_transform == Transform2D.IDENTITY, "night motes use world coordinates")
+	w.set_preview(3,0)
+	expect(bg._reliefs.self_modulate.a < 0.3 and not w._surface_field.visible, "snow covers the stamps and clears motes")
+	w.set_preview(4,0)
+	expect(is_equal_approx(bg._reliefs.self_modulate.a,1.0), "wind uncovers stamps")
 	var trails: Node = s.wind_trails
 	trails.stop()
 	trails._rng.seed = 241
@@ -72,6 +96,9 @@ func run() -> void:
 	var settings: Node = root.get_node("SettingsStore")
 	var old: float = settings.weather_intensity
 	settings.weather_intensity = 0
+	w.set_preview(0,0.5)
+	expect(not w._surface_field.visible and w.surface_marks == 0 and bg._snow_material.get_shader_parameter("breeze") == 0, "zero FX stops motes and sway")
+	w.set_preview(4,0)
 	s.sync()
 	expect(not trails.live and s.wind_velocity().length()>0,"zero FX clears histories but preserves wind forces")
 	settings.weather_intensity = old
@@ -98,7 +125,7 @@ func run() -> void:
 	settings.weather_intensity = old
 	w.stop()
 	expect(not trails.live and s._ice_tilt==Vector2.ZERO,"stop resets visual state")
-	if failures.is_empty(): print("SURFACE ART OK: %d assertions; upright/reused decor, pooled particle-history trails, world anchoring/RNG/budget, actual four-direction optical input, idle/pause/FX/reset" % checks)
+	if failures.is_empty(): print("SURFACE ART OK: %d assertions; stage motifs, weather surface budget, upright/reused decor, pooled particle-history trails, world anchoring/RNG/budget, actual four-direction optical input, idle/pause/FX/reset" % checks)
 	else:
 		for failure in failures: push_error(failure)
 	quit(0 if failures.is_empty() else 1)

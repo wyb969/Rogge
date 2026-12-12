@@ -6,6 +6,11 @@ class Entry:
 	var actor: Node2D
 	var health_field: StringName
 	var death_field: StringName
+
+# Keep actor references in the same order as _entries. Spatial rejects cost a
+# single position read, with no per-target RefCounted metadata access. The
+# synchronous node_removed handler unlinks an actor before it can be freed.
+var _actors: Array[Node2D] = []
 var _entries: Array[Entry] = []
 var _slots: = {}
 var queries: = 0
@@ -26,6 +31,7 @@ func _added(node: Node) -> void :
 			break
 	_slots[node.get_instance_id()] = _entries.size()
 	_entries.append(entry)
+	_actors.append(node)
 
 func _removed(node: Node) -> void :
 	var id: = node.get_instance_id()
@@ -34,6 +40,8 @@ func _removed(node: Node) -> void :
 	var last: Entry = _entries.back()
 	_entries[index] = last
 	_slots[last.actor.get_instance_id()] = index
+	_actors[index] = last.actor
+	_actors.pop_back()
 	_entries.pop_back()
 	_slots.erase(id)
 
@@ -47,12 +55,11 @@ func nearest(origin: Vector2, distance_squared: float = INF, excluded: Dictionar
 	queries += 1
 	candidates_examined += _entries.size()
 	var best: Node2D
-	for entry in _entries:
-		var actor := entry.actor
-		if not is_instance_valid(actor): continue
+	for i in _actors.size():
+		var actor := _actors[i]
 		var distance := origin.distance_squared_to(actor.global_position)
 		if distance >= distance_squared: continue
-		if not _live(entry, group) or excluded.has(actor): continue
+		if not _live(_entries[i], group) or excluded.has(actor): continue
 		distance_squared = distance
 		best = actor
 	return best
@@ -62,12 +69,11 @@ func nearest_hittable(origin: Vector2, radius_squared: float, owner: Node, exclu
 	queries += 1
 	candidates_examined += _entries.size()
 	var best: Node2D
-	for entry in _entries:
-		var actor := entry.actor
-		if not is_instance_valid(actor): continue
+	for i in _actors.size():
+		var actor := _actors[i]
 		var distance := origin.distance_squared_to(actor.global_position)
 		if distance > radius_squared or (best != null and distance == radius_squared): continue
-		if not _live(entry, &"EnemyGroup") or excluded.has(actor) or not owner.is_ancestor_of(actor): continue
+		if not _live(_entries[i], &"EnemyGroup") or excluded.has(actor) or not owner.is_ancestor_of(actor): continue
 		if not actor.has_method("apply_hit") or (actor.has_method("vulnerable") and not actor.vulnerable()): continue
 		best = actor
 		radius_squared = distance
@@ -77,24 +83,26 @@ func nearest_visible(origin: Vector2, radius_squared: float, limit: int, owner: 
 	queries += 1
 	candidates_examined += _entries.size()
 	var result: Array[Node2D] = []
-	var distances: = PackedFloat64Array()
+	var distances := PackedFloat64Array()
+	var cutoff := INF
 	if limit <= 0: return result
-	for entry in _entries:
-		var actor: = entry.actor
-		if not is_instance_valid(actor): continue
+	for i in _actors.size():
+		var actor := _actors[i]
 		var position := actor.global_position
 		var distance := origin.distance_squared_to(position)
-		if distance > radius_squared or not rect.has_point(canvas * position): continue
-		if not _live(entry, &"EnemyGroup") or not owner.is_ancestor_of(actor) or not actor.has_method("apply_hit"): continue
+		if distance > radius_squared or distance >= cutoff or not rect.has_point(canvas * position): continue
+		if not _live(_entries[i], &"EnemyGroup") or not owner.is_ancestor_of(actor) or not actor.has_method("apply_hit"): continue
 
-		var at: = 0
-		while at < distances.size() and distances[at] <= distance: at += 1
-		if at >= limit: continue
+		# Only live, visible targets can tighten the cutoff. Keep earlier
+		# entries on equal distance, including the exact outer radius.
+		if result.size() == limit:
+			result.pop_back()
+			distances.resize(limit - 1)
+		var at := distances.bsearch(distance, false)
 		result.insert(at, actor)
 		distances.insert(at, distance)
-		if result.size() > limit:
-			result.pop_back()
-			distances.resize(limit)
+		if result.size() == limit:
+			cutoff = distances[limit - 1]
 	return result
 
 func tracked_count() -> int:
@@ -104,27 +112,27 @@ func in_radius(origin: Vector2, radius_squared: float, owner: Node) -> Array[Nod
 	queries += 1
 	candidates_examined += _entries.size()
 	var result: Array[Node2D] = []
-	for entry in _entries:
-		var actor := entry.actor
-		if not is_instance_valid(actor) or origin.distance_squared_to(actor.global_position) > radius_squared: continue
-		if _live(entry, &"EnemyGroup") and owner.is_ancestor_of(actor) and actor.has_method("apply_hit"):
+	for i in _actors.size():
+		var actor := _actors[i]
+		if origin.distance_squared_to(actor.global_position) > radius_squared: continue
+		if _live(_entries[i], &"EnemyGroup") and owner.is_ancestor_of(actor) and actor.has_method("apply_hit"):
 			result.append(actor)
 	return result
 
 func fill_in_bounds(bounds: Rect2, owner: Node, result: Array[Node2D]) -> void :
 	queries += 1
 	candidates_examined += _entries.size()
-	for entry in _entries:
-		var actor := entry.actor
-		if not is_instance_valid(actor) or not bounds.has_point(actor.global_position): continue
-		if _live(entry, &"EnemyGroup") and owner.is_ancestor_of(actor) and actor.has_method("apply_hit"):
+	for i in _actors.size():
+		var actor := _actors[i]
+		if not bounds.has_point(actor.global_position): continue
+		if _live(_entries[i], &"EnemyGroup") and owner.is_ancestor_of(actor) and actor.has_method("apply_hit"):
 			result.append(actor)
 
 func fill_in_radius(origin: Vector2, radius_squared: float, owner: Node, result: Array[Node2D]) -> void :
 	queries += 1
 	candidates_examined += _entries.size()
-	for entry in _entries:
-		var actor := entry.actor
-		if not is_instance_valid(actor) or origin.distance_squared_to(actor.global_position) > radius_squared: continue
-		if _live(entry, &"EnemyGroup") and (owner == null or owner.is_ancestor_of(actor)):
+	for i in _actors.size():
+		var actor := _actors[i]
+		if origin.distance_squared_to(actor.global_position) > radius_squared: continue
+		if _live(_entries[i], &"EnemyGroup") and (owner == null or owner.is_ancestor_of(actor)):
 			result.append(actor)

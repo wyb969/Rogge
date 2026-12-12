@@ -164,7 +164,7 @@ func kill(at: Vector2, tint: Color, elite: bool = false) -> void :
 	_burst(at, Vector2.ZERO, tint.clamp(Color(0, 0, 0, 0), Color.WHITE).lightened(0.12), 9 if elite else 5, 100)
 	_ring(at, Color(0.84, 0.88, 0.83, 0.42), 22 if elite else 14, 0.18)
 	if elite: camera_impulse(1.8)
-	AudioManager.play_juice("kill")
+	AudioManager.play_juice("elite" if elite else "kill")
 
 func dash(at: Vector2, direction: Vector2) -> void :
 	if not _admit(): return

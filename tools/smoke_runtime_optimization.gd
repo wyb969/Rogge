@@ -125,7 +125,7 @@ func _run() -> void :
 	var decor: int = background.decoration_rebuilds
 	for _i in 100: background._update_coverage()
 	_expect(background.coverage_rebuilds == ground and background.decoration_rebuilds == decor, "stationary frames do not rebuild ground polygons or decorations")
-	_expect(background.ground.polygon.size() == 4 and background.ground.polygon[2] == Vector2.ONE and background.ground.scale.is_equal_approx(background._coverage_half), "fixed ground quad covers the same world area without changing vertex buffers")
+	_expect(background.ground.draw.is_connected(background._draw_floor) and background.ground.scale.is_equal_approx(background._coverage_half), "fixed ground quad covers the same world area without changing vertex buffers")
 	var audio: Node = root.get_node("AudioManager")
 	audio._focus_until_msec = 0
 	audio._music_duck = 1

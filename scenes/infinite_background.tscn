@@ -10,9 +10,8 @@ script = ExtResource("1")
 ground_texture = ExtResource("2")
 decoration_texture = ExtResource("3")
 
-[node name="GroundPoly" type="Polygon2D" parent="." unique_id=1359684484]
+[node name="GroundPoly" type="Node2D" parent="." unique_id=1359684484]
 z_index = -30
-polygon = PackedVector2Array(-1, -1, 1, -1, 1, 1, -1, 1)
 
 [node name="DecorRoot" type="Node2D" parent="." unique_id=676960494]
 z_index = -10

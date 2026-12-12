@@ -10,7 +10,7 @@ extends Node2D
 @export var decor_cell: float = 84.0
 @export var decor_chance: float = 0.32
 
-@onready var ground: Polygon2D = $GroundPoly
+@onready var ground: Node2D = $GroundPoly
 @onready var decor_root: Node2D = $DecorRoot
 
 var _shader_mat: ShaderMaterial
@@ -71,8 +71,14 @@ func _setup_ground() -> void :
 	_shader_mat.set_shader_parameter("snow_tint", GamePalette.SNOW_GROUND)
 	_shader_mat.set_shader_parameter("ice_reflection_tint",GamePalette.ICE_REFLECTION)
 	ground.material = _shader_mat
+	ground.draw.connect(_draw_floor)
 	ground.z_index = -30
 	ground.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+func _draw_floor() -> void:
+	# A rectangle needs no Polygon2D index uploads on WebGL, even when the
+	# viewport invalidates the draw list after an orientation change.
+	ground.draw_rect(Rect2(-1,-1,2,2),Color.WHITE)
 
 func _setup_decor_pool() -> void :
 	_snow_material = ShaderMaterial.new()
@@ -134,8 +140,6 @@ func _update_coverage() -> void :
 		_coverage_center = snapped_center
 	if resized:
 		_coverage_half = half
-		# Keep a static unit quad. Rewriting Polygon2D indices on each rotation
-		# rebinds an element buffer as an array buffer in WebGL (Godot 4.7.2).
 		# The shader uses MODEL_MATRIX so texture scale stays in world units.
 		ground.scale = half
 		coverage_rebuilds += 1

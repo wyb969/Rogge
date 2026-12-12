@@ -1,4 +1,24 @@
 # ROGGE 开发交接
+## 20261213-005512 云端试玩版
+
+本轮以 `master` 的 `22f776a` 为起点。主改动在 `f32e974`，地面转屏与 HUD 加载修正在 `965f770`。保留六关、角色开局、三选一、同名升级、关后锻造和原有试炼。未推送远程仓库，未更新 itch.io。
+
+- 主菜单使用游方客的原创像素插画和像素字标，选角页展示四种小景与起始特性。点「联动练习」直接装备三对技能，不写锻炉存档。回主页后重建正常局。
+- 折光弦由符文飞弹和脉冲法阵触发。飞弹反弹后，移动可调整光弦，0.32 秒后结算。雷暴之眼在黑洞消失时对范围内目标追加闪电戒指伤害。毒雾逆流在踏风徽记冲刺结束时引爆最近六团毒雾，重叠只打一次。三者均有独立音效、升级卡成套提示、图鉴说明及锻造拆套预警。
+- 六关地表加入不同的浮雕与动态植被，天气增加花粉、萤火和雨滴。毒雾改用共享纹理上的四帧半透明像素烟雾。移动控件按 Web 显示尺寸设置下限，键盘移动时降低控制区不透明度。默认装备栏为冲刺键留出空间。
+- 13 个原创短音效由 `tools/generate_pulse_sfx.py` 生成。对齐音乐响度，密集拾币和击杀会改变音色与响度，主总线加入峰值保护。
+- 开场刷怪距离跟随相机边界，16 秒为一轮压力变化。三选一提高补齐组合与突破每三级成长点的机会，保留随机牌位，重抽优先避开本轮已经拒绝的卡。练习模式的宝箱按实际等级上限展示奖励，正式锻造局沿用无限升级。
+
+### 核验与复测
+
+使用 Godot 4.7.2 官方引擎和同版本单线程 Web 模板。先执行 `godot --headless --rendering-method gl_compatibility --import`，再执行 `godot --headless --rendering-method gl_compatibility --export-release Web /path/to/output/index.html`。试玩包将加载页的 `const zh` 设为 true，首次以中文启动，后续优先读取保存的语言。普通导出按浏览器语言选择，网址加 `?zh` 也可指定中文。网页需要 HTTP 服务与 WebGL 2。
+
+- 导出的 index.pck SHA-256 为 `7efee99c58aede17f159124b70923d9ba9deb0d673d2d4c17a4c513495a0da72`。执行 `python tools/audit_localization.py` 通过 1310 条词目审计。
+- `tools/smoke_draft_pacing.gd` 使用固定装备、固定种子，每组连续六次发牌且不选牌。1000 组里，至少看到一次军械缺件的比例从 24.4% 升至 57.4%，符文飞弹所缺的脉冲法阵从 29.2% 升至 51.0%。该数据只反映特定库存的选项分布。需继续观察真实玩家选择、六关通关率与多流派胜率。
+- `tools/benchmark_theme_combat.gd -- mixed micro` 的 96 怪无渲染对照中，三次独立启动取中位数，200 次短轨迹扫掠 6.891 → 4.793 ms，200 次屏内四目标查询 26.635 → 9.982 ms。仅对比查询代码的 CPU 时间，不能直接换算成 Web 帧率。
+- 原生 Godot 通过 `--main-pack` 加载最终 Web PCK，使用外部专项脚本通过 16 组回归。覆盖 runtime_optimization、surface_art、draft_pacing、equipment_badges、session_toolbar、dash_direction、menu_layout、weather_lighting、skill_pairs、audio_mix、poison_trail、hero_art、combat_balance、treasure_lottery、forge、three_cards。部分原生测试退出时仍报告资源未释放，建议在长时间连续重开中复查内存趋势。
+- Chromium WebGL 2 实际操作验证了选角、老虎机开局、进入战斗和升级选项。最后一版另用双倍像素密度触屏模拟，在 390×844 进入联动练习，双指移动和冲刺，切换至 844×390 后返回主页。转屏复测未再出现原先 Polygon2D 的 WebGL 缓冲区警告。还需在实体手机和 Safari 上测试。
+
 ## 20261123-174515 主分支与 itch 发布
 
 本版发布源码为 `78284dea41dce26762d80cbbdcbb7f14a39dc501`。Godot 4.7 匹配模板重新导出，44 组 Web PCK 回归通过，包含图鉴、锻造、右侧装备等级和八组武器与套装检查。图鉴覆盖中英双语与菜单恢复，单独复验 880 项。

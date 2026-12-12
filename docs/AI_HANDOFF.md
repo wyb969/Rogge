@@ -1,4 +1,24 @@
 # ROGGE 开发交接
+
+## 20261213-012519 像素美术与攻击预警
+
+代码检查点 `7ee2c06`，接续上版 `c75e7a9`。工作分支为 `optimize/rogge-20261212`。本轮保留六关、伤害公式、攻击时长与判定形状。仅提供云端私人试玩和下载包，未推送 GitHub 或更新 itch.io。
+
+### 美术与战斗反馈
+
+- 8 张普通怪图集继续使用 20 列 × 10 行布局，全部 1600 帧保持 32 像素格。保留源图，用共用色板、整块阴影、高光及轮廓整理像素。部分待机与行走表情采用手工像素图案随五官定位。攻击、受伤、死亡保留独立表情。精英材质仍按当前帧取 UV。
+- 8 组首领与守卫共 128 帧，按显示体型匹配像素密度，图鉴和战斗引用同步。力量与速度试炼分别绘制了新机械章鱼、巫刃术士。三组资源分别通过 `godot --headless --script tools/bake_stage_pixels.gd`、`tools/bake_boss_pixels.gd` 和 `tools/bake_trial_pixels.gd` 生成，随后执行导入。重新生成的 18 张 PNG 与已采用资源逐字节一致。
+- `script/danger_art.gd` 共享地面轮廓、方向、倒计时刻线和锁定亮边。普通冲刺按减速调整内部运动标志，外框保留可能恢复全速的距离。元素空心环保留安全区，巨蜥使用扫掠凸包，力量试炼的锁定与激活共用胶囊端点。宝箱落地特效固定在实际命中坐标。二阶段用上浮星火区分状态，避免常驻光环与范围攻击混淆。
+- 预警低于主角，实弹高于普通怪。宽屏 Boss 血条在工具栏下方，双风仍分开。修复地形抛起后的直击与毒伤中断落地动画。暴击与精英击杀使用原有池中的短闪、碎环与火花，近距离飘字错开。战斗时钟、顿帧、击杀结算归属不变。
+- `resource/ui_tooltip_theme.tres` 和 `UiFonts` 共享 Fusion Pixel 子集和后备字体，重建方法见 `tools/subset_ui_font.py`，许可在 `assest/fonts/RoggePixel-OFL.txt`。新增译文后重新构建子集，并运行字体覆盖测试。修复切换语言残留旧文字和转屏后等级条与时钟高度失效。
+
+### 试玩及核验
+
+沿用下节的 Godot 4.7.2 与单线程 Web 导出方法。根路径进入主菜单。网址附加 `?practice=monsters`、`?practice=knight` 或 `?practice=tide` 直接启动既有战术小怪、钢铁骑士或潮汐巨象练习预设，仅在入口读取一次。练习可返回主页，普通局重建装备。战术小怪预设已接入正式怪物图集。演示短片使用脚本控制出招的原生渲染并以三分之二速度播放。
+
+- Web 导入与导出无错误。最终 index.pck 和本地 HTTP 解压响应 SHA-256 均为 `eba5b80ddb3a2ef4bdfebb1127989afd7f4944465a3b86e48616b553d9496136`。本地化审计通过 1310 条。原生 OpenGL 检查了待机、攻击预警、灰度图、出招与落地。
+- 用 `godot --headless --rendering-method gl_compatibility --main-pack /path/to/index.pck --script "$PWD/tools/smoke_STAGE.gd"` 替换 STAGE 运行以下 22 组，全部返回 0。覆盖 stage_monster_art、hero_art、enemy_cues、boss_rhythm、elemental_attacks、knight_boss、boss_control_guard、first_boss_overlap、wind_duo、trials、tactical_enemies、treasure_lottery、session_toolbar、localization、three_cards、airborne_feedback、combat_feedback、status_numbers、critical_glasses、skill_pairs、encounter_readability、hitstop。
+- Chromium WebGL 2 经本地 HTTP 验证三个直达入口及 390×844、DPR 2 的移动模拟，实测联动练习、双指移动与冲刺、横屏切换和返回主页。未在真机 Safari 测试。部分 Godot 无头测试在退出时仍报告 ObjectDB 和资源未释放，单独复查 stage_monster_art 时有未释放的 pop.wav 播放实例。网页验证未见脚本错误。建议下一步长时间观察移动端双风、弹幕叠加与多次切换关卡时的音频和帧耗。
 ## 20261213-005512 云端试玩版
 
 本轮以 `master` 的 `22f776a` 为起点。主改动在 `f32e974`，地面转屏与 HUD 加载修正在 `965f770`。保留六关、角色开局、三选一、同名升级、关后锻造和原有试炼。未推送远程仓库，未更新 itch.io。

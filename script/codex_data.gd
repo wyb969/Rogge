@@ -2,6 +2,7 @@ class_name CodexData
 extends RefCounted
 
 const QUALITY := preload("res://script/card_quality_style.gd")
+const FORGE := preload("res://script/forge_stats.gd")
 const EQUIPMENT = preload("res://script/equipment_panel.gd")
 const PREVIEW = preload("res://script/card_preview.gd")
 const POWERS = preload("res://script/beast_powers.gd")
@@ -145,6 +146,18 @@ const CARDS = {
 	"light_thorn": {
 		"summary": "甩出红色光鞭，鞭身扫到敌人时造成伤害。",
 		"detail": "光鞭朝附近敌人挥动。鞭梢滞后于握柄，每次出手的弧度和节奏都会变化。一次挥击可击中多个敌人，同一敌人只受一次伤害。升级增加伤害和鞭长，挥鞭更快，两鞭之间的间隔也更短。"
+	},
+	"twin_fangs": {
+		"summary": "贴身连中两刀，第三刀旋斩四周。",
+		"detail": EQUIPMENT.EQUIP_DEFS.twin_fangs.tip
+	},
+	"star_maul": {
+		"summary": "蓄力砸向固定落点，震退敌群。",
+		"detail": EQUIPMENT.EQUIP_DEFS.star_maul.tip
+	},
+	"cloud_pike": {
+		"summary": "直线贯穿，枪尖伤害翻倍。",
+		"detail": EQUIPMENT.EQUIP_DEFS.cloud_pike.tip
 	},
 	"thorn_whip": {
 		"summary": "自动瞄准，以近身鞭击横扫敌群。",
@@ -422,7 +435,10 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 			var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
 			if not combo.is_empty(): body += "\n\n" + combo
 			if not is_instance_valid(game): return body
-			body += "\n\n" + inventory.card_preview(entry.id)
+			if entry.id in FORGE.MELEE:
+				body += "\n\n" + L10n.text("当前构筑 · 下一次升级") + "\n" + str(PREVIEW.build(game,entry.id).desc)
+			else:
+				body += "\n\n" + inventory.card_preview(entry.id)
 			return body
 		body += "\n\n" + (L10n.text("最高等级：%d") % cap if cap>0 else L10n.text("可继续升级，具体数值随当前构筑变化。"))
 		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap: body += "\n"+L10n.text("已达到最高等级")
@@ -430,10 +446,13 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 	return body
 
 static func quality_summary(id: String) -> String:
-	return summary(id) + "\nLv.9 · " + L10n.text(preload("res://script/forge_stats.gd").orange_text(id))
+	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") else summary(id)
+	return info + "\nLv.9 · " + L10n.text(FORGE.orange_text(id))
 
 static func summary(id: String) -> String:
-	return L10n.text(CARDS.get(id,{}).get("summary",""))
+	var line := L10n.text(CARDS.get(id,{}).get("summary",""))
+	# Keep the setup and payoff on separate lines in the short Chinese melee descriptions.
+	return line.replace("，", "，\n") if id in FORGE.MELEE else line
 
 static func compact_stats(rows: Array) -> String:
 	var lines := PackedStringArray()
@@ -443,7 +462,11 @@ static func compact_stats(rows: Array) -> String:
 		lines.append(L10n.text(row.label)+"\n[b]"+CardNumbers.value_pair(row.before,row.after,row.unit)+"[/b]")
 	return "\n".join(lines)
 
-const DRAFT_LINES = {"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "left_fist": "左侧 %s%%", "right_fist": "右侧 %s%%", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "横扫 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
+const DRAFT_LINES = {
+	"twin_fangs":"挥斩 %s伤",
+	"star_maul":"重砸 %s伤",
+	"cloud_pike":"突刺 %s伤",
+	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "left_fist": "左侧 %s%%", "right_fist": "右侧 %s%%", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "横扫 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
 
 static func draft_line(id: String, rows: Array) -> String:
 	if rows.is_empty(): return ""

@@ -64,6 +64,8 @@ const RELIC_WEAPONS := preload("res://script/relic_weapons.gd")
 var relic_weapons: Node2D
 const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
 var arcane_weapons: Node2D
+const MELEE_WEAPONS := preload("res://script/melee_weapons.gd")
+var melee_weapons: Node2D
 var skill_pairs: Node2D
 var star_chain: Node2D
 var bomb_controller: Node2D
@@ -192,6 +194,9 @@ func _ready() -> void :
 	arcane_weapons = ARCANE_WEAPONS.new()
 	arcane_weapons.name = "ArcaneWeapons"
 	add_child(arcane_weapons)
+	melee_weapons = MELEE_WEAPONS.new()
+	melee_weapons.name = "MeleeWeapons"
+	add_child(melee_weapons)
 	skill_pairs = preload("res://script/skill_pairs.gd").new()
 	skill_pairs.name = "SkillPairs"
 	add_child(skill_pairs)
@@ -343,6 +348,7 @@ func _reset_skill_controllers() -> void :
 	if ice_wave: ice_wave.reset()
 	if black_hole: black_hole.reset()
 	if arcane_weapons: arcane_weapons.reset()
+	if melee_weapons: melee_weapons.reset()
 	if skill_pairs: skill_pairs.clear_combat_effects()
 	if star_chain: star_chain.reset()
 	if relic_weapons: relic_weapons.reset()
@@ -465,6 +471,8 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 			black_hole.upgrade()
 		"thorn_whip", "rune_bolt", "pulse_aura":
 			arcane_weapons.upgrade(upgrade_id)
+		"twin_fangs", "star_maul", "cloud_pike":
+			melee_weapons.upgrade(upgrade_id)
 		"silver_knife", "cross_blade", "holy_water":
 			relic_weapons.upgrade(upgrade_id)
 		"bomb":
@@ -476,6 +484,7 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 		"wind_emblem", "echo_ember", 
 		"poison_trail", 
 		"portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "banana_fan", "black_hole", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "light_thorn", "critical_glasses", "bomb", "silver_knife", "cross_blade", "holy_water", "thorn_whip", "rune_bolt", "pulse_aura",
+		"twin_fangs", "star_maul", "cloud_pike",
 	]:
 		spawner.note_offense_card()
 
@@ -1058,6 +1067,24 @@ func prepare_blood_vortex_debug() -> void:
 	for i in 3: _on_upgrade_selected("blood_vortex")
 	_spawn_control_targets([Vector2(77, 0), Vector2(122, -51), Vector2(140, 41), Vector2(84, 65), Vector2(192, 68)])
 
+func prepare_melee_practice(id: String) -> void:
+	if id not in MELEE_WEAPONS.IDS: return
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for i in 3: _on_upgrade_selected(id)
+	# Put each weapon's special hit in reach before the regular waves arrive.
+	match id:
+		"twin_fangs":
+			_spawn_control_targets([Vector2(64,0), Vector2(45,52), Vector2(52,-44),
+				Vector2(-84,-32), Vector2(-90,54), Vector2(-165,80), Vector2(72,-170)], 88, 0.72)
+		"star_maul":
+			_spawn_control_targets([Vector2(79,0), Vector2(95,37), Vector2(92,-42), Vector2(124,-8),
+				Vector2(158,44), Vector2(-166,-44), Vector2(161,-75)], 155, 0.85)
+		"cloud_pike":
+			_spawn_control_targets([Vector2(76,0), Vector2(114,5), Vector2(151,-3), Vector2(186,4),
+				Vector2(224,-5), Vector2(266,0), Vector2(-80,165)], 90)
+
 func prepare_draw_slash_debug() -> void:
 	hand_weapon.start_unequipped()
 	circle_weapon.start_unequipped()
@@ -1079,12 +1106,13 @@ func prepare_light_thorn_debug() -> void:
 	for i in 3: _on_upgrade_selected("light_thorn")
 	_spawn_control_targets()
 
-func _spawn_control_targets(offsets := [Vector2(95, -28), Vector2(125, 22), Vector2(165, 0), Vector2(-100, -45), Vector2(65, 105)]) -> void:
+func _spawn_control_targets(offsets := [Vector2(95, -28), Vector2(125, 22), Vector2(165, 0), Vector2(-100, -45), Vector2(65, 105)], hp := 240.0, pace := 1.0) -> void:
 	for offset in offsets:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
 		actor.set_player_ref(player)
 		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
-		actor.health = 240.0 * run_difficulty.health_scale
+		actor.health = hp * run_difficulty.health_scale
+		actor.speed *= pace
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)

@@ -15,6 +15,7 @@ var _targets: Array[Node2D] = []
 var _flash_slot := 0
 var _generation := 0
 var _audio: AudioStreamPlayer
+var _whip_sound := AudioStreamPlayer.new()
 var hits := 0
 var casts := 0
 @onready var game: Node = get_parent()
@@ -22,7 +23,7 @@ var casts := 0
 static func stats_for(id: String, rank: int) -> Dictionary:
 	var step := clampi(rank,1,5)-1
 	match id:
-		"thorn_whip": return {"damage":28.0+8.0*step,"range":110.0+14.0*step,"interval":1.5-0.12*step}
+		"thorn_whip": return {"damage":32.0+10.0*step,"range":110.0+14.0*step,"interval":1.18-0.11*step}
 		"rune_bolt": return {"damage":18.0+5.0*step,"count":1+(1 if step>=3 else 0),"range":180.0+15.0*step,"duration":3.0,"interval":3.2-0.2*step}
 		_: return {"damage":8.0+4.0*step,"radius":65.0+8.0*step,"interval":1.25-0.1*step}
 
@@ -38,6 +39,10 @@ func _ready() -> void:
 	_audio.volume_db = -26
 	_audio.max_polyphony = 1
 	add_child(_audio)
+	AudioManager.configure_sfx(_whip_sound)
+	_whip_sound.stream = preload("res://assest/sounds/melee/thorn_whip.wav")
+	_whip_sound.volume_db = -9.0
+	add_child(_whip_sound)
 	reset()
 
 func upgrade(id: String) -> void:
@@ -79,6 +84,7 @@ func clear_combat_effects() -> void:
 	for id in IDS: cooldowns[id] = 0.3
 	_targets.clear()
 	if _audio: _audio.stop()
+	_whip_sound.stop()
 	set_process(false)
 	queue_redraw()
 
@@ -136,13 +142,20 @@ func cast(id: String) -> bool:
 		_flash(id,origin,radius,direction.angle())
 		for actor in _targets:
 			if not _live(actor): continue
-			if id=="thorn_whip" and origin.direction_to(actor.global_position).dot(direction)<cos(deg_to_rad(60.0)): continue
-			actor.apply_hit({"damage":stats.damage,"direction":origin.direction_to(actor.global_position),"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
+			var outward := origin.direction_to(actor.global_position)
+			if id == "thorn_whip":
+				# A body at the cone's apex has no angle. It still touches the lash.
+				if outward.is_zero_approx(): outward = direction
+				if outward.dot(direction) < cos(deg_to_rad(60.0)): continue
+			actor.apply_hit({"damage":stats.damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
 			hits += 1
 			if generation!=_generation: return true
 	cooldowns[id] = stats.interval
 	casts += 1
-	if not _audio.playing:
+	if id == "thorn_whip":
+		_whip_sound.pitch_scale = 0.97 if casts % 2 == 0 else 1.04
+		_whip_sound.play()
+	elif not _audio.playing:
 		_audio.pitch_scale = 0.65 if id=="pulse_aura" else 1.25
 		_audio.play()
 	return true
@@ -230,9 +243,24 @@ func _draw() -> void:
 		var color := Color(cyan,1.0-progress)
 		if flash.kind=="thorn_whip":
 			FX_ATLAS.sweep(self, BRIAR, at, flash.angle, flash.radius, progress)
+			_draw_barbs(at, flash.angle, flash.radius, progress)
 		else:
 			draw_arc(at,flash.radius*(0.5+0.5*progress),0,TAU,32,color,3)
 			if flash.kind=="pulse_aura":
 				for i in 8:
 					var direction := Vector2.RIGHT.rotated(TAU*i/8.0)
 					draw_line(at+direction*(flash.radius-8),at+direction*flash.radius,Color(1,1,1,1.0-progress),2)
+
+func _draw_barbs(at: Vector2, heading: float, reach: float, progress: float) -> void:
+	# Each ivory thorn follows the descending sweep, then breaks off tangentially.
+	for i in 7:
+		var along := i / 6.0
+		var t := (progress - along * 0.55) / 0.43
+		if t < 0.0 or t > 1.0: continue
+		var axis := Vector2.from_angle(heading + lerpf(-0.95, 0.95, along))
+		var tangent := -axis.orthogonal()
+		var stem := at + axis * (reach * 0.85 + 11.0 * t) + tangent * (t * t * 17.0)
+		var tip := stem + (axis * 13.0 + tangent * 6.0) * (1.0 - t)
+		var side := tangent * (3.0 * (1.0 - t))
+		draw_colored_polygon(PackedVector2Array([stem - side, stem + side, tip]), Color(GamePalette.WEATHER_SUN, 1.0 - t))
+		draw_line(stem - side, tip, Color(GamePalette.HIT_FLASH_WHITE, 1.0 - t), 1.4)

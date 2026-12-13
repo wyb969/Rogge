@@ -41,7 +41,7 @@ func _run() -> void:
 	check(is_equal_approx(g.ice_wave._damage,g.ice_wave._stats.damage*1.3) and is_equal_approx(g.ice_wave._radius,27.3) and is_equal_approx(g.ice_wave._reach,234) and is_equal_approx(g.ice_wave._cooldown,1.26), "ice damage, hit width, reach and cooldown")
 	g.draw_slash._cooldown = 0.0
 	g.draw_slash._physics_process(0)
-	check(is_equal_approx(g.draw_slash._damage,g.draw_slash._stats.damage*1.3) and is_equal_approx(g.draw_slash._shape.radius,117) and is_equal_approx(g.draw_slash._cooldown,1.68), "slash damage, hit radius and cooldown")
+	check(is_equal_approx(g.draw_slash._damage,g.draw_slash._stats.damage*1.3) and is_equal_approx(g.draw_slash._shape.radius,117) and is_equal_approx(g.draw_slash._cooldown,1.26), "slash damage, hit radius and cooldown")
 	g.ghost_dash.begin_pass()
 	check(is_equal_approx(g.ghost_dash._damage,g.ghost_dash._stats.damage*1.3) and is_equal_approx(g.ghost_dash.pass_distance,171.6) and is_equal_approx(g.ghost_dash._shape.radius,15.6) and is_equal_approx(g.player.dash_base_cooldown(),1.89), "phantom damage, path geometry and cooldown")
 	g.blood_vortex.clear_combat_effects()

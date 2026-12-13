@@ -19,7 +19,7 @@ var _sound := AudioStreamPlayer.new()
 
 static func stats_for(rank: int) -> Dictionary:
 	var step := clampi(rank, 1, 5) - 1
-	return {"damage": 32.0 + 8.0 * step, "radius": 90.0 + 14.0 * step, "interval": 2.4 - 0.25 * step}
+	return {"damage": 42.0 + 10.0 * step, "radius": 90.0 + 14.0 * step, "interval": 1.8 - 0.18 * step}
 
 func _ready() -> void:
 	add_child(_fx)
@@ -89,9 +89,12 @@ func _strike(center: Vector2) -> void:
 				targets[actor.get_instance_id()] = actor
 		if hits.size() < PAGE_SIZE: break
 	_query.exclude = []
+	var first := true
 	for id in targets:
 		if not game.variety._battle_active(): break
 		var actor: Node2D = targets[id]
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
-		actor.apply_hit({"hitstop": false, "budget_impact": true, "damage": _damage, "direction": center.direction_to(actor.global_position), "source": self})
+		_fx.contact(actor.global_position)
+		actor.apply_hit({"hitstop": first, "budget_impact": true, "damage": _damage, "direction": center.direction_to(actor.global_position), "source": self})
+		first = false

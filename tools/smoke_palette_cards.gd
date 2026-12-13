@@ -33,6 +33,9 @@ func observed(id: String) -> Dictionary:
 	var p: Node = game.player
 	var level: int = game.equipment_panel.get_level(id)
 	match id:
+		"twin_fangs", "star_maul", "cloud_pike":
+			var stats: Dictionary = game.melee_weapons.stats_for(id,level)
+			return {"单次伤害":stats.damage,"攻击距离":stats.get("range",0),"作用半径":stats.get("radius",0),"触发间隔":stats.interval}
 		"thorn_whip", "rune_bolt", "pulse_aura":
 			var stats: Dictionary = game.arcane_weapons.stats_for(id,level)
 			var values := {}

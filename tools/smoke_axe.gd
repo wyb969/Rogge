@@ -97,7 +97,15 @@ func _run() -> void :
 	book._on_area_2d_body_entered(real_target)
 	book._on_area_2d_body_entered(real_target)
 	real_target._update_statuses(0.9)
-	_expect(real_target.health == 970 and real_target.burn_stacks == 0 and neighbor.health == 1000, "starting books cannot reintroduce the same unowned burn during axe attacks")
+	_expect(real_target.health == 964 and real_target.burn_stacks == 0 and neighbor.health == 1000, "starting books cannot reintroduce the same unowned burn during axe attacks")
+	axe.max_speed = 200
+	axe.start_attack()
+	axe._physics_process(1.0)
+	_expect(axe.returning and axe._trail.size() > 0, "flight trail reaches the full outward range")
+	axe._physics_process(0.5)
+	_expect(axe.returning and is_equal_approx(axe.global_position.x, 35.0), "return speed is 330 at rank one")
+	axe._physics_process(0.2)
+	_expect(not axe.returning and axe._trail.is_empty() and axe.sprite_2d.scale == Vector2.ONE, "catch clears flight effects and recoil")
 	if failures.is_empty():
 		print("AXE OK: real level-five/later cards, nearest live aim, swept hits/return, no idle damage and no unowned burn/spread from either starting weapon")
 	else:

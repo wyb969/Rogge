@@ -108,7 +108,9 @@ func _run() -> void:
 	check(middle.hits == 1, "fast sweep hits between poses once across adjacent links")
 	check(edge.hits == 1 and outside.hits == 0, "visible core width and target shape determine grazing contact")
 	check(is_equal_approx(middle.last_damage,whip._stats.damage),"real hit payload matches equipped damage")
+	check(whip._glint == 1.0 and whip._crack.playing and whip._crack.bus == &"SFX", "real contact triggers a lash glint and an SFX accent")
 	whip.clear_combat_effects()
+	check(whip._glint == 0.0 and not whip._crack.playing, "transition cancels accent and glint")
 	whip._rng.seed = 3743
 	var prior := Vector2.ZERO
 	var varied := false

@@ -137,6 +137,7 @@ func _refresh_charge() -> void :
 
 func clear_combat_effects() -> void :
 	if game.get("star_chain") != null: game.star_chain.clear_combat_effects()
+	if game.get("melee_weapons") != null: game.melee_weapons.clear_combat_effects()
 	if game.get("arcane_weapons") != null: game.arcane_weapons.clear_combat_effects()
 	if game.get("skill_pairs") != null: game.skill_pairs.clear_combat_effects()
 	if game.get("relic_weapons") != null: game.relic_weapons.clear_combat_effects()

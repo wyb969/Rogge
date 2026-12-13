@@ -8,6 +8,7 @@ const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
 # Each of these can deal damage on its own at rank one.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
+	"twin_fangs", "star_maul", "cloud_pike",
 	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
 var loadout: Dictionary = {}
 var rerolls_left := MAX_REROLLS

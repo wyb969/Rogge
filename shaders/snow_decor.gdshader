@@ -7,8 +7,8 @@ varying vec4 vertex_tint;
 varying float local_y;
 void vertex() {
 	vertex_tint = COLOR;
-	// The last sprig is a rotated crop. Work in upright world axes for
-	// both snow caps and the bend so the foot of every stem stays put.
+	// Work in world axes for both snow caps and the bend so the foot
+	// of every stem stays put.
 	vec2 offset = (MODEL_MATRIX * vec4(VERTEX, 0.0, 0.0)).xy;
 	local_y = offset.y;
 	// Skip the timber and stone cells of the decoration sheet.

@@ -136,6 +136,7 @@ var _last_heal_spark_msec: = -10000
 const JUICE: = preload("res://script/combat_feedback.gd")
 var _visual_base_scale: = Vector2.ONE
 var _visual_base_position := Vector2.ZERO
+var _swing_kick := Vector2.ZERO
 var _health_base_position := Vector2.ZERO
 var _hurt_tween: Tween
 var _hurt_punch: = 0.0
@@ -528,12 +529,19 @@ func _process(delta: float) -> void :
 	_tick_regen(delta)
 	_tick_shield(delta)
 
+# Short visual follow-through on contact. No movement, dash or collision changes.
+func melee_kick(direction: Vector2, pixels: float) -> void:
+	if dashing or _hurt_punch > 0 or terrain_impulse.is_active(): return
+	if _swing_kick.length_squared() < pixels*pixels: _swing_kick = direction*pixels
+
 func _tick_visuals(delta: float) -> void :
 	if terrain_impulse.advance_visual(delta):
 		var feedback := JUICE.find(self)
 		if feedback != null: feedback.terrain_landing()
 	var lift := terrain_impulse.height()
-	animated_sprite_2d.position = _visual_base_position+Vector2.UP*lift
+	if dashing or terrain_impulse.is_active() or _hurt_punch > 0: _swing_kick = Vector2.ZERO
+	animated_sprite_2d.position = _visual_base_position+Vector2.UP*lift + _swing_kick.round()
+	_swing_kick = _swing_kick.move_toward(Vector2.ZERO, delta*34.0)
 	health_bar.position = _health_base_position+Vector2.UP*lift
 	player_ring.queue_redraw()
 	_hurt_punch = move_toward(_hurt_punch, 0, delta * 8)
@@ -541,6 +549,7 @@ func _tick_visuals(delta: float) -> void :
 	# Deformation is reserved for brief dash/hit feedback, never the collider.
 	var stretch: = Vector2(1.10, 0.92) if dashing else Vector2.ONE
 	stretch += Vector2(0.1, -0.08) * _hurt_punch
+	stretch += Vector2(0.025, -0.024)*_swing_kick.length()
 	stretch += Vector2(-0.05,0.08)*terrain_impulse.height_ratio()
 	stretch += Vector2(0.18,-0.15)*terrain_impulse.landing_strength()
 	animated_sprite_2d.scale = animated_sprite_2d.scale.lerp(_visual_base_scale * stretch, 1.0 - exp( - delta * 25))
@@ -859,6 +868,7 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	if feedback != null: feedback.terrain_launch(push.normalized())
 
 func clear_terrain_impulse() -> void:
+	_swing_kick = Vector2.ZERO
 	terrain_impulse.clear()
 	if is_instance_valid(animated_sprite_2d):
 		animated_sprite_2d.position = _visual_base_position

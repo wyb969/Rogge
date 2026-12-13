@@ -23,15 +23,22 @@ const SINGLE_SPELLS := {
 	"bomb": "bomb_controller", "banana_fan": "banana_fan", "light_thorn": "light_thorn", "ice_wave": "ice_wave", "ghost_dash": "ghost_dash", "blood_vortex": "blood_vortex", "draw_slash": "draw_slash", "black_hole": "black_hole",
 	"poison_trail": "poison_trail", "lightning_ring": "lightning_ring",
 }
-const ARCANE := ["thorn_whip", "rune_bolt", "pulse_aura"]
-const RELICS := ["silver_knife", "cross_blade", "holy_water"]
+const MELEE := preload("res://script/melee_weapons.gd").IDS
+const ARCANE := preload("res://script/arcane_weapons.gd").IDS
+const RELICS := preload("res://script/relic_weapons.gd").IDS
 const BOOK := preload("res://script/circle_unit.gd")
 const CRIT := preload("res://script/critical_glasses.gd")
 
 static func weighted(first: float, increment: float, total: float, strongest: float) -> float:
 	return first * strongest + increment * maxf(0.0, total - strongest)
 
-static func _profile(g: Node, id: String, count: int, power: float, peak: float) -> Dictionary:
+static func _weapon_group(g: Node, id: String) -> Node:
+	if id in MELEE: return g.melee_weapons
+	if id in ARCANE: return g.arcane_weapons
+	if id in RELICS: return g.relic_weapons
+	return null
+
+static func profile(g: Node, id: String, count: int, power: float, peak: float) -> Dictionary:
 	if count <= 0: return {}
 	if peak < 0.0: peak = power / count
 	var p: Node = g.player
@@ -39,6 +46,7 @@ static func _profile(g: Node, id: String, count: int, power: float, peak: float)
 	var first: Dictionary
 	var second: Dictionary
 	var school := preload("res://script/theme_skill_school.gd")
+	var multi := _weapon_group(g, id)
 	if id in school.DRAGON or id in school.POCKET:
 		stats = school.stats_for(id,count)
 		first = school.stats_for(id,1)
@@ -47,11 +55,12 @@ static func _profile(g: Node, id: String, count: int, power: float, peak: float)
 		stats = g.dimension_lab.stats_for(id,count)
 		first = g.dimension_lab.stats_for(id,1)
 		second = g.dimension_lab.stats_for(id,2)
-	elif id in ARCANE or id in RELICS:
-		var multi: Node = g.arcane_weapons if id in ARCANE else g.relic_weapons
+	elif multi != null:
 		stats = multi.stats_for(id, count)
 		first = multi.stats_for(id, 1)
 		second = multi.stats_for(id, 2)
+		if id in MELEE:
+			stats.interval = maxf(multi.MIN_INTERVAL[id], stats.interval)
 	elif SINGLE_SPELLS.has(id):
 		var controller: Node = g.get(SINGLE_SPELLS[id])
 		stats = controller.stats_for(mini(count,12))
@@ -116,7 +125,7 @@ static func _profile(g: Node, id: String, count: int, power: float, peak: float)
 
 static func apply(g: Node, id: String, old_count: int, count: int, old_power: float, power: float, peak := -1.0) -> void:
 	var p: Node = g.player
-	var data := _profile(g, id, count, power, peak)
+	var data := profile(g, id, count, power, peak)
 	if AWAKEN.has(id):
 		if count >= 9: p.awakened[id] = true
 		else: p.awakened.erase(id)
@@ -134,6 +143,7 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 		if id == "regen_up" and count == 0: p._regen_acc = 0.0
 		return
 	var school := preload("res://script/theme_skill_school.gd")
+	var multi := _weapon_group(g, id)
 	if id in school.DRAGON or id in school.POCKET:
 		var owner: Node = g.turtle_school if id in school.DRAGON else g.pocket_school
 		owner.set_forged_stats(id,count,data)
@@ -141,8 +151,7 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 	if id in preload("res://script/dimension_lab.gd").IDS:
 		g.dimension_lab.set_forged_stats(id,count,data)
 		return
-	if id in ARCANE or id in RELICS:
-		var multi: Node = g.arcane_weapons if id in ARCANE else g.relic_weapons
+	if multi != null:
 		multi.set_forged_stats(id, count, data)
 		return
 	if SINGLE_SPELLS.has(id):
@@ -197,7 +206,7 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 
 static func describe(g: Node, id: String, count: int, power: float, peak := -1.0, crimson := false) -> String:
 	if count <= 0: return "—"
-	var data := preload("res://script/equipment_combos.gd").combat_stats(id,_profile(g,id,count,power,peak),crimson)
+	var data := preload("res://script/equipment_combos.gd").combat_stats(id,profile(g,id,count,power,peak),crimson)
 	if data.has("lo"): return "%s %d–%d" % [L10n.text("基础伤害"), data.lo, data.hi]
 	if data.has("chance"):
 		return "%s %s%% · ×%s" % [L10n.text("暴击率"), CardNumbers.number(100.0 * data.chance),CardNumbers.number(data.crit)]

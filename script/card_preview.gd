@@ -37,6 +37,7 @@ static func rank_for(game: Node, id: String) -> int:
 		"right_fist": return game.player.right_fist_level
 		"wind_emblem": return game.variety.wind_level
 		"echo_ember": return game.variety.echo_level
+		"twin_fangs", "star_maul", "cloud_pike": return game.melee_weapons.levels[id]
 		"thorn_whip", "rune_bolt", "pulse_aura": return game.arcane_weapons.levels[id]
 		"silver_knife", "cross_blade", "holy_water": return game.relic_weapons.levels[id]
 		"bomb": return game.bomb_controller.level
@@ -137,6 +138,18 @@ static func build(game: Node, id: String) -> Dictionary:
 				var after: float = player.side_multiplier_for(side,new_left,new_right)*100
 				_row(rows,"左侧伤害" if side else "右侧伤害",before,after,"%",false,after < before)
 			hint = L10n.text("双持取消另一侧伤害惩罚")
+		"twin_fangs", "star_maul", "cloud_pike":
+			var melee: Node = game.melee_weapons
+			var before: Dictionary = melee.forged_stats[id] if melee.forged_stats.has(id) else melee.stats_for(id, rank)
+			var after: Dictionary = melee.stats_for(id, next)
+			if game.forge.enabled:
+				after = game.forge.STATS.profile(game, id, next, game.forge.power_for(next), 1.0)
+			_row(rows, "单次伤害", before.damage if rank else 0, after.damage)
+			if after.has("radius"):
+				_row(rows, "作用半径", before.radius if rank else 0, after.radius)
+			else:
+				_row(rows, "攻击距离", before.range if rank else 0, after.range)
+			_row(rows, "触发间隔", before.interval if rank else 0, after.interval, "s")
 		"thorn_whip", "rune_bolt", "pulse_aura":
 			var before := ARCANE.stats_for(id,rank)
 			var after := ARCANE.stats_for(id,next)

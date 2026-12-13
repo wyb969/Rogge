@@ -108,13 +108,17 @@ func setup(data: Dictionary):
 	# Keep the rank comparison visible instead of truncating it after a long name.
 	title_label.text = title_label.tooltip_text.split(" · ")[0]
 	title_label.max_lines_visible = 1
-	tooltip_text = title_label.tooltip_text+"\n"+str(data.get("short_desc",""))+"\n"+str(data.get("desc",""))
+	var tip := str(data.get("tip", data.get("short_desc", "")))
+	tooltip_text = title_label.tooltip_text+"\n"+tip+"\n"+str(data.get("desc",""))
 	desc_label.text = str(data.get("short_desc",CodexData.summary(upgrade_id)))
 	stats_label.text = str(data.get("draft_line",CodexData.draft_line(upgrade_id,data.get("rows",[]))))
 	stats_label.show()
 	icon.texture = load(data["icon"])
 	preload("res://script/visual_style.gd").style_icon(icon, upgrade_id)
 	set_display_width(CARD_SIZE.x)
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return L10n.tooltip(for_text, self)
 
 func set_display_width(width: float, ui_scale: float = 1.0, compact: bool = false) -> void:
 	set_display_size(Vector2(width,CARD_SIZE.y*ui_scale),ui_scale,compact)

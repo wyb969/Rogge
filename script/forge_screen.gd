@@ -597,6 +597,7 @@ func _build_deck() -> void:
 		button.pivot_offset = Vector2(card_w*0.5,card_h)
 		button.rotation = deg_to_rad(t*4.5)
 		button.tooltip_text = ("Lv.%d" % group.level)+" "+_title(group.id)
+		if EQUIP[group.id].has("tip"): button.tooltip_text += "\n" + CodexData.summary(group.id)
 		# Keep the hit rectangle still while its visible face lifts toward the light.
 		var face := _panel(button,Rect2(Vector2.ZERO,button.size))
 		face.name = "CardFace"

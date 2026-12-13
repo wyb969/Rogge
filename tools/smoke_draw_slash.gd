@@ -2,11 +2,13 @@ extends SceneTree
 
 class Target extends StaticBody2D:
 	var hits := 0
+	var stops := 0
 	var damage := 0.0
 	var protected := false
 	func vulnerable() -> bool: return not protected
 	func apply_hit(hit: Dictionary) -> void:
 		hits += 1
+		if hit.get("hitstop", true): stops += 1
 		damage += hit.damage
 
 var checks := 0
@@ -68,6 +70,9 @@ func _run() -> void:
 	g.player.global_position += Vector2(6,0)
 	blade._physics_process(0.031)
 	check(all_hit_once(crowd, rank.damage), "all 72 opponents receive exactly one direct hit at all angles")
+	var stops := boundary.stops
+	for target in crowd: stops += target.stops
+	check(stops == 1 and blade._fx._contacts.size() == 6, "one hitstop request and six contact flashes for a dense crowd")
 	check(boundary.hits == 1 and outside.hits == 0, "actual body edge overlaps the moving cast center")
 	check(protected.hits == 0, "protected trial actor takes no damage")
 	check(blade._fx.global_position == g.player.global_position, "cut is drawn at its damage center")

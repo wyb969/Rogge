@@ -45,6 +45,9 @@ var upgrade_pool: = [
 	{"id": "micro_cell", "title": "微宇宙电池", "desc": "", "icon": "res://rogge_art/combat-fx/dimension/micro_cell.png", "max_level": 5},
 	{"id": "blood_vortex", "title": "嗜魂封魔斩", "desc": "", "icon": "res://rogge_art/combat-fx/blood-vortex/icon.png", "max_level": 5},
 	{"id": "draw_slash", "title": "拔刀斩", "desc": "", "icon": "res://rogge_art/combat-fx/draw-slash/icon.png", "max_level": 5},
+	{"id": "twin_fangs", "title": "弧月双刃", "desc": "", "icon": "res://rogge_art/melee/twin_fangs-icon.png", "max_level": 5},
+	{"id": "star_maul", "title": "星陨重锤", "desc": "", "icon": "res://rogge_art/melee/star_maul-icon.png", "max_level": 5},
+	{"id": "cloud_pike", "title": "穿云枪", "desc": "", "icon": "res://rogge_art/melee/cloud_pike-icon.png", "max_level": 5},
 	{"id": "thorn_whip", "title": "荆棘鞭", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "max_level": 5},
 	{"id": "rune_bolt", "title": "符文飞弹", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A027.png", "max_level": 5},
 	{"id": "pulse_aura", "title": "脉冲法阵", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A028.png", "max_level": 5},
@@ -396,6 +399,8 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 	var id: String = result.get("id", "")
 	if game != null:
 		result.combo = _DRAFT_SETS.completes_set(game.equipment_panel,id)
+		var def: Dictionary = game.equipment_panel.EQUIP_DEFS.get(id,{})
+		if def.has("tip"): result.tip = L10n.text(def.tip)
 	if game != null and pending_quality.has(id):
 		var tier: int = pending_quality[id]
 		result.tier = tier
@@ -408,7 +413,11 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
 		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
-		if next == 9: result.desc += "\n" + CodexData.summary(id)
+		if id in game.forge.STATS.MELEE:
+			result.desc = PREVIEW.build(game, id).desc
+			if next == 9: result.desc += "\n" + result.short_desc
+		elif next == 9:
+			result.desc += "\n" + CodexData.summary(id)
 		var hint := _DRAFT_SETS.hint_for(id)
 		if not hint.is_empty(): result.desc += "\n" + hint
 		return result

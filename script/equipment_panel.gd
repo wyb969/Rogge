@@ -44,6 +44,18 @@ const EQUIP_DEFS: = {
 	"micro_cell": {"title": "微宇宙电池", "icon": "res://rogge_art/combat-fx/dimension/micro_cell.png", "start_level": 0, "max_level": 5},
 	"blood_vortex": {"title": "嗜魂封魔斩", "icon": "res://rogge_art/combat-fx/blood-vortex/icon.png", "start_level": 0, "max_level": 5},
 	"draw_slash": {"title": "拔刀斩", "icon": "res://rogge_art/combat-fx/draw-slash/icon.png", "start_level": 0, "max_level": 5},
+	"twin_fangs": {
+		"title": "弧月双刃", "icon": "res://rogge_art/melee/twin_fangs-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "双刃很短，要贴着敌群打。连续命中两刀后，第三刀横扫一圈，伤害提高75%，半径增加35%。两刀间隔超过1.5秒就会断招。"
+	},
+	"star_maul": {
+		"title": "星陨重锤", "icon": "res://rogge_art/melee/star_maul-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "锁定前方落点，蓄力0.28秒后砸地，震退范围内的普通敌人。落点不会追踪目标。把敌群引到一处，别让它们跑出锤下。"
+	},
+	"cloud_pike": {
+		"title": "穿云枪", "icon": "res://rogge_art/melee/cloud_pike-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。"
+	},
 	"thorn_whip": {"title": "荆棘鞭", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "start_level": 0, "max_level": 5},
 	"rune_bolt": {"title": "符文飞弹", "icon": "res://rogge_art/icons/skills-equipment/A027.png", "start_level": 0, "max_level": 5},
 	"pulse_aura": {"title": "脉冲法阵", "icon": "res://rogge_art/icons/skills-equipment/A028.png", "start_level": 0, "max_level": 5},
@@ -259,6 +271,14 @@ func set_card_count(id: String, count: int) -> void:
 		_fit_equipment()
 	refresh_combo_borders()
 
+static func _slot_tooltip(id: String, rank_text := "") -> String:
+	var def: Dictionary = EQUIP_DEFS[id]
+	var lines := PackedStringArray([L10n.text(def.title) + rank_text])
+	if def.has("tip"): lines.append(L10n.text(def.tip))
+	var combo := COMBOS.hint_for(id)
+	if not combo.is_empty(): lines.append(combo)
+	return "\n".join(lines)
+
 func refresh_quality(id: String) -> void:
 	if not _slots.has(id): return
 	var inventory: Variant = _quality_inventory()
@@ -292,7 +312,7 @@ func refresh_quality(id: String) -> void:
 		label.scale = Vector2.ONE
 	label.pivot_offset = Vector2(label.size.x * 0.5, label.size.y * 0.75)
 	label.add_theme_color_override("font_color",QUALITY.COLORS[QUALITY.tier_for(level)])
-	slot.icon_wrap.tooltip_text = L10n.text(EQUIP_DEFS[id].title) + "  " + label.text + "\n" + COMBOS.hint_for(id)
+	slot.icon_wrap.tooltip_text = _slot_tooltip(id, "  " + label.text)
 
 # Run after play resumes so the draft or forge overlay cannot swallow the hop.
 func _play_rank_hop(id: String) -> void:
@@ -410,8 +430,7 @@ func _add_or_set_level(upgrade_id: String, level: int, juice: bool = false) -> v
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture = load(def["icon"])
-	var combo_hint := COMBOS.hint_for(upgrade_id)
-	icon_wrap.tooltip_text = L10n.text(str(def.title)) + ("\n" + combo_hint if not combo_hint.is_empty() else "")
+	icon_wrap.tooltip_text = _slot_tooltip(upgrade_id)
 	preload("res://script/visual_style.gd").style_icon(icon, upgrade_id)
 	if def.has("modulate"):
 		icon.modulate = def["modulate"]
@@ -560,6 +579,5 @@ func refresh_language() -> void:
 		if _quality_inventory() != null:
 			refresh_quality(id)
 			continue
-		var hint:=COMBOS.hint_for(id)
-		_slots[id].icon_wrap.tooltip_text=L10n.text(EQUIP_DEFS[id].title)+("\n"+hint if not hint.is_empty() else "")
+		_slots[id].icon_wrap.tooltip_text = _slot_tooltip(id)
 	if _quality_inventory() != null: _fit_quality_equipment()

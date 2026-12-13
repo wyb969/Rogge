@@ -33,7 +33,7 @@ func _ready() -> void:
 	title.add_child(mark)
 	mark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	practice_button.name = "Practice"
-	practice_button.text = "联动练习"
+	practice_button.text = "战斗练习"
 	box.add_child(practice_button)
 	practice_button.pressed.connect(func(): practice.emit())
 	language.name = "Language"

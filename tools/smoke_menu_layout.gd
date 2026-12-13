@@ -13,6 +13,7 @@ func _run() -> void :
 	_check_keys(failures)
 	await _check_menu(main, Vector2i(390, 844), "portrait", failures)
 	await _check_menu(main, Vector2i(900, 500), "landscape", failures)
+	await _check_practice(main, failures)
 	await _check_debug_page(main, Vector2i(390, 844), "portrait", failures)
 	await _check_debug_page(main, Vector2i(900, 500), "landscape", failures)
 	var end_ui: Node = main.get_node("GameEndUI")
@@ -95,6 +96,97 @@ func _check_menu(main: Node, size: Vector2i, label: String, failures: Array[Stri
 		failures.append("start %s button is too short (%s)" % [label, start.custom_minimum_size])
 	if start.custom_minimum_size.x > vp.x - 16.0:
 		failures.append("start %s wider than viewport" % label)
+
+func _key(code: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
+
+func _tap(button: Control, touch: bool) -> void:
+	var center := button.get_global_rect().get_center()
+	for down in [true,false]:
+		if touch:
+			var press := InputEventScreenTouch.new()
+			press.position = root.get_final_transform()*center
+			press.pressed = down
+			Input.parse_input_event(press)
+		else:
+			var click := InputEventMouseButton.new()
+			click.position = center
+			click.global_position = center
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			root.push_input(click,true)
+		await process_frame
+		await process_frame
+
+func _check_practice(main: Node, failures: Array[String]) -> void:
+	var page: Variant = main.practice
+	var entry: Button = main.menu_page.practice_button
+	var language := TranslationServer.get_locale()
+	await _key(KEY_DOWN)
+	if not entry.has_focus():
+		failures.append("practice must follow Start")
+		return
+	await _key(KEY_ENTER)
+	if not page.melee_tab.button_pressed or not page.enter.has_focus():
+		failures.append("practice must open with melee ready to play")
+	await _key(KEY_UP)
+	await _key(KEY_RIGHT)
+	await _key(KEY_ENTER)
+	if not page.weapons[1].button_pressed or not page.enter.has_focus():
+		failures.append("keyboard must select the maul and return focus to Play")
+	await _key(KEY_ESCAPE)
+	if page.visible or not entry.has_focus(): failures.append("Escape must restore practice focus")
+
+	# Include a very short English canvas where two-line tips must still fit.
+	for sample in [
+		["en",Vector2i(320,568),true,0,"twin_fangs"],
+		["en",Vector2i(732,320),true,1,"star_maul"],
+		["zh_CN",Vector2i(390,844),true,2,"cloud_pike"],
+		["zh_CN",Vector2i(900,600),false,0,"pairs"]
+	]:
+		var locale: String = sample[0]
+		var viewport: Vector2i = sample[1]
+		var touch: bool = sample[2]
+		var index: int = sample[3]
+		var expected: String = sample[4]
+		TranslationServer.set_locale(locale)
+		await _set_viewport(viewport)
+		await _tap(entry,touch)
+		var vp := root.get_visible_rect().size
+		var fullscreen: Rect2 = main.fullscreen_toggle.button.get_global_rect()
+		for control in [page.melee_tab,page.pair_tab,page.note,page.back,page.enter]+page.weapons:
+			_expect_inside(control,vp,"practice "+locale,failures)
+			if not control.is_visible_in_tree() or control.get_global_rect().intersects(fullscreen):
+				failures.append("practice control obscured in "+locale)
+		for card in page.weapons:
+			if not card.sprite.texture: failures.append("missing practice art "+card.id)
+			for label in [card.title,card.perk,card.risk]:
+				if label.get_visible_line_count() != label.get_line_count() or not card.get_global_rect().grow(1).encloses(label.get_global_rect()):
+					failures.append("practice copy clipped in "+locale+" "+card.id)
+		await _tap(page.weapons[index],touch)
+		await _tap(page.pair_tab,touch)
+		if not page.rows[0].visible or page.weapons[0].visible:
+			failures.append("combo tab must replace weapon choices")
+		var pairs := expected == "pairs"
+		if not pairs:
+			await _tap(page.melee_tab,touch)
+			if not page.weapons[index].button_pressed: failures.append("lost melee selection changing tabs")
+		await _tap(page.enter,touch)
+		if paused or main._test_mode != expected or main.game.forge.enabled:
+			failures.append("practice failed to start "+expected)
+		if pairs and main.game.equipment_panel._active_combo_borders.size() != 6:
+			failures.append("combo practice needs all three pairs")
+		for card in page.weapons:
+			if (main.game.equipment_panel.get_level(card.id)>0) != (card.id == expected):
+				failures.append("unexpected practice loadout for "+expected)
+		await main._on_game_end_ui_main_menu_pressed()
+	TranslationServer.set_locale(language)
 
 func _check_result(end_ui: Node, size: Vector2i, label: String, failures: Array[String]) -> void :
 	await _set_viewport(size)

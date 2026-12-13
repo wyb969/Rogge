@@ -62,7 +62,8 @@ func _ready() -> void :
 	menu_page.practice.connect(func():
 		menu_page.hide()
 		build_version_label.hide()
-		practice.open())
+		practice.open(true))
+	practice.melee.connect(func(id: String): _launch_run(StringName(id)))
 	practice.play.connect(func(): _launch_run(&"pairs"))
 	practice.cancelled.connect(func():
 		menu_page.show()
@@ -90,6 +91,9 @@ func _ready() -> void :
 	# the full title screen and does not carry equipment into a new run.
 	for arg in OS.get_cmdline_user_args():
 		match arg:
+			"--practice-blades": await _launch_run(&"twin_fangs")
+			"--practice-maul": await _launch_run(&"star_maul")
+			"--practice-pike": await _launch_run(&"cloud_pike")
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
 			"--practice-tide": await _launch_run(&"beast_3")
@@ -387,6 +391,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"twin_fangs", &"star_maul", &"cloud_pike":
+			game.prepare_melee_practice(str(mode))
 		&"pairs":
 			for pair: Dictionary in preload("res://script/equipment_combos.gd").PAIRS.values():
 				for id in pair.members: game._on_upgrade_selected(id)

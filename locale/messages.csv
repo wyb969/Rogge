@@ -1816,3 +1816,43 @@ E power   Q cycle","↑ ↓ ← → 方向键移动   Shift 冲刺
 E 技能   Q 切换"
 左侧摇杆移动   右侧冲刺,Left stick to move   DASH to dodge,左侧摇杆移动   右侧冲刺
 觉醒,Awaken,觉醒
+弧月双刃,Moonfangs,弧月双刃
+Moonfangs,Moonfangs,弧月双刃
+星陨重锤,Starfall Maul,星陨重锤
+Starfall Maul,Starfall Maul,星陨重锤
+穿云枪,Cloudpiercer,穿云枪
+Cloudpiercer,Cloudpiercer,穿云枪
+贴身连中两刀，第三刀旋斩四周。,Land two close hits to spin on the third.,贴身连中两刀，第三刀旋斩四周。
+Land two close hits to spin on the third.,Land two close hits to spin on the third.,贴身连中两刀，第三刀旋斩四周。
+蓄力砸向固定落点，震退敌群。,"Charge, then slam a fixed spot to repel foes.",蓄力砸向固定落点，震退敌群。
+"Charge, then slam a fixed spot to repel foes.","Charge, then slam a fixed spot to repel foes.",蓄力砸向固定落点，震退敌群。
+直线贯穿，枪尖伤害翻倍。,Pierce a line for double damage at the tip.,直线贯穿，枪尖伤害翻倍。
+Pierce a line for double damage at the tip.,Pierce a line for double damage at the tip.,直线贯穿，枪尖伤害翻倍。
+双刃很短，要贴着敌群打。连续命中两刀后，第三刀横扫一圈，伤害提高75%，半径增加35%。两刀间隔超过1.5秒就会断招。,Stay close to land two quick hits. The third slash sweeps all around you with 75% more damage and 35% more reach. A gap over 1.5s breaks the chain.,双刃很短，要贴着敌群打。连续命中两刀后，第三刀横扫一圈，伤害提高75%，半径增加35%。两刀间隔超过1.5秒就会断招。
+Stay close to land two quick hits. The third slash sweeps all around you with 75% more damage and 35% more reach. A gap over 1.5s breaks the chain.,Stay close to land two quick hits. The third slash sweeps all around you with 75% more damage and 35% more reach. A gap over 1.5s breaks the chain.,双刃很短，要贴着敌群打。连续命中两刀后，第三刀横扫一圈，伤害提高75%，半径增加35%。两刀间隔超过1.5秒就会断招。
+锁定前方落点，蓄力0.28秒后砸地，震退范围内的普通敌人。落点不会追踪目标。把敌群引到一处，别让它们跑出锤下。,"The maul marks a spot ahead and slams it after 0.28s, knocking back regular foes. The mark stays put. Lure a crowd onto it before the blow lands.",锁定前方落点，蓄力0.28秒后砸地，震退范围内的普通敌人。落点不会追踪目标。把敌群引到一处，别让它们跑出锤下。
+"The maul marks a spot ahead and slams it after 0.28s, knocking back regular foes. The mark stays put. Lure a crowd onto it before the blow lands.","The maul marks a spot ahead and slams it after 0.28s, knocking back regular foes. The mark stays put. Lure a crowd onto it before the blow lands.",锁定前方落点，蓄力0.28秒后砸地，震退范围内的普通敌人。落点不会追踪目标。把敌群引到一处，别让它们跑出锤下。
+枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。,Each thrust pierces a line of foes and deals double damage in the last third of its reach. The narrow strike leaves your flanks open. Back away to line up pursuers.,枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。
+Each thrust pierces a line of foes and deals double damage in the last third of its reach. The narrow strike leaves your flanks open. Back away to line up pursuers.,Each thrust pierces a line of foes and deals double damage in the last third of its reach. The narrow strike leaves your flanks open. Back away to line up pursuers.,枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。
+挥斩 %s伤,%s slash dmg,挥斩 %s伤
+%s slash dmg,%s slash dmg,挥斩 %s伤
+重砸 %s伤,%s slam dmg,重砸 %s伤
+%s slam dmg,%s slam dmg,重砸 %s伤
+突刺 %s伤,%s thrust dmg,突刺 %s伤
+%s thrust dmg,%s thrust dmg,突刺 %s伤
+战斗练习,Combat Practice,战斗练习
+Combat Practice,Combat Practice,战斗练习
+近战练习,Melee Practice,近战练习
+Melee Practice,Melee Practice,近战练习
+选一把武器，练习进度不计入存档。,Pick one. No progress saved.,选一把武器，练习进度不计入存档。
+Pick one. No progress saved.,Pick one. No progress saved.,选一把武器，练习进度不计入存档。
+间隔超过1.5秒就会断连。,Combo ends after 1.5s.,间隔超过1.5秒就会断连。
+Combo ends after 1.5s.,Combo ends after 1.5s.,间隔超过1.5秒就会断连。
+蓄力0.28秒，砸地震退普通怪。,Charge 0.28s to repel regular foes.,蓄力0.28秒，砸地震退普通怪。
+Charge 0.28s to repel regular foes.,Charge 0.28s to repel regular foes.,蓄力0.28秒，砸地震退普通怪。
+落点锁定，敌人跑开就会砸空。,Fixed spot. Foes can dodge.,落点锁定，敌人跑开就会砸空。
+Fixed spot. Foes can dodge.,Fixed spot. Foes can dodge.,落点锁定，敌人跑开就会砸空。
+直刺贯穿，最远1/3枪程伤害翻倍。,Pierce a line. Last third deals 2×.,直刺贯穿，最远1/3枪程伤害翻倍。
+Pierce a line. Last third deals 2×.,Pierce a line. Last third deals 2×.,直刺贯穿，最远1/3枪程伤害翻倍。
+攻击很窄，小心两侧。,Narrow thrust. Guard your sides.,攻击很窄，小心两侧。
+Narrow thrust. Guard your sides.,Narrow thrust. Guard your sides.,攻击很窄，小心两侧。

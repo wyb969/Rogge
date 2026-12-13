@@ -1,4 +1,5 @@
 extends SceneTree
+const RELIEFS := preload("res://script/ground_reliefs.gd")
 var failures: Array[String] = []
 var checks := 0
 var w: Node
@@ -12,7 +13,23 @@ func steps(count: int) -> void:
 		await physics_frame
 		w.elapsed += 1.0/Engine.physics_ticks_per_second
 		s.sync()
+func check_terrain_atlas() -> void:
+	var art := RELIEFS.bake_atlas()
+	var seen := {}
+	for i in RELIEFS.LITTER.size() * RELIEFS.VARIANTS:
+		var item := art.get_region(Rect2i(Vector2i(i * RELIEFS.SIZE.x, 0), RELIEFS.SIZE))
+		var bounds := item.get_used_rect()
+		var fingerprint := hash(item.get_data())
+		expect(bounds.has_area() and not seen.has(fingerprint), "terrain variant %d has unique artwork" % i)
+		seen[fingerprint] = true
+		expect(Rect2i(2, 2, 17, 11).encloses(bounds), "terrain variant %d has transparent margins around the 17x10 drawing and one-pixel shadow" % i)
+	for i in RELIEFS.CHIPS:
+		var at := Vector2i(0, RELIEFS.SIZE.y + i * RELIEFS.CHIP_SIZE.y)
+		var shade := art.get_region(Rect2i(at, RELIEFS.CHIP_SIZE))
+		expect(Rect2i(Vector2i.ZERO, shade.get_size()).grow(-1).encloses(shade.get_used_rect()), "pebbles stay within contact patch %d" % i)
+		expect(shade.get_pixel(17, 8).a == 0 and shade.get_pixel(17, 10).a > 0, "stepped shadow %d has no square corner" % i)
 func run() -> void:
+	check_terrain_atlas()
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
@@ -41,13 +58,15 @@ func run() -> void:
 	var reset := 0
 	for sprite in bg._decor_sprites:
 		if not sprite.visible: continue
-		if sprite.texture.region.position == Vector2(0,32):
+		if sprite.texture.region == Rect2(0,64,32,32):
 			upright += 1
-			expect(is_equal_approx(sprite.rotation,PI/2),"side-facing foliage rotates upright")
+			expect(is_zero_approx(sprite.rotation),"the complete grass clump stands upright")
 		else:
 			reset += 1
 			expect(is_zero_approx(sprite.rotation),"recycled slots reset rotation for other art")
 	expect(upright>0 and reset>0,"fixture covers foliage and other decoration types")
+	for crop in bg._decor_atlases:
+		expect(crop.filter_clip and crop.region != Rect2(0,32,32,32), "clip sampling to each complete silhouette and never use the bisected shrub")
 	# Revisit a stage after moving across negative coordinates. Terrain stamps
 	# and sprites share anchors without depending on the combat random stream.
 	var points: PackedVector3Array = bg._reliefs._anchors.duplicate()
@@ -58,6 +77,7 @@ func run() -> void:
 	for stage in range(1, 7):
 		bg.apply_stage(stage)
 		bg._update_decorations(Vector2(-420, 380), Vector2(400,300))
+		expect(bg._shader_mat.get_shader_parameter("moss_floor") == (stage % 2 == 1), "grass stays upright while stone joints mirror on stage %d" % stage)
 		expect(bg._reliefs._stage == stage - 1 and bg._reliefs._atlas.get_instance_id() == atlas_id, "each stage selects a unique motif in the shared stamp texture")
 		expect(bg._reliefs._anchors.size() <= bg._decor_sprites.size(), "stamps stay within the scenery pool")
 	bg.apply_stage(1)

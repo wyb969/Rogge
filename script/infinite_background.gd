@@ -32,9 +32,10 @@ var coverage_rebuilds: = 0
 var decoration_rebuilds: = 0
 
 
-# Quiet edges on the moss painting; plain flagstones inside the tide painting's frame.
+# The stone crop ends near the centers of slabs, away from the painting's
+# frame and far enough from grout to avoid tiny rectangles at reflected seams.
 const MOSS_FLOOR_REGION := Vector4(38, 60, 860, 530)
-const TIDE_FLOOR_REGION := Vector4(228, 130, 668, 474)
+const TIDE_FLOOR_REGION := Vector4(219, 121, 665, 490)
 # Mean source RGB for each crop isolates the brush detail from the palette.
 const MOSS_MEAN := Vector3(0.253, 0.324, 0.253)
 const TIDE_MEAN := Vector3(0.110, 0.193, 0.252)
@@ -87,20 +88,20 @@ func _setup_decor_pool() -> void :
 	_reliefs = preload("res://script/ground_reliefs.gd").new()
 	_reliefs.z_index = -20 # -40 in world space, under tracks and projections.
 	add_child(_reliefs)
-	# Whole clumps, wet timber, wildflowers, stone and rushes. Only the
-	# last crop needs its quarter turn to stand upright.
+	# Complete silhouettes only. The old (0,32) crop cut a shrub in half.
 	_decor_regions = [
 		Rect2(12, 0, 36, 32),
 		Rect2(72, 0, 44, 32),
 		Rect2(135, 8, 18, 16),
 		Rect2(168, 108, 18, 13),
 		Rect2(64, 64, 32, 32),
-		Rect2(0, 32, 32, 32),
+		Rect2(0, 64, 32, 32),
 	]
 	for region in _decor_regions:
 		var atlas: = AtlasTexture.new()
 		atlas.atlas = decoration_texture
 		atlas.region = region
+		atlas.filter_clip = true
 		_decor_atlases.append(atlas)
 	for i in 72:
 		var spr: = Sprite2D.new()
@@ -179,14 +180,14 @@ func _update_decorations(center: Vector2, half: Vector2) -> void :
 			# Flagstones favour rock and small weeds over fallen trees.
 			if palette_id % 2 != 0 and variant < 2: variant += 2
 			spr.texture = _decor_atlases[variant]
-			spr.rotation = PI*0.5 if variant == 5 else 0.0 # Side-facing foliage tip becomes upright; reset reused slots.
+			spr.rotation = 0.0
 			var jitter: = Vector2(
 				float((h >> 3) % 40) - 20.0, 
 				float((h >> 7) % 40) - 20.0
 			)
 			spr.global_position = Vector2(float(cx) * decor_cell, float(cy) * decor_cell) + jitter
 			spr.modulate = _decor_modulate
-			spr.flip_h = variant != 5 and (h & 1024) != 0
+			spr.flip_h = (h & 1024) != 0
 			spr.scale = Vector2.ONE * (0.75 if variant < 2 else 1.0)
 			spr.visible = true
 
@@ -217,6 +218,7 @@ func _apply_palette(idx: int) -> void :
 	set_stage_tint(color)
 	if _shader_mat:
 		var use_moss := idx % 2 == 0
+		_shader_mat.set_shader_parameter("moss_floor", use_moss)
 		_shader_mat.set_shader_parameter("painted_region_px", MOSS_FLOOR_REGION if use_moss else TIDE_FLOOR_REGION)
 		_shader_mat.set_shader_parameter("paint_mean", MOSS_MEAN if use_moss else TIDE_MEAN)
 		_shader_mat.set_shader_parameter("painted_ground", preload("res://script/painted_ui.gd").MOSS_GROUND if use_moss else preload("res://script/painted_ui.gd").TIDE_GROUND)

@@ -45,7 +45,7 @@ func _run() -> void :
 			_expect( not paused and spawner._boss_fight_active, "wind partner remains active after ranged member defeat")
 		beast.set_physics_process(false)
 		var music: AudioStreamPlayer = root.get_node("AudioManager/BossAudioPlayer")
-		_expect(music.stream.resource_path.contains("beast_" + beast.IDS[stage_num - 3]) and music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "guardian uses its own original looping chiptune")
+		_expect(music.stream.resource_path.ends_with("duels/" + beast.IDS[stage_num - 3] + ".ogg") and music.stream.loop, "guardian uses its own original looping score")
 		_expect(beast.element == stage_num - 3 and beast.health_max_value == (2600.0 if stage_num == 5 else beast.HP[stage_num - 3]), "correct unique art/stats for stage %d" % stage_num)
 		_expect(powers.unlocked.size() == stage_num - 3, "debug grants only prior blessings")
 		player.max_player_health = 10000

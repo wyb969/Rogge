@@ -25,12 +25,16 @@ var _targets: Array[Node2D] = []
 var _contacts: Dictionary = {}
 var _seen: Dictionary = {}
 var _flashes := PackedFloat32Array()
+var _audio := preload("res://script/terrain_audio.gd").new(
+	preload("res://assest/sounds/terrain_spikes.wav"),
+	preload("res://assest/sounds/terrain_spikes_player.wav"), -12.0)
 var _teeth: Array[Dictionary] = []
 @onready var weather: Node = get_parent()
 @onready var game: Node = weather.get_parent()
 
 func _ready() -> void:
 	z_index = -7 # Terrain above decorations; below actors, warnings and pickups.
+	add_child(_audio)
 	for variant in 4:
 		for tooth in 3:
 			var base := Vector2((tooth-1)*13,4+(variant+tooth)%3*3)
@@ -50,6 +54,7 @@ func reset_run() -> void:
 	stop()
 
 func stop() -> void:
+	_audio.reset()
 	_running = false
 	_cells.clear()
 	_contacts.clear()
@@ -127,6 +132,7 @@ func _touch_player() -> void:
 	if index < 0: return
 	_player_ready = _clock+CONTACT_INTERVAL
 	_flashes[index] = _clock+0.22
+	_audio.impact(_clock,true,0)
 	game.player.receive_attack(player_damage())
 
 func _scan_enemies() -> void:
@@ -138,6 +144,7 @@ func _scan_enemies() -> void:
 		_seen[_targets[i].get_instance_id()] = true
 	for id in _contacts.keys():
 		if not _seen.has(id): _contacts.erase(id)
+	var hits := 0
 	for i in mini(_targets.size(),MAX_ACTORS):
 		var actor := _targets[i]
 		var id := actor.get_instance_id()
@@ -151,9 +158,11 @@ func _scan_enemies() -> void:
 		if index < 0: continue
 		contact.ready = _clock+CONTACT_INTERVAL
 		_flashes[index] = _clock+0.22
+		hits += 1
 		# Already computed environmental damage, independent of the player's crit/side/status bonuses.
 		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"ice_spikes","from_status":true,"damage_is_final":true,"source":self})
 		if not weather.surface.active(): return
+	_audio.impact(_clock,false,hits)
 
 func _physics_process(delta: float) -> void:
 	var enabled: bool = weather.hazard_enabled(weather.Hazard.SPIKES)

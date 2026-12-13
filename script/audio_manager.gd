@@ -25,11 +25,15 @@ var adventure_music: Node
 const WEATHER_AUDIO: = preload("res://script/weather_audio.gd")
 var weather_audio: Node
 
-const BEAST_MUSIC: = [preload("res://assest/sounds/beast_tide_8bit.wav"), preload("res://assest/sounds/beast_thunder_8bit.wav"), preload("res://assest/sounds/beast_gale_8bit.wav"), preload("res://assest/sounds/beast_aegis_8bit.wav")]
-const FIRST_BOSS_MUSIC: = preload("res://assest/sounds/boss_bgm.mp3")
-const KNIGHT_BOSS_MUSIC: = preload("res://assest/sounds/knight_boss_8bit.wav")
-
-const FORGE_MUSIC := preload("res://assest/music/crucible_pulse.ogg")
+const BOSS_THEMES := [
+	preload("res://assest/music/duels/lizard.ogg"),
+	preload("res://assest/music/duels/knight.ogg"),
+	preload("res://assest/music/duels/tide.ogg"),
+	preload("res://assest/music/duels/thunder.ogg"),
+	preload("res://assest/music/duels/gale.ogg"),
+	preload("res://assest/music/duels/aegis.ogg"),
+]
+const FORGE_MUSIC := preload("res://assest/music/hearth/forge.ogg")
 
 var _desired_bgm: BgmKind = BgmKind.NONE
 var _web_audio_unlocked: bool = false
@@ -68,6 +72,7 @@ const FIST_CUES := {
 	"right_fist": preload("res://assest/sounds/dragon/right_fist.wav"),
 	"finisher": preload("res://assest/sounds/dragon/finisher.wav")
 }
+var attacks := preload("res://script/combat_audio.gd").new()
 const BACKING_BUS := &"DragonBacking"
 var dragon_song := AudioStreamPlayer.new()
 var _backing_routed := false
@@ -84,8 +89,6 @@ const JUICE_SOUNDS := {
 	"kill": preload("res://assest/sounds/pulse/pop.wav"),
 	"elite": preload("res://assest/sounds/pulse/pop.wav"),
 	"ready": preload("res://assest/sounds/juice_ready.wav"),
-	"boss_lock": preload("res://assest/sounds/juice_boss_lock.wav"),
-	"boss_rush": preload("res://assest/sounds/juice_boss_rush.wav"),
 }
 const BEAST_SOUNDS: = [preload("res://assest/sounds/beast_power_tide.wav"), preload("res://assest/sounds/beast_power_thunder.wav"), preload("res://assest/sounds/beast_power_gale.wav"), preload("res://assest/sounds/beast_power_aegis.wav")]
 
@@ -104,10 +107,11 @@ func _ready() -> void :
 		if not child is AudioStreamPlayer: continue
 		child.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		child.bus = "Music" if child in music_players else "SFX"
-	# The source tracks range from -8.6 to -23 LUFS. Trim to roughly -20.5
-	# before the player's independent Music slider and short effect ducking.
-	menu_audio_player.volume_db = -12
-	game_over_audio_player.volume_db = -8
+	# Scores are rendered at -17 LUFS. Keep room for combat and give the
+	# hammer its own pocket without changing the player's saved mix.
+	menu_audio_player.volume_db = -3.5
+	victory_audio_player.volume_db = -3.0
+	game_over_audio_player.volume_db = -4.0
 	# Catch coincident peaks from skills, rewards and music without boosting the bed.
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limiter := AudioEffectHardLimiter.new()
@@ -118,7 +122,7 @@ func _ready() -> void :
 	for key in JUICE_SOUNDS:
 		var player: = AudioStreamPlayer.new()
 		player.stream = JUICE_SOUNDS[key]
-		player.volume_db = PAIR_GAINS[key] if PAIR_GAINS.has(key) else {"kill": -10.0, "elite": -5.0, "dash": -4.0, "ready": -8.0, "boss_lock": -3.0, "boss_rush": -6.0}[key]
+		player.volume_db = PAIR_GAINS[key] if PAIR_GAINS.has(key) else {"kill": -10.0, "elite": -5.0, "dash": -4.0, "ready": -8.0}[key]
 		player.max_polyphony = 1
 		configure_sfx(player)
 		add_child(player)
@@ -155,6 +159,8 @@ func _ready() -> void :
 		add_child(voice)
 		_fist_voices[key] = voice
 
+	attacks.name = "CombatAudio"
+	add_child(attacks)
 	SettingsStore.apply_audio()
 	SettingsStore.apply_mix()
 	adventure_music = ADVENTURE_MUSIC.new()
@@ -236,8 +242,10 @@ func stop_gun_audio() -> void :
 	_gun_chain = 0
 	_gun_variant = 0
 
-func play_hit() -> void :
-	focus_sfx(0.3)
+func play_hit(blocked := false) -> void :
+	focus_sfx(0.12 if blocked else 0.3)
+	hurt_audio_player.stream = attacks.GUARD if blocked else attacks.HURT
+	hurt_audio_player.volume_db = -6.0 if blocked else -2.0
 	_ensure_web_ready()
 	hurt_audio_player.pitch_scale = _sfx_rng.randf_range(0.96, 1.04)
 	hurt_audio_player.play()
@@ -309,13 +317,16 @@ func stop_beast_power_audio() -> void :
 		_beast_players[i].stop()
 		_beast_stamps[i] = -1000
 
-func play_enemy_hurt() -> void :
+func play_enemy_hurt(material: StringName = &"body") -> void:
+	# Fists already have a dedicated strike on the confirmed hit frame.
+	if material == &"silent": return
 	var now: = Time.get_ticks_msec()
 	var gap := now - _last_enemy_hurt_msec
 	if gap < 100: return
 	_impact_chain = mini(_impact_chain + 1, 6) if gap < 240 else 0
 	_last_enemy_hurt_msec = now
 	_ensure_web_ready()
+	enemy_hurt_audio_player.stream = attacks.IMPACTS.get(material,attacks.IMPACTS.body)
 	enemy_hurt_audio_player.pitch_scale = _sfx_rng.randf_range(0.95, 1.08)
 	var rapid_gun: = _gun_chain >= 3 and now - _last_shot_msec < 220
 	enemy_hurt_audio_player.volume_db = -14 if rapid_gun or now < _focus_until_msec else -6 - _impact_chain
@@ -402,6 +413,7 @@ func stop_dragon_song() -> void:
 	dragon_song.stream_paused = false
 
 func _stop_combat_cues() -> void:
+	attacks.reset()
 	stop_dragon_song()
 	stop_fist_audio()
 	if _backing_routed:
@@ -450,12 +462,12 @@ func preview_game_bgm_next() -> void :
 	_ensure_web_ready()
 
 func play_boss_bgm(stage: int = 1) -> void :
-	var selected: AudioStream = BEAST_MUSIC[clampi(stage - 3, 0, 3)] if stage >= 3 else (KNIGHT_BOSS_MUSIC if stage == 2 else FIRST_BOSS_MUSIC)
-	_play_encounter_bgm(BgmKind.BOSS, selected, 2.0 if stage >= 3 else (-6.0 if stage == 2 else -5.0))
+	var selected: AudioStream = BOSS_THEMES[clampi(stage-1, 0, BOSS_THEMES.size()-1)]
+	_play_encounter_bgm(BgmKind.BOSS, selected, -3.5)
 	_ensure_web_ready()
 
 func play_forge_bgm() -> void:
-	_play_encounter_bgm(BgmKind.FORGE, FORGE_MUSIC, -4.0)
+	_play_encounter_bgm(BgmKind.FORGE, FORGE_MUSIC, -5.0)
 
 func _play_encounter_bgm(kind: BgmKind, selected: AudioStream, gain_db: float) -> void:
 	_desired_bgm = kind
@@ -491,6 +503,7 @@ func play_game_over() -> void :
 		game_over_audio_player.play()
 
 func stop_bgm() -> void :
+	_stop_result_sfx()
 	_stop_combat_cues()
 	weather_audio.stop()
 	_desired_bgm = BgmKind.NONE

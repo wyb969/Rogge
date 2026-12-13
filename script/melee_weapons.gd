@@ -184,6 +184,7 @@ func _impact(id: String, swing: Dictionary) -> void:
 		var direction := aim if offset.is_zero_approx() or id == "cloud_pike" else offset.normalized()
 		var heavy: bool = id == "star_maul" or swing.finish or swing.sweet
 		actor.apply_hit({"damage":damage, "direction":direction, "source":self,
+			"impact_sound":&"wood" if id == "star_maul" else &"steel",
 			"hitstop":heavy and not stop_used, "budget_impact":true})
 		stop_used = stop_used or heavy
 		# apply_hit may synchronously end a trial or transition the entire run.

@@ -19,7 +19,7 @@ var _ghost_layer: Node2D
 const MAX_BURSTS_PER_FRAME: = 8
 const BURSTS_PER_SECOND: = 42.0
 enum Pulse { RING, CRITICAL, ELITE }
-const CRIT_TICK := preload("res://assest/sounds/treasure_tick.wav")
+const CRIT_TICK := preload("res://assest/sounds/pulse/critical.wav")
 const POPUP_HISTORY := 6
 var _popup_centers := PackedVector2Array()
 var _popup_expiry := PackedInt64Array()
@@ -83,8 +83,7 @@ func _ready() -> void :
 	AudioManager.configure_sfx(_crit_audio)
 	_crit_audio.stream = CRIT_TICK
 	_crit_audio.max_polyphony = 1
-	_crit_audio.volume_db = -5
-	_crit_audio.pitch_scale = 1.36
+	_crit_audio.volume_db = -10
 	add_child(_crit_audio)
 	for _i in MAX_SHARDS:
 		_free_shards.append({"p": Vector2.ZERO, "v": Vector2.ZERO, "left": 0.0, "life": 0.0, "color": Color.WHITE, "size": 0.0, "spark": false})

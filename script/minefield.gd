@@ -5,6 +5,8 @@ const GAP := 96.0
 const TOUCH := 16.0
 const RADIUS := 44.0
 const FUSE := 0.16
+const FUSE_SOUND := preload("res://assest/sounds/terrain_mine_fuse.wav")
+const EMPTY_SOUND := preload("res://assest/sounds/terrain_mine_empty.wav")
 const RESPAWN := 3.0
 const ARM := 1.0
 const FOOT := Vector2(0,12)
@@ -19,7 +21,9 @@ var _previous: Dictionary = {}
 var _targets: Array[Node2D] = []
 var _positions := PackedVector2Array()
 var _pushed: Dictionary = {}
-var _audio: AudioStreamPlayer
+var _audio := preload("res://script/terrain_audio.gd").new(
+	preload("res://assest/sounds/terrain_mine.wav"),
+	preload("res://assest/sounds/terrain_mine_player.wav"), -10.0)
 var detonations := 0
 var hits := 0
 var _bounds := Rect2()
@@ -28,11 +32,6 @@ var _bounds := Rect2()
 
 func _ready() -> void:
 	z_index = -6
-	_audio = AudioStreamPlayer.new()
-	AudioManager.configure_sfx(_audio)
-	_audio.stream = preload("res://assest/sounds/terrain_mine.wav")
-	_audio.volume_db = -10
-	_audio.max_polyphony = 1
 	add_child(_audio)
 	stop()
 
@@ -58,7 +57,7 @@ func stop() -> void:
 		mine.fuse = -1.0
 		mine.ready = ARM
 		mine.blast = -1.0
-	if _audio!=null: _audio.stop()
+	_audio.reset()
 	hide()
 	queue_redraw()
 
@@ -88,6 +87,7 @@ func _touch(before: Vector2, after: Vector2, point: Vector2) -> bool:
 func _trigger(index: int) -> void:
 	var mine := mines[index]
 	if _clock<float(mine.ready) or float(mine.fuse)>=0: return
+	_audio.warn(_clock,FUSE_SOUND)
 	mine.fuse = _clock+FUSE
 	mine.ready = _clock+RESPAWN # Measured from trigger, not from end of the blast animation.
 
@@ -122,17 +122,22 @@ func _blast_batch(indices: Array[int]) -> void:
 			if offset.length_squared()>RADIUS*RADIUS: continue
 			batch.append({"actor":_targets[i],"direction":offset.normalized() if not offset.is_zero_approx() else Vector2.UP})
 			break # At most one hit/impulse for simultaneous overlapping blasts.
-	_audio.play()
+	var player_hit := false
 	var p: Node = game.player
 	if p.player_health>0 and not p.movement_locked and not p.is_dash_invulnerable() and not p.arsenal_shield_active and p.hurt_lock<=0:
 		for index in indices:
 			var offset: Vector2 = p.global_position+FOOT-mines[index].at
 			if offset.length_squared()>RADIUS*RADIUS: continue
+			player_hit = true
+			_audio.impact(_clock,true,batch.size())
 			p.receive_attack(player_damage())
 			if p.player_health>0:
 				p.apply_terrain_impulse((offset.normalized() if not offset.is_zero_approx() else Vector2.UP)*260)
 				_pushed[p.get_instance_id()] = weakref(p)
 			break
+	if not player_hit:
+		if batch.is_empty(): _audio.miss(_clock,EMPTY_SOUND)
+		else: _audio.impact(_clock,false,batch.size())
 	for hit in batch:
 		if not weather.surface.active(): return
 		var actor: Node2D = hit.actor

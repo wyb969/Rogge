@@ -60,7 +60,7 @@ func _ready() -> void:
 	add_child(_warn_audio)
 	_impact_audio = AudioStreamPlayer.new()
 	_impact_audio.stream = preload("res://assest/sounds/bomb_burst.wav")
-	_impact_audio.volume_db = -24
+	_impact_audio.volume_db = -14
 	AudioManager.configure_sfx(_impact_audio)
 	add_child(_impact_audio)
 	reset()
@@ -171,8 +171,10 @@ func _physics_process(delta: float) -> void:
 		slot.age = minf(slot.duration,slot.age+maxf(delta,0))
 		if slot.age>=slot.windup and not slot.released:
 			slot.released = true
-			if slot.kind==&"mortar": _impact_audio.play()
-			else: AudioManager.play_juice("dash")
+			if slot.kind==&"mortar":
+				if not _impact_audio.playing: _impact_audio.play()
+			else:
+				AudioManager.attacks.hostile()
 		if not slot.hit and hits_point(slot,game.player.global_position,before,slot.age):
 			slot.hit = true
 			attempted_hits += 1

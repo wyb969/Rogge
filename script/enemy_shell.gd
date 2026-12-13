@@ -830,7 +830,7 @@ func get_status_echo_damage(poison_tick: float) -> float:
 		total += _mitigate(poison_tick)
 	return total
 
-func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true) -> float:
+func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true, impact_sound: StringName = &"body") -> float:
 	if _death_started or damage_value <= 0: return 0.0
 	var dealt: float = damage_value if damage_is_final else _mitigate(damage_value)
 	if not quiet_feedback:
@@ -840,7 +840,7 @@ func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = 
 		if impact and not status_damage: _hurt_pose_left = 4.0 / 12.0
 		play_hit_tween(direction)
 		show_damage_text(dealt, status_damage, critical, visual_effect)
-		AudioManager.play_enemy_hurt()
+		if impact and dealt > 0: AudioManager.play_enemy_hurt(impact_sound)
 	_apply_health_loss(dealt,direction)
 	return dealt
 
@@ -871,7 +871,7 @@ func apply_hit(hit_data: Dictionary) -> void :
 		if crowded: stop = false
 		if not quiet and (crowded or hit_data.get("budget_impact", false)):
 			quiet = not FEEDBACK_BUDGET.allow_skill_impact()
-	var dealt: float = receive_hit(damage_dir, impact_damage, status_damage, crit_multiplier > 1.0, damage_is_final, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))), impact, quiet, stop)
+	var dealt: float = receive_hit(damage_dir, impact_damage, status_damage, crit_multiplier > 1.0, damage_is_final, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))), impact, quiet, stop, hit_data.get("impact_sound", &"body"))
 	if not hit_data.get("from_status", false) and not damage_is_final:
 		_report_lifesteal(dealt)
 
@@ -986,7 +986,7 @@ func play_hit_tween(direction: Vector2):
 	set_process(terrain_impulse.is_active())
 
 func take_damage(damage_value: float) -> void :
-	AudioManager.play_enemy_hurt()
+	if damage_value > 0 and not _death_started: AudioManager.play_enemy_hurt()
 	_apply_health_loss(_mitigate(damage_value))
 
 func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -> void :

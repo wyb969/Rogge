@@ -46,9 +46,9 @@ func _run() -> void :
 		_expect(bounds.encloses(knight._title.get_global_rect()), "boss title fits %s" % viewport_size)
 	var audio: Node = root.get_node("AudioManager")
 	var boss_music: AudioStreamPlayer = audio.get_node("BossAudioPlayer")
-	_expect(boss_music.stream.resource_path.ends_with("knight_boss_8bit.wav") and boss_music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "stage two uses its own looping chiptune")
+	_expect(boss_music.stream.resource_path.ends_with("duels/knight.ogg") and boss_music.stream.loop, "stage two uses its own looping duel score")
 	audio.play_boss_bgm(1)
-	_expect(boss_music.stream.resource_path.ends_with("boss_bgm.mp3"), "stage-one music remains selectable")
+	_expect(boss_music.stream.resource_path.ends_with("duels/lizard.ogg"), "stage-one music remains selectable")
 	audio.play_boss_bgm(2)
 
 	knight.global_position = Vector2.ZERO

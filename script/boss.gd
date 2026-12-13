@@ -203,7 +203,7 @@ func _physics_process(delta: float) -> void :
 				_aim_charge()
 				if _state_left <= lock_seconds():
 					warning_locked = true
-					AudioManager.play_juice("boss_lock")
+					AudioManager.attacks.warn(1)
 			line.default_color = Color(DANGER_ART.edge(charge_progress(), warning_locked), 0.28)
 			if _state_left <= 0: start_moving_charge()
 		ChargeState.CHARGE:
@@ -285,7 +285,7 @@ func start_moving_charge() -> void :
 	is_charging = true
 	charges_started += 1
 	update_facing_direction(global_position + charge_direction * MIN_CHARGE_DISTANCE)
-	AudioManager.play_juice("boss_rush")
+	AudioManager.attacks.release(1)
 	animation_player.play("chase")
 
 func stop_charge() -> void :
@@ -317,7 +317,6 @@ func apply_hit(hit_data: Dictionary) -> void :
 	if is_dying:
 		return
 
-	AudioManager.play_enemy_hurt()
 	var damage_is_final: bool = hit_data.get("damage_is_final", false)
 	var damage_value: float = float(hit_data.get("damage", 0))
 	var damage_dir: Vector2 = hit_data.get("direction", Vector2.ZERO)
@@ -332,6 +331,8 @@ func apply_hit(hit_data: Dictionary) -> void :
 	if blade_ice != null: damage_value += blade_ice.break_damage(self, hit_data)
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
+	if damage_value > 0 and not hit_data.get("from_status", false):
+		AudioManager.play_enemy_hurt(hit_data.get("impact_sound", &"body"))
 	boss_current_health = max(0.0, boss_current_health - damage_value)
 	if damage_value > 0 and (status_damage or critical):
 		_show_damage_number(damage_value, status_damage, critical, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))))

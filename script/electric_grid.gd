@@ -33,9 +33,11 @@ var _zaps: Array[Dictionary] = []
 var _links: Array[Dictionary] = []
 var _overlay: ZapOverlay
 var _arc := PackedVector2Array()
-var _audio: AudioStreamPlayer
-var _audio_ready := 0.0
-var audio_events := 0
+var _audio := preload("res://script/terrain_audio.gd").new(
+	preload("res://assest/sounds/terrain_electric.wav"),
+	preload("res://assest/sounds/terrain_electric_player.wav"), -11.0)
+var audio_events: int:
+	get: return _audio.events
 var scans := 0
 var last_batch := 0
 @onready var weather: Node = get_parent()
@@ -47,11 +49,6 @@ class ZapOverlay extends Node2D:
 
 func _ready() -> void:
 	z_index = -7
-	_audio = AudioStreamPlayer.new()
-	AudioManager.configure_sfx(_audio)
-	_audio.stream = preload("res://assest/sounds/terrain_electric.wav")
-	_audio.volume_db = -12
-	_audio.max_polyphony = 1
 	add_child(_audio)
 	_rng.randomize()
 	_arc.resize(13)
@@ -83,8 +80,7 @@ func stop() -> void:
 	_targets.clear()
 	for zap in _zaps: _restore_zap(zap)
 	_zaps.clear()
-	_audio_ready = 0
-	if _audio!=null: _audio.stop()
+	_audio.reset()
 	_links.clear()
 	hide()
 	queue_redraw()
@@ -157,12 +153,6 @@ func _crosses(before: Vector2, after: Vector2, live_only: bool = true) -> bool:
 		if Geometry2D.segment_intersects_segment(before,after,a,b)!=null or Geometry2D.segment_intersects_segment(before,after,b,c)!=null or Geometry2D.segment_intersects_segment(before,after,c,d)!=null or Geometry2D.segment_intersects_segment(before,after,d,a)!=null: return true
 	return false
 
-func _play_zap_sound() -> void:
-	if _clock>=_audio_ready:
-		_audio.play()
-		audio_events += 1
-		_audio_ready = _clock+0.15 # One voice per batch, never one voice per victim.
-
 func _restore_zap(zap: Dictionary) -> void:
 	for saved in zap.hidden:
 		var item = saved.item.get_ref()
@@ -174,7 +164,6 @@ func _zap(actor: Node2D) -> void:
 	if actor.has_method("apply_electric_stun"):
 		actor.apply_electric_stun(STUN_SECONDS)
 		_stunned[actor.get_instance_id()] = weakref(actor)
-	_play_zap_sound()
 	for zap in _zaps:
 		if zap.actor.get_ref()==actor:
 			zap.until = _clock+STUN_SECONDS
@@ -198,7 +187,7 @@ func _touch_player() -> void:
 	if not _crosses(before,at): return
 	_player_hit = true
 	_player_ready = _clock+STUN_SECONDS+ESCAPE_GRACE # One second paralysis, then half a second escape grace.
-	_play_zap_sound()
+	_audio.impact(_clock,true,0)
 	p.receive_attack(player_damage())
 	if p.player_health>0: _zap(p)
 
@@ -266,7 +255,7 @@ func _scan_enemies() -> void:
 		_ready_ids[id] = _clock+PERIOD
 		batch.append(actor)
 	last_batch = batch.size()
-	if not batch.is_empty(): _play_zap_sound()
+	_audio.impact(_clock,false,last_batch)
 	for actor in batch:
 		if not weather.surface.active(): break
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion(): continue

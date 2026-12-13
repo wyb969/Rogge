@@ -91,6 +91,7 @@ func _move_with_hits(destination: Vector2) -> void :
 		_hit_ids[body.get_instance_id()] = true
 		_kick = 1.0
 		body.apply_hit({
+			"impact_sound": &"steel",
 			"damage": player.melee_damage(weapon_demage) if is_instance_valid(player) and player.has_method("melee_damage") else weapon_demage,
 			"direction": (body.global_position - before).normalized(), 
 			"source": self, 
@@ -126,6 +127,7 @@ func start_attack() -> void :
 		fly_dir = Vector2.RIGHT
 	_outbound_distance = 0.0
 	_hit_ids.clear()
+	AudioManager.attacks.cast("axe")
 	flying_out = true
 	returning = false
 

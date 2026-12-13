@@ -94,6 +94,7 @@ func cast() -> bool:
 	_chance = stats.freeze_chance
 	_shape.radius = _radius
 	_count = ceili((_reach - 2 * _radius) / (1.40 * _radius)) + 1
+	AudioManager.attacks.cast("ice_wave")
 	_cast_index += 1
 	_contact_steps.resize(_count)
 	_contact_steps.fill(0)
@@ -152,7 +153,7 @@ func _erupt(start: Vector2, finish: Vector2, finisher := false) -> void:
 			var had_shell := _shells.has(id)
 			if finisher: _finish_hits[id] = true
 			var point := actor.global_position
-			actor.apply_hit({"hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
+			actor.apply_hit({"impact_sound": &"arcane", "hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
 			if _count == 0: return # A lethal hit can synchronously end the encounter.
 			if finisher and had_shell and level >= 12 and not _splash_used:
 				_splash_used = true

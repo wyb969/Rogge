@@ -136,6 +136,10 @@ func _physics_process(delta: float) -> void :
 				_set_state(AttackState.APPROACH, 0.3)
 
 func _set_state(next: AttackState, duration: float) -> void :
+	if next in [AttackState.DASH_WINDUP,AttackState.SLASH_WINDUP]:
+		AudioManager.attacks.warn(2)
+	elif next in [AttackState.DASH,AttackState.SLASH]:
+		AudioManager.attacks.release(2)
 	attack_state = next
 	state_duration = duration
 	state_left = duration

@@ -34,7 +34,9 @@ func _on_area_2d_body_entered(body: Node2D) -> void :
 	if body.has_method("apply_hit"):
 		_recoil = 1.0
 		var player: Node = get_parent().get("player") if get_parent() else null
+		AudioManager.attacks.cast("circle")
 		body.apply_hit({
+			"impact_sound": &"wood",
 			"damage": player.melee_damage(weapon_demage) if is_instance_valid(player) and player.has_method("melee_damage") else weapon_demage,
 			"direction": (body.global_position - global_position).normalized(), 
 			"source": self

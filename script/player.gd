@@ -754,12 +754,12 @@ func receive_attack(amount: float, _source: Node = null) -> void :
 	if is_dash_invulnerable() or arsenal_shield_active or amount <= 0.0 or hurt_lock > 0.0 or player_health <= 0.0:
 		return
 	hurt_lock = HURT_INVULNERABILITY
-	AudioManager.play_hit()
 	play_hit_tween()
 	var taken: = amount * (1.0 - clampf(damage_reduction, 0.0, 0.6)) * beast_damage_scale
 	var absorbed: = minf(shield, taken)
 	shield -= absorbed
 	var hp_loss: = taken - absorbed
+	AudioManager.play_hit(hp_loss <= 0.0)
 	if absorbed > 0 and hp_loss <= 0 and awakened.has("shield_up"): can_dash = true
 	var feedback: = JUICE.find(self)
 	if feedback != null:

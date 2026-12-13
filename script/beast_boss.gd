@@ -135,6 +135,7 @@ func _advance_battle(delta: float) -> void:
 				attack_visual.set_warning_progress(1.0 - state_left / warning_seconds())
 			else:
 				state = State.ACTIVE
+				AudioManager.attacks.release(element+3)
 				state_left = clampf(dive_start.distance_to(dive_end) / dive_speed() + 0.05, 0.3, 1.3) if dive else 0.3
 				_active_duration = state_left
 				_attack_hit = false
@@ -152,7 +153,7 @@ func _advance_battle(delta: float) -> void:
 				if dive and _extra_dives > 0:
 					_extra_dives -= 1
 					_prepare_dive(player.global_position)
-					state = State.WARN
+					_start_warning()
 					state_left = warning_seconds()
 				else:
 					state = State.RECOVER
@@ -190,7 +191,7 @@ func begin_attack() -> void :
 		_extra_dives = 1 if element == 1 and phase == 2 else 0
 		_move_name = [L10n.text("潮涌冲锋"), L10n.text("雷跃突袭"), L10n.text("俯冲"), L10n.text("熔壳滚动")][element]
 		pattern_index += 1
-		state = State.WARN
+		_start_warning()
 		state_left = warning_seconds()
 		velocity = Vector2.ZERO
 		_update_attack_visual(true)
@@ -227,7 +228,7 @@ func begin_attack() -> void :
 					outer = 95.0
 				shapes.append({"kind": "ring", "center": global_position, "radius": outer, "inner": inner})
 	pattern_index += 1
-	state = State.WARN
+	_start_warning()
 	state_left = warning_seconds()
 	velocity = Vector2.ZERO
 	_update_attack_visual(true)
@@ -246,6 +247,10 @@ func _update_attack_visual(force: bool = false) -> void :
 		attack_visual.activate(state_left)
 	else:
 		attack_visual.clear()
+
+func _start_warning() -> void:
+	state = State.WARN
+	AudioManager.attacks.warn(element+3)
 
 func _prepare_dive(target: Vector2) -> void :
 	update_facing_direction(target)

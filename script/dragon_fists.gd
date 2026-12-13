@@ -236,7 +236,7 @@ func _impact(id: String, strike: Dictionary) -> void:
 		var first: bool = not strike.landed
 		if first: strike.impact = actor.global_position
 		actor.apply_hit({"damage":damage,"direction":aim,"source":self,
-			"hitstop":first and strong,"budget_impact":true})
+			"impact_sound":&"silent","hitstop":first and strong,"budget_impact":true})
 		if gen!=_generation or not _attacks.has(id) or not game.variety._battle_active(): return
 		hits += 1
 		strike.landed = true

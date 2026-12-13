@@ -136,6 +136,7 @@ func _refresh_charge() -> void :
 	_charge_label.visible = false
 
 func clear_combat_effects() -> void :
+	AudioManager.attacks.reset()
 	if game.get("star_chain") != null: game.star_chain.clear_combat_effects()
 	if game.get("melee_weapons") != null: game.melee_weapons.clear_combat_effects()
 	if game.get("dragon_fists") != null: game.dragon_fists.clear_combat_effects()

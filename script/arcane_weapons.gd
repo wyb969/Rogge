@@ -14,7 +14,6 @@ var flashes: Array[Dictionary] = []
 var _targets: Array[Node2D] = []
 var _flash_slot := 0
 var _generation := 0
-var _audio: AudioStreamPlayer
 var _whip_sound := AudioStreamPlayer.new()
 var hits := 0
 var casts := 0
@@ -33,12 +32,6 @@ func _ready() -> void:
 		runes.append({"active":false,"at":Vector2.ZERO,"previous":Vector2.ZERO,"center":Vector2.ZERO,"direction":Vector2.RIGHT,"range":180.0,"age":0.0,"duration":3.0,"damage":0.0,"hit_times":{}})
 	for i in MAX_FLASHES:
 		flashes.append({"left":0.0,"at":Vector2.ZERO,"angle":0.0,"radius":0.0,"kind":""})
-	_audio = AudioStreamPlayer.new()
-	AudioManager.configure_sfx(_audio)
-	_audio.stream = preload("res://assest/sounds/banana_fan.wav")
-	_audio.volume_db = -26
-	_audio.max_polyphony = 1
-	add_child(_audio)
 	AudioManager.configure_sfx(_whip_sound)
 	_whip_sound.stream = preload("res://assest/sounds/melee/thorn_whip.wav")
 	_whip_sound.volume_db = -9.0
@@ -83,7 +76,6 @@ func clear_combat_effects() -> void:
 	for flash in flashes: flash.left = 0.0
 	for id in IDS: cooldowns[id] = 0.3
 	_targets.clear()
-	if _audio: _audio.stop()
 	_whip_sound.stop()
 	set_process(false)
 	queue_redraw()
@@ -148,7 +140,7 @@ func cast(id: String) -> bool:
 				# A body at the cone's apex has no angle. It still touches the lash.
 				if outward.is_zero_approx(): outward = direction
 				if outward.dot(direction) < cos(deg_to_rad(60.0)): continue
-			actor.apply_hit({"damage":damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
+			actor.apply_hit({"impact_sound":&"wood","damage":damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
 			hits += 1
 			if generation!=_generation: return true
 	cooldowns[id] = stats.interval
@@ -156,9 +148,8 @@ func cast(id: String) -> bool:
 	if id == "thorn_whip":
 		_whip_sound.pitch_scale = 0.97 if casts % 2 == 0 else 1.04
 		_whip_sound.play()
-	elif not _audio.playing:
-		_audio.pitch_scale = 0.65 if id=="pulse_aura" else 1.25
-		_audio.play()
+	else:
+		AudioManager.attacks.cast(id)
 	return true
 
 func _physics_process(delta: float) -> void:
@@ -215,7 +206,7 @@ func _sweep(rune: Dictionary, from: Vector2, to: Vector2) -> void:
 		if float(rune.hit_times.get(id,-10.0))+0.35>rune.age: continue
 		if Geometry2D.get_closest_point_to_segment(actor.global_position,from,to).distance_squared_to(actor.global_position)>26*26: continue
 		rune.hit_times[id] = rune.age
-		actor.apply_hit({"damage":rune.damage,"direction":rune.direction,"source":self})
+		actor.apply_hit({"impact_sound":&"arcane","damage":rune.damage,"direction":rune.direction,"source":self})
 		hits += 1
 		if generation!=_generation: return
 

@@ -60,7 +60,7 @@ func play_stage(value: int, new_run: bool, allow_play: bool) -> void :
 	if changed:
 		_bag.clear()
 	active = true
-	_switch_to(_take_next(changed and not new_run))
+	_switch_to(_take_next(changed))
 
 func preview_next(allow_play: bool) -> void :
 	_allow_play = allow_play
@@ -120,7 +120,8 @@ func _switch_to(index: int) -> void :
 	incoming.play()
 	var previous_gain: = db_to_linear(previous.volume_db) if previous != null else 0.0
 	_fade = create_tween().set_ignore_time_scale(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_fade.tween_method(_crossfade_gains.bind(previous, incoming, previous_gain), 0.0, 1.0, FADE_SECONDS)
+	# Fade between pieces on a bar. Let the first downbeat through on entry.
+	_fade.tween_method(_crossfade_gains.bind(previous, incoming, previous_gain), 0.0, 1.0, FADE_SECONDS if previous else 0.16)
 	_fade.tween_callback(_finish_fade.bind(previous))
 
 func _crossfade_gains(weight: float, previous: AudioStreamPlayer, incoming: AudioStreamPlayer, previous_gain: float) -> void :

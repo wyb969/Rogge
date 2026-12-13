@@ -15,7 +15,7 @@ func claim_start(main: Node, perk: String, group: String = "", rerolls: int = 0)
 	if group == "mixed":
 		machine.loadout = machine.draw_loadout(perk, 99)
 	elif group != "":
-		# Exercise both real jackpot definitions regardless of the random seed.
+		# Exercise the live jackpot definitions regardless of the random seed.
 		var members: Array = {"growth":machine.COMBOS.GROWTH_MEMBERS,"arsenal":machine.COMBOS.ARSENAL_MEMBERS,"crimson":machine.COMBOS.CRIMSON_MEMBERS}[group]
 		var backup := "gun_up" if group == "growth" and perk not in machine.WEAPONS else ""
 		machine.loadout = {"cards":members, "group":group, "backup":backup, "perk":perk}
@@ -101,6 +101,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var machine: Node = main.starter_lottery
+	var retired: Array = machine.COMBOS.DRAGON_MEMBERS + machine.COMBOS.DIMENSION_MEMBERS + machine.COMBOS.POCKET_MEMBERS
 	for perk: String in ROSTER.START_CARDS:
 		var jackpots := 0
 		for bucket in 100:
@@ -110,12 +111,11 @@ func _run() -> void:
 			if draw.backup != "": items.append(draw.backup)
 			var growth: bool = machine.COMBOS.GROWTH_MEMBERS.all(func(id): return id in items)
 			var arsenal: bool = machine.COMBOS.ARSENAL_MEMBERS.all(func(id): return id in items)
-			for id in items: check(id not in machine.COMBOS.DRAGON_MEMBERS and id not in machine.COMBOS.DIMENSION_MEMBERS, "retired card excluded "+id)
-			var pocket: bool = machine.COMBOS.POCKET_MEMBERS.all(func(id): return id in items)
+			for id in items: check(id not in retired, "retired card excluded "+id)
 			var crimson: bool = machine.COMBOS.CRIMSON_MEMBERS.all(func(id): return id in items)
-			check((bucket < 30) == (growth or arsenal or crimson or pocket), "actual full set at the 30/70 boundary")
+			check((bucket < 30) == (growth or arsenal or crimson), "actual full set at the 30/70 boundary")
 			check(machine.WEAPONS.any(func(id): return id in items), "every opening can attack")
-			if growth or arsenal or crimson or pocket: jackpots += 1
+			if growth or arsenal or crimson: jackpots += 1
 		check(jackpots == 30, "exactly 30 jackpot buckets")
 	var picker: Node = main.hero_picker
 	await _check_picker(main)

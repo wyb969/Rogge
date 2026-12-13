@@ -52,8 +52,8 @@ func run() -> void:
 	for quarter in 400:
 		var set_id: String=main.starter_lottery.draw_loadout("pickup_up",quarter*0.25).group
 		outcomes[set_id]=outcomes.get(set_id,0)+1
-	for group in ["growth","arsenal","crimson","pocket"]: check(outcomes.get(group)==30,"7.5% for "+group)
-	check(not outcomes.has("dimension") and not outcomes.has("dragon"), "retired sets are never drawn")
+	for group in ["growth","arsenal","crimson"]: check(outcomes.get(group)==40,"10% for "+group)
+	for group in ["dimension","dragon","pocket"]: check(not outcomes.has(group),"retired set is never drawn "+group)
 	check(outcomes.get("")==280,"70% mixed")
 	await claim(10,"dragon",Color("#ff7926"))
 	var turtle: Node=game.turtle_school
@@ -126,5 +126,5 @@ func run() -> void:
 		count += 1
 	check(count >= 16 and fx.flashes - flashes == 4 and fx.stops == 0, "simultaneous regular and themed crowd hits share four cosmetic slots")
 	for msg in errors: push_error(msg)
-	if errors.is_empty(): print("TOON SETS OK: four live jackpots, both reveals, dash crossfire, five-body strike, real XP coin, boss and sacrifice cleanup")
+	if errors.is_empty(): print("TOON SETS OK: three live jackpots, both legacy reveals, dash crossfire, five-body strike, real XP coin, boss and sacrifice cleanup")
 	quit(0 if errors.is_empty() else 1)

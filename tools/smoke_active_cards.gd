@@ -1,7 +1,7 @@
 extends SceneTree
 
 # The expected exclusions are independent of the implementation's filter.
-const RETIRED := ["solar_flare", "kienzan", "kamehameha", "portal_gun", "errand_box", "micro_cell"]
+const RETIRED := ["solar_flare", "kienzan", "kamehameha", "portal_gun", "errand_box", "micro_cell", "small_light", "air_cannon", "big_light"]
 const STARTER := preload("res://script/starter_lottery.gd")
 const HEROES := preload("res://script/hero_roster.gd")
 const CHEST := preload("res://script/treasure_lottery.gd")
@@ -41,13 +41,13 @@ func check_starter() -> void:
 		# Cover every possible quarter-percent roll, including old jackpot boundaries.
 		for n in 400:
 			var loadout := STARTER.draw_loadout(perk, n * 0.25)
-			groups[loadout.group] = true
+			groups[loadout.group] = groups.get(loadout.group, 0) + 1
 			check(loadout.cards.size() >= 3, "starter hand is complete")
 			check(loadout.backup == "" or loadout.backup in active, "retired backup weapon")
 			for id in loadout.cards:
 				check(id in active, "retired starter card " + id)
 				seen[id] = true
-		check(groups == {"":true, "growth":true, "arsenal":true, "pocket":true, "crimson":true}, "only active starter sets for " + perk)
+		check(groups == {"":280, "growth":40, "arsenal":40, "crimson":40}, "70% mixed and 10% per active set for " + perk)
 	check(seen == active, "all live starter cards reachable")
 	var starter := STARTER.new()
 	root.add_child(starter)
@@ -124,12 +124,13 @@ func _run() -> void:
 		if id in RETIRED: continue
 		active[id] = true
 		icons[STARTER.EQUIPMENT[id].icon] = true
-	for id in ["small_light", "air_cannon", "big_light", "left_fist", "right_fist", "dragon_amp"]:
+	check(active.size() == 37, "expected 37 available cards after retiring three sets")
+	for id in ["left_fist", "right_fist", "dragon_amp"]:
 		check(id in active, "unrelated equipment preserved " + id)
 	var codex := {}
 	for entry in load("res://script/codex_data.gd").entries():
 		if entry.category == 0: codex[entry.id] = true
-		check(entry.id not in ["combo_dragon", "combo_dimension"], "retired set in codex")
+		check(entry.id not in ["combo_dragon", "combo_dimension", "combo_pocket"], "retired set in codex")
 	check(codex == active, "codex matches the active roster")
 	seed(6117)
 	check_starter()

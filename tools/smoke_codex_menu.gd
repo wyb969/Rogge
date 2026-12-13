@@ -56,12 +56,12 @@ func run() -> void:
 			var body: String=DATA.description(entry)
 			expect(body.length()>15,"detailed description "+entry.id)
 			if lang=="en":expect(zh.search(body)==null and zh.search(L10n.text(entry.title))==null,"English entry translated "+entry.id)
-	var retired := ["solar_flare","kienzan","kamehameha","portal_gun","errand_box","micro_cell"]
+	var retired := ["solar_flare","kienzan","kamehameha","portal_gun","errand_box","micro_cell","small_light","air_cannon","big_light"]
 	for id in main.game.equipment_panel.EQUIP_DEFS:
 		expect(seen.has(id) == (id not in retired),"codex only lists available equipment "+id)
-	for id in ["combo_dragon","combo_dimension"]:
+	for id in ["combo_dragon","combo_dimension","combo_pocket"]:
 		expect(not seen.has(id),"retired set absent from codex "+id)
-	for id in ["combo_pocket","combo_crimson","combo_growth","combo_arsenal","combo_prism","combo_storm","combo_miasma"]:
+	for id in ["combo_crimson","combo_growth","combo_arsenal","combo_prism","combo_storm","combo_miasma"]:
 		expect(seen.has(id),"available set stays in codex "+id)
 	main.get_node("mainUI/Control/MenuCenter/VBoxContainer/CodexButton").pressed.emit()
 	await settle()

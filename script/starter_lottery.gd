@@ -4,14 +4,14 @@ signal loadout_claimed(loadout: Dictionary)
 
 const MAX_REROLLS := 3
 const JACKPOT_CHANCE := 30.0
-const JACKPOTS := ["growth", "arsenal", "pocket", "crimson"]
+const JACKPOTS := ["growth", "arsenal", "crimson"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
 # Each of these can deal damage on its own at rank one.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
 	"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist",
-	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "small_light", "air_cannon", "big_light", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
+	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
 var loadout: Dictionary = {}
 var rerolls_left := MAX_REROLLS
 var _reroll: Button
@@ -115,7 +115,7 @@ func open_for(perk: String, practice_roll := -1) -> void:
 
 # Named practice presets are separate from the player-facing percentile table.
 func open_preset(perk: String, group: String) -> void:
-	if group not in JACKPOTS and group not in ["dragon", "dimension"]: return
+	if group not in JACKPOTS and group not in ["dragon", "dimension", "pocket"]: return
 	_open(_make_loadout(perk, group))
 
 func _open(rolled: Dictionary) -> void:

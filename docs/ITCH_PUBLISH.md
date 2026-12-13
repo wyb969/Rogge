@@ -35,6 +35,10 @@ GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发
 
 ## 最新发布记录
 
+2026-12-13 版本 **20261213-223004** 对应 build **2698014**，源码 `5c9c0e6`。移除缩小灯、空气炮、放大灯和口袋套装后，卡池共有 37 张。68 组导出包检查通过，公开版 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49121874685) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49122332096) · [验证记录](validation/itch-pool-20261213-223004.json)。
+
+### 2026-12-13 通关奖励四选一
+
 2026-12-13 网页版 **20261213-222117** 已更新至原 HTML 通道的 build **2697937**，源码 `d84d59f`。这次上线了通关奖励四选一、卡池调整、近战装备和地表修复。68 组导出包检查通过。线上 JS、WASM、PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49121059086) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49121502568) · [验证记录](validation/itch-rewards-20261213-222117.json)。
 
 ### 2026-12-13 像素画面与战斗反馈

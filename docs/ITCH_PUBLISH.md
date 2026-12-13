@@ -27,13 +27,17 @@ GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发
 
 ## 验证边界
 
-当前发布流程运行 68 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。新增检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
+当前发布流程运行 75 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。本轮纳入 `smoke_adventure_music`、`smoke_audio_mix`、`smoke_combo_gun`、`smoke_weather_audio`、`smoke_attack_audio`、`smoke_forge_juice`、`smoke_terrain_audio`。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
 
 现存脚本退出时的 ObjectDB / resources-in-use 警告保留在报告中，与运行中脚本/解析错误分开。若出现新运行时错误或检查断言失败，发布任务必须停止；不得将其混同于已知退出警告忽略。
 
 发布只替换当前通道的最新版本。Butler 构建历史可供回退；“页面只有一个当前上传项”不要求删除这些历史记录。上传游戏也不会自动修改商店文案、封面或字体。
 
 ## 最新发布记录
+
+2026-12-13 版本 **20261213-234146** 对应 build **2698740**，源码 `5ee0bcc`。重制六关、首领、主菜单、锻造与胜负音乐，区分武器命中、护盾与场地伤害，锻造落锤音画同步。75 组导出包检查通过，线上 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49129529383) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49130113548) · [验证记录](validation/itch-sound-20261213-234146.json)。
+
+### 2026-12-13 移除口袋套装
 
 2026-12-13 版本 **20261213-223004** 对应 build **2698014**，源码 `5c9c0e6`。移除缩小灯、空气炮、放大灯和口袋套装后，卡池共有 37 张。68 组导出包检查通过，公开版 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49121874685) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49122332096) · [验证记录](validation/itch-pool-20261213-223004.json)。
 

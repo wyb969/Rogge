@@ -1,5 +1,15 @@
 # ROGGE 开发交接
 
+## 20261213-234146 关卡与首领配乐、锻造和战斗音效
+
+源码 `5ee0bcc` 位于 `optimize/rogge-20261212`。保留原有双拳与游龙战曲，卡池、伤害、锻造时长和概率不变。
+
+- `tools/compose_adventure.py` 生成六关主题和两首轮播曲。关卡曲每首 32 小节，以 160 BPM 演奏，切曲时用一小节交叉淡化。`tools/compose_boss_score.py` 生成六首独立首领循环曲。`tools/compose_hearth.py` 生成主菜单、锻造、胜利和失败四首。旧曲保留在源码中，Web 预设排除已替换资源。
+- `script/combat_audio.gd` 分开管理玩家出手与敌人提示的声部。命中按材质选音。护盾完全吸收和生命损失使用不同声音，双拳不叠加通用命中声。`script/terrain_audio.gd` 区分电网、地雷和地刺对玩家及怪物的反馈，地雷引信和空爆另有音效。密集触发时限制重叠。
+- `script/forge_feedback.gd` 在放卡时点亮对应槽位。1.5 秒锻造流程中第 0.10、0.60 和 1.10 秒落锤，火星、炉身回弹和声音同步。额外升级依品质选择尾音，保持与损耗各有提示。重生成音效使用 `tools/generate_terrain_sfx.py`、`tools/generate_forge_audio.py` 和 `tools/generate_attack_timbres.py`。旧工具可能覆盖部分采样，最后运行攻击音效脚本，然后重新导入 Godot。
+- Godot 4.7.2 本地与[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49129529383) 各通过 75 组导出包检查。攻击专项 81 项，场地 50 项，锻造 33 项。CI 有 52 组报告退出时资源回收提示，运行中无脚本错误。使用 Web 资源包在原生引擎中录制了锻造过程。
+- [itch.io 公开版](https://ybwangrogger.itch.io/rogue-white) 的 HTML 通道从 2698014 升至 **2698740**。商店资料和独立试玩站保持原样。线上 JS、WASM、PCK 及两个音频 Worklet 脚本与构建清单匹配。[只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49130113548) · [验证记录](validation/itch-sound-20261213-234146.json)。已下载公开版 PCK，在 Godot 4.7.2 中复测攻击、配乐、环境命中、锻造与游龙音频。线上 WASM 编译通过，本次未在浏览器或实体手机试玩。
+
 ## 20261213-223004 移除口袋套装
 
 游戏源码 `5c9c0e6` 已推送至 `optimize/rogge-20261212`。新增退役项为缩小灯、空气炮和放大灯，连同上次移除的两组技能共九张。开局及补充武器、升级、重抽、宝箱、转轴、图鉴与调试菜单都已排除口袋组。与前两组一样，旧的战斗回归预设仍可由测试直接调用。

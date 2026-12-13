@@ -1,0 +1,46 @@
+{
+  "version": "20261213-124319",
+  "source": "d47f6bb704a4fb3e6cd5c2783cdf022149aa657d",
+  "build": 2693419,
+  "previous": 2476539,
+  "publish": "https://github.com/wyb969/PixelFishing/actions/runs/49068457463",
+  "verify": "https://github.com/wyb969/PixelFishing/actions/runs/49068793946",
+  "artifact": 16656722538,
+  "packed_suites": 58,
+  "shutdown_warnings_suites": 48,
+  "physical_phone": false,
+  "browser_playthrough": false,
+  "browser_note": "云端浏览器连接失败，未在网页内实际操作。另从公开页面下载 PCK，哈希核对后在 Godot 4.7.2 无头环境中通过横竖屏菜单与会话工具栏测试。",
+  "ready": "completed",
+  "pending": {},
+  "channel": "ybwangrogger/rogue-white:html",
+  "upload_id": 20115514,
+  "live": {
+    "page": "https://ybwangrogger.itch.io/rogue-white",
+    "embed": "https://html.itch.zone/html/20115514-2693419/index.html?v=1797137576",
+    "files": {
+      "index.html": {
+        "bytes": 3296,
+        "sha256": "3518c4f1f30be822f6dbf286cdb41baeeaba340d5f3e93a1e85ccb4f33d3afca"
+      },
+      "index.js": {
+        "bytes": 279815,
+        "sha256": "33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba",
+        "matches_manifest": true
+      },
+      "index.wasm": {
+        "bytes": 39514754,
+        "sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0",
+        "matches_loader": true,
+        "matches_manifest": true
+      },
+      "index.pck": {
+        "bytes": 33612160,
+        "sha256": "71ad731ca9092f2ca69e5210b71e93bb65e6c03f55d2bd1db84dc8c58bef37bf",
+        "matches_loader": true,
+        "matches_manifest": true
+      }
+    },
+    "checked_utc": "2026-12-13T04:53:14.251679+00:00"
+  }
+}

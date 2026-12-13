@@ -1,8 +1,17 @@
 # ROGGE 开发交接
 
+## 20261213-124319 itch.io 像素优化版
+
+已将 [网页版](https://ybwangrogger.itch.io/rogue-white) 原有 html 通道（upload 20115514）从 build 2476539 更新到 **2693419**。发布源码 `d47f6bb704a4fb3e6cd5c2783cdf022149aa657d` 位于 `optimize/rogge-20261212`，默认分支和商店文案均未改动。
+
+- `0107e06` 修复独立神兽场景缺少反馈组件时飘字读取空元数据。复测了神兽、状态伤害、暴击与战斗反馈。
+- `d47f6bb` 隔离 10 FPS 静止目标测试的随机天气和地形。电网种子 1、2 可复现打断蓄力导致 4.5 秒零冲锋，隔离后同一场景完成两次冲锋，生命从 10000 降至 9880。原断言和正式局地形逻辑不变。前两次 CI 未记录地形种子，均在上传前停止。
+- [发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49068457463) 使用 Godot 4.7.2 及匹配的单线程 Web 模板。全部 58 项导出包检查通过，48 组在测试退出时仍有资源回收提示。工作流同时支持自定义加载器的 `const config` 和标准的 `GODOT_CONFIG`。
+- [通道核验](https://github.com/wyb969/PixelFishing/actions/runs/49068793946) 已确认新版为 completed。公开主页实际 iframe 的 JS、WASM 与 PCK 字节数和 SHA-256 均与 CI 清单一致。[核验记录](validation/itch-pixel-20261213-124319.json)。云端浏览器连接失败，未在网页内实际操作。另从公开页面下载 PCK，哈希核对后在 Godot 4.7.2 无头环境中通过横竖屏菜单与会话工具栏测试。 未测试实体手机和完整六关。
+
 ## 20261213-012519 像素美术与攻击预警
 
-代码检查点 `7ee2c06`，接续上版 `c75e7a9`。工作分支为 `optimize/rogge-20261212`。本轮保留六关、伤害公式、攻击时长与判定形状。仅提供云端私人试玩和下载包，未推送 GitHub 或更新 itch.io。
+代码检查点 `7ee2c06`，接续上版 `c75e7a9`。工作分支为 `optimize/rogge-20261212`。本轮保留六关、伤害公式、攻击时长与判定形状。此检查点起初只用于云端试玩，后续 itch 发布见上方记录。
 
 ### 美术与战斗反馈
 
@@ -19,6 +28,7 @@
 - Web 导入与导出无错误。最终 index.pck 和本地 HTTP 解压响应 SHA-256 均为 `eba5b80ddb3a2ef4bdfebb1127989afd7f4944465a3b86e48616b553d9496136`。本地化审计通过 1310 条。原生 OpenGL 检查了待机、攻击预警、灰度图、出招与落地。
 - 用 `godot --headless --rendering-method gl_compatibility --main-pack /path/to/index.pck --script "$PWD/tools/smoke_STAGE.gd"` 替换 STAGE 运行以下 22 组，全部返回 0。覆盖 stage_monster_art、hero_art、enemy_cues、boss_rhythm、elemental_attacks、knight_boss、boss_control_guard、first_boss_overlap、wind_duo、trials、tactical_enemies、treasure_lottery、session_toolbar、localization、three_cards、airborne_feedback、combat_feedback、status_numbers、critical_glasses、skill_pairs、encounter_readability、hitstop。
 - Chromium WebGL 2 经本地 HTTP 验证三个直达入口及 390×844、DPR 2 的移动模拟，实测联动练习、双指移动与冲刺、横屏切换和返回主页。未在真机 Safari 测试。部分 Godot 无头测试在退出时仍报告 ObjectDB 和资源未释放，单独复查 stage_monster_art 时有未释放的 pop.wav 播放实例。网页验证未见脚本错误。建议下一步长时间观察移动端双风、弹幕叠加与多次切换关卡时的音频和帧耗。
+
 ## 20261213-005512 云端试玩版
 
 本轮以 `master` 的 `22f776a` 为起点。主改动在 `f32e974`，地面转屏与 HUD 加载修正在 `965f770`。保留六关、角色开局、三选一、同名升级、关后锻造和原有试炼。未推送远程仓库，未更新 itch.io。

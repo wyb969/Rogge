@@ -1,0 +1,153 @@
+{
+  "version": "20261213-214643",
+  "source": "2c9b52a17be33f3be06e0d70d93f0188975e7084",
+  "godot": "4.7.2",
+  "renderer": "gl_compatibility",
+  "test_mode": "Native headless Godot using the exported Web PCK with source smoke scripts",
+  "web_files": {
+    "index.html": {
+      "bytes": 3175,
+      "sha256": "fd4feef7c84ca88706b5d484c60e1f425604febbf05afb08194686e5840294c8"
+    },
+    "index.js": {
+      "bytes": 279815,
+      "sha256": "33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba"
+    },
+    "index.wasm": {
+      "bytes": 39514754,
+      "sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0"
+    },
+    "index.pck": {
+      "bytes": 33908780,
+      "sha256": "0184875cb3769a12f96948c762b64a04235ef66babe641cde5408792bf248cb4"
+    },
+    "index.apple-touch-icon.png": {
+      "bytes": 11441,
+      "sha256": "94f958a0940a6a56c17acd946c440fea7dcb4ff14de8a60d7cefb7c51584c036"
+    },
+    "index.icon.png": {
+      "bytes": 3209,
+      "sha256": "39cf8356982e979767681615fd2bf7904d7edacbe5e20dc14e48cc0e75ab75f7"
+    },
+    "index.png": {
+      "bytes": 21443,
+      "sha256": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e"
+    },
+    "index.audio.position.worklet.js": {
+      "bytes": 2973,
+      "sha256": "be33985bc7160d6bf9646f259cd86b259cd67b02ccb297ee5c44f8ac84327bc8"
+    },
+    "index.audio.worklet.js": {
+      "bytes": 7298,
+      "sha256": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3"
+    }
+  },
+  "passed": [
+    "dragon_fists",
+    "dragon_audio",
+    "melee_amplifier",
+    "fan_status",
+    "critical_glasses",
+    "adventure_music",
+    "melee",
+    "menu_layout",
+    "localization",
+    "codex_menu",
+    "three_cards",
+    "palette_cards",
+    "forge",
+    "forge_stats",
+    "forge_drag",
+    "draft_pacing",
+    "equipment_badges",
+    "treasure_lottery",
+    "book_growth",
+    "skill_pairs",
+    "crimson_set",
+    "arsenal_combo",
+    "control_cards",
+    "combat_balance",
+    "growth_combo",
+    "arcane_weapons",
+    "axe",
+    "light_thorn",
+    "draw_slash",
+    "combat_feedback",
+    "hitstop",
+    "damage_flash",
+    "airborne_feedback",
+    "player_motion",
+    "dash_grace",
+    "dash_direction",
+    "camera_motion",
+    "enemy_cues",
+    "game_palette",
+    "environment_surface",
+    "weather_lighting",
+    "stage_variation",
+    "world_snow",
+    "surface_art",
+    "run_variety",
+    "session_toolbar",
+    "combat_lighting",
+    "motion_vfx",
+    "stage_hazards",
+    "trials",
+    "runtime_optimization",
+    "resource_bounds",
+    "audio_mix",
+    "weather_audio",
+    "hero_art",
+    "visual_style",
+    "skill_icons"
+  ],
+  "resource_warnings_at_shutdown": [
+    "fan_status",
+    "critical_glasses",
+    "codex_menu",
+    "three_cards",
+    "palette_cards",
+    "forge_stats",
+    "equipment_badges",
+    "treasure_lottery",
+    "skill_pairs",
+    "crimson_set",
+    "arsenal_combo",
+    "control_cards",
+    "growth_combo",
+    "arcane_weapons",
+    "axe",
+    "light_thorn",
+    "draw_slash",
+    "combat_feedback",
+    "hitstop",
+    "damage_flash",
+    "airborne_feedback",
+    "player_motion",
+    "camera_motion",
+    "enemy_cues",
+    "game_palette",
+    "stage_variation",
+    "world_snow",
+    "run_variety",
+    "combat_lighting",
+    "stage_hazards",
+    "trials",
+    "runtime_optimization",
+    "resource_bounds",
+    "audio_mix",
+    "weather_audio",
+    "visual_style"
+  ],
+  "practice_link": [
+    "Dragon practice invitation true",
+    "Loaded { \"left_fist\": 3, \"right_fist\": 3, \"dragon_amp\": 1 } bursts 12 songs 1",
+    "Link entry and retry passed true"
+  ],
+  "owner_only_site": {
+    "revision": "d06366ab0e2da7dbcd3c3a7ce83ca87581dffcc2",
+    "version": 2,
+    "browser_qa": "unverified",
+    "deployment_status": "succeeded"
+  }
+}

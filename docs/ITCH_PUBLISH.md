@@ -27,7 +27,7 @@ GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发
 
 ## 验证边界
 
-当前发布流程选取36项检查：`smoke_menu_layout`、`smoke_session_toolbar`、`smoke_equipment_badges`、`smoke_three_cards`、`smoke_codex_menu`、`smoke_localization`、`smoke_debug_menu`、`smoke_palette_cards`、`smoke_combat_balance`、`smoke_relic_weapons`、`smoke_arcane_weapons`、`smoke_star_chain`、`smoke_weather_lighting`、`smoke_winter`、`smoke_world_snow`、`smoke_environment_surface`、`smoke_surface_art`、`smoke_wind_trails`、`smoke_electric_grid`、`smoke_minefield`、`smoke_ice_spikes`、`smoke_airborne_feedback`、`smoke_stage_hazards`、`smoke_boss_control_guard`、`smoke_boss_rhythm`、`smoke_beasts`、`smoke_trials`、`smoke_wooden_trial`、`smoke_resource_bounds`、`smoke_hero_art`、`smoke_stage_monster_art`、`smoke_runtime_optimization`、`smoke_boss_facing`。覆盖本次新增的武器、环境、危险地形、中英菜单/词典与卡片，以及Boss控制、试炼和资源上限。检查脚本以当前发布工作流为准；由原生Godot加载实际Web PCK，不等于浏览器/Safari实测，也不是全量回归。
+当前发布流程运行 68 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。新增检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
 
 现存脚本退出时的 ObjectDB / resources-in-use 警告保留在报告中，与运行中脚本/解析错误分开。若出现新运行时错误或检查断言失败，发布任务必须停止；不得将其混同于已知退出警告忽略。
 
@@ -35,7 +35,15 @@ GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发
 
 ## 最新发布记录
 
-itch 网页版 **20261119-190641** 由源码 `ffb0336` 构建，原 HTML 通道当前 build 为 **2436615**。36 组 Web 导出包回归通过；线上 JS、WASM、PCK 与构建清单逐项一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/44513492230) · [核验记录](validation/itch-forge-audio-20261119-190641.json)。
+2026-12-13 网页版 **20261213-222117** 已更新至原 HTML 通道的 build **2697937**，源码 `d84d59f`。这次上线了通关奖励四选一、卡池调整、近战装备和地表修复。68 组导出包检查通过。线上 JS、WASM、PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49121059086) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49121502568) · [验证记录](validation/itch-rewards-20261213-222117.json)。
+
+### 2026-12-13 像素画面与战斗反馈
+
+网页版 **20261213-124319** 使用 build **2693419**，源码 `d47f6bb`。[验证记录](validation/itch-pixel-20261213-124319.json)。
+
+### 2026-11-19 锻造音频
+
+itch 网页版 **20261119-190641** 由源码 `ffb0336` 构建，当时的 HTML 通道 build 为 **2436615**。36 组 Web 导出包回归通过；线上 JS、WASM、PCK 与构建清单逐项一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/44513492230) · [核验记录](validation/itch-forge-audio-20261119-190641.json)。
 
 ### 锻造拖拽与手形指针
 

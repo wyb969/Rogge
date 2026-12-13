@@ -90,11 +90,12 @@ func _strike(center: Vector2) -> void:
 		if hits.size() < PAGE_SIZE: break
 	_query.exclude = []
 	var first := true
+	var damage: float = game.player.melee_damage(_damage)
 	for id in targets:
 		if not game.variety._battle_active(): break
 		var actor: Node2D = targets[id]
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		_fx.contact(actor.global_position)
-		actor.apply_hit({"hitstop": first, "budget_impact": true, "damage": _damage, "direction": center.direction_to(actor.global_position), "source": self})
+		actor.apply_hit({"hitstop": first, "budget_impact": true, "damage": damage, "direction": center.direction_to(actor.global_position), "source": self})
 		first = false

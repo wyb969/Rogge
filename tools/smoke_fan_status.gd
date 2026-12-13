@@ -82,14 +82,14 @@ func _run() -> void:
 	target.defense = 0.25
 	target.freeze_time = 1.0
 	game.freeze_controller.level = 1
-	game.player.left_fist_level = 1
+	game.player.melee_multiplier = 1.5
 	game.player.global_position.x = 200
 	for _i in 5: game.player.add_critical_glasses_level()
 	game.player.lifesteal_level = 4
 	game.player.player_health = 300
 	game.molotov_controller.level = 8
 	var amount: float = target.get_status_echo_damage(5.0)
-	_expect(is_equal_approx(amount, 9.9), "replay preserves distinct burn and poison mitigation plus poison's side/frozen bonuses")
+	_expect(is_equal_approx(amount, 8.925), "replay retains burn mitigation and frozen poison damage without the melee bonus")
 	var hp: float = target.health
 	var crit_state: int = game.player._critical_rng.state
 	BUDGET._frame = -1
@@ -97,9 +97,9 @@ func _run() -> void:
 	BUDGET._stamp = Time.get_ticks_msec()
 	target.apply_hit({"damage": amount, "effect": "fan_status_bonus", "from_status": true, "damage_is_final": true})
 	var popup: Node = game.effect_container.get_children().back()
-	_expect(is_equal_approx(hp - target.health, 9.9) and game.player.player_health == 300 and game.player._critical_rng.state == crit_state, "combined replay does not double-mitigate, crit or lifesteal")
+	_expect(is_equal_approx(hp - target.health, 8.925) and game.player.player_health == 300 and game.player._critical_rng.state == crit_state, "combined replay does not double-mitigate, crit or lifesteal")
 	_expect(popup._status and not popup._critical and target.burn_stacks == 3 and target.freeze_time == 1.0, "replay is one status popup and cannot reapply burn/freeze")
-	game.player.left_fist_level = 0
+	game.player.melee_multiplier = 1.0
 	game.player.reset_critical_glasses()
 	game.player.lifesteal_level = 0
 	game.freeze_controller.level = 0

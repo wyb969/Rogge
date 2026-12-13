@@ -96,7 +96,9 @@ func setup(data: Dictionary):
 		if data.get("awakening",false):
 			combo_label.text = "Lv.9 " + L10n.text("觉醒")
 		else:
-			combo_label.text = "+ " + L10n.text(COMBOS.PAIRS[group].title if COMBOS.PAIRS.has(group) else "激活组合")
+			var title: String = COMBOS.PAIRS[group].title if COMBOS.PAIRS.has(group) else "激活组合"
+			if group == "fists": title = COMBOS.FIST_TITLE
+			combo_label.text = "+ " + L10n.text(title)
 	rarity_label.visible = tier >= 0
 	if tier >= 0:
 		rarity_label.text = QUALITY.tier_name(tier)

@@ -171,8 +171,9 @@ func open_lottery(pool: Array, equipment: Control, forged_run := false) -> void 
 	reward = _pool.pick_random().duplicate(true)
 	old_level = equipment.get_level(str(reward.id))
 	# Practice uses capped ranks. A normal forge run can upgrade past them.
-	if not forged_run and reward.has("max_level"):
-		bonus_levels = mini(bonus_levels, maxi(1, int(reward.max_level)-old_level))
+	var cap := "forge_max_level" if forged_run else "max_level"
+	if reward.has(cap):
+		bonus_levels = mini(bonus_levels, maxi(1, int(reward[cap])-old_level))
 	spinning = false
 	revealed = false
 	claimed = false

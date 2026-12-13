@@ -222,7 +222,7 @@ func _physics_process(delta: float) -> void:
 		_snap_at = tip
 		for actor in CombatTargets.in_radius(tip, 24.0*24.0,game):
 			if actor.has_method("vulnerable") and not actor.vulnerable(): continue
-			actor.apply_hit({"damage":_damage*0.6,"direction":points[LINKS-1].direction_to(tip),"source":self,"hitstop":false,"budget_impact":true})
+			actor.apply_hit({"damage":game.player.melee_damage(_damage*0.6),"direction":points[LINKS-1].direction_to(tip),"source":self,"hitstop":false,"budget_impact":true})
 			if not active: return
 		if level >= 12:
 			_struck.clear()
@@ -284,7 +284,7 @@ func _hit_links(space: PhysicsDirectSpaceState2D, start: PackedVector2Array, fin
 				_struck[id] = true
 				_hit_rids.append(contact.rid)
 				hits += 1
-				actor.apply_hit({"damage":_damage, "direction":c.direction_to(d), "source":self})
+				actor.apply_hit({"damage":game.player.melee_damage(_damage), "direction":c.direction_to(d), "source":self})
 				if not active: return
 			if contacts.size() < 32: break
 			# Godot copies query.exclude. Only allocate a pagination list when

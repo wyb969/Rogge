@@ -81,8 +81,7 @@ func cast_pose() -> void:
 var pickup_range: float
 
 
-var left_fist_level: int = 0
-var right_fist_level: int = 0
+var melee_multiplier := 1.0
 var hurt_lock: float = 0.0
 var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
@@ -157,8 +156,6 @@ func _ready() -> void :
 	dashing_timer.wait_time = DASH_DURATION
 	can_dasing_timer.wait_time = DASH_COOLDOWN
 	shadow_timer.wait_time = DASH_SHADOW_INTERVAL
-	left_fist_level = 0
-	right_fist_level = 0
 	var circle_shape: = pick_shape.shape as CircleShape2D
 	if circle_shape != null:
 		# Card upgrades must not mutate the PackedScene's shared pickup shape between runs.
@@ -436,51 +433,10 @@ func apply_rest_cooldown(scale: float) -> float:
 		can_dasing_timer.wait_time = dash_base_cooldown() * cooldown_scale
 	return cooldown_scale
 
-func upgrade_left_fist() -> void :
-	left_fist_level += 1
-
-func upgrade_right_fist() -> void :
-	right_fist_level += 1
-
-
-func get_fist_bonus(level: int) -> float:
-
-	return minf(0.1 + 0.1 * float(level), 0.75)
-
-func get_fist_penalty(level: int) -> float:
-
-	return minf(0.06 + 0.06 * float(level), 0.35)
-
-func get_side_damage_multiplier(target_global_pos: Vector2) -> float:
-	if left_fist_level <= 0 and right_fist_level <= 0:
-		return 1.0
-
-	return side_multiplier_for(target_global_pos.x < global_position.x, left_fist_level, right_fist_level)
-
-func _fist_bonus(id: String, rank: int) -> float:
-	return float(forged_passives[id].bonus) if forged_passives.has(id) else get_fist_bonus(rank)
-
-func side_multiplier_for(target_on_left: bool, left_level: int, right_level: int) -> float:
-	var both: = left_level > 0 and right_level > 0
-	var mult: = 1.0
-
-	if left_level > 0:
-		if target_on_left:
-			mult *= 1.0 + _fist_bonus("left_fist",left_level)
-		elif awakened.has("left_fist"):
-			mult *= 1.0 + 0.25 * _fist_bonus("left_fist",left_level)
-		elif not both:
-			mult *= 1.0 - get_fist_penalty(left_level)
-
-	if right_level > 0:
-		if not target_on_left:
-			mult *= 1.0 + _fist_bonus("right_fist",right_level)
-		elif awakened.has("right_fist"):
-			mult *= 1.0 + 0.25 * _fist_bonus("right_fist",right_level)
-		elif not both:
-			mult *= 1.0 - get_fist_penalty(right_level)
-
-	return mult
+# Sample on physical contact, leaving projectiles, status ticks and the
+# weapon's stored base damage untouched across song transitions.
+func melee_damage(base: float) -> float:
+	return base * melee_multiplier
 
 func dash_cooldown_progress() -> float:
 	if can_dash: return 1.0

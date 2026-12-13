@@ -1,5 +1,8 @@
 extends RefCounted
 
+const FIST_MEMBERS: Array[String] = ["left_fist", "right_fist"]
+const FIST_TITLE := "双拳连打"
+const FIST_HINT := "左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。"
 const GROWTH_MEMBERS: Array[String] = ["pickup_up", "speed_up", "regen_up"]
 const ARSENAL_MEMBERS: Array[String] = ["gun_up", "drone_up", "bomb"]
 const CRIMSON_MEMBERS: Array[String] = ["ice_wave", "draw_slash", "ghost_dash", "blood_vortex"]
@@ -41,7 +44,8 @@ static func owned_count(panel: Node, members: Array[String]) -> int:
 
 const SETS := {
 	"dragon": DRAGON_MEMBERS, "pocket": POCKET_MEMBERS, "dimension": DIMENSION_MEMBERS,
-	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS
+	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS,
+	"fists": FIST_MEMBERS
 }
 const PAIRS := {
 	"prism": {
@@ -77,6 +81,7 @@ static func completes_set(panel: Node, added: String) -> String:
 
 static func color_for(group: String) -> Color:
 	if PAIRS.has(group): return PAIRS[group].color
+	if group == "fists": return GamePalette.SKILL_THUNDER
 	if group == "dragon": return DRAGON_COLOR
 	if group == "pocket": return POCKET_COLOR
 	if group == "dimension": return DIMENSION_COLOR
@@ -87,6 +92,7 @@ static func hint_for(id: String) -> String:
 	var group := group_for(id)
 	if PAIRS.has(group): return L10n.text(PAIRS[group].hint)
 	match group:
+		"fists": return L10n.text(FIST_HINT)
 		"dragon": return L10n.text(DRAGON_HINT)
 		"pocket": return L10n.text(POCKET_HINT)
 		"dimension": return L10n.text(DIMENSION_HINT)

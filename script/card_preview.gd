@@ -33,8 +33,7 @@ static func rank_for(game: Node, id: String) -> int:
 		"shield_up": return game.player.shield_level
 		"monster_necklace": return game.player.monster_necklace_level
 		"critical_glasses": return game.player.critical_glasses_level
-		"left_fist": return game.player.left_fist_level
-		"right_fist": return game.player.right_fist_level
+		"left_fist", "right_fist", "dragon_amp": return game.dragon_fists.levels[id]
 		"wind_emblem": return game.variety.wind_level
 		"echo_ember": return game.variety.echo_level
 		"twin_fangs", "star_maul", "cloud_pike": return game.melee_weapons.levels[id]
@@ -128,18 +127,15 @@ static func build(game: Node, id: String) -> Dictionary:
 			_row(rows,"暴击率",CRIT.chance_for(rank)*100,CRIT.chance_for(next)*100,"%",false)
 			_row(rows,"暴击伤害",CRIT.damage_multiplier_for(rank)*100,CRIT.damage_multiplier_for(next)*100,"%",false)
 			hint = L10n.text("最高5级 · 直接攻击生效\n满级暴击伤害200% · 持续伤害不暴击")
-		"left_fist", "right_fist":
-			var left: int = player.left_fist_level
-			var right: int = player.right_fist_level
-			var new_left: int = left + (1 if id == "left_fist" else 0)
-			var new_right: int = right + (1 if id == "right_fist" else 0)
-			for side in [true,false]:
-				var before: float = player.side_multiplier_for(side,left,right)*100
-				var after: float = player.side_multiplier_for(side,new_left,new_right)*100
-				_row(rows,"左侧伤害" if side else "右侧伤害",before,after,"%",false,after < before)
-			hint = L10n.text("双持取消另一侧伤害惩罚")
-		"twin_fangs", "star_maul", "cloud_pike":
-			var melee: Node = game.melee_weapons
+		"dragon_amp":
+			var amp: Node = game.dragon_fists
+			var before: Dictionary = amp.stats_for(id, rank)
+			var after: Dictionary = amp.stats_for(id, next if game.forge.enabled else 1)
+			_row(rows, "近战增伤", before.bonus * 100 if rank else 0, after.bonus * 100, "%", false)
+			_row(rows, "触发间隔", before.interval if rank else 0, after.interval, "s")
+			_row(rows, "持续时间", before.duration if rank else 0, after.duration, "s")
+		"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist":
+			var melee: Node = game.dragon_fists if id in COMBOS.FIST_MEMBERS else game.melee_weapons
 			var before: Dictionary = melee.forged_stats[id] if melee.forged_stats.has(id) else melee.stats_for(id, rank)
 			var after: Dictionary = melee.stats_for(id, next)
 			if game.forge.enabled:

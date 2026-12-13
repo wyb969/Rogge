@@ -311,9 +311,6 @@ func get_status_echo_kind(poison_tick: float) -> int:
 	return 2 if poison_tick > 0.0 else 0
 
 func get_status_echo_damage(poison_tick: float) -> float:
-	var owner_player: Node = player if is_instance_valid(player) else get_tree().get_first_node_in_group("player")
-	if owner_player != null and owner_player.has_method("get_side_damage_multiplier"):
-		poison_tick *= owner_player.get_side_damage_multiplier(global_position)
 	return poison_tick
 
 func apply_hit(hit_data: Dictionary) -> void :
@@ -326,13 +323,6 @@ func apply_hit(hit_data: Dictionary) -> void :
 	var damage_dir: Vector2 = hit_data.get("direction", Vector2.ZERO)
 	if damage_dir.length_squared() < 0.001:
 		damage_dir = Vector2.RIGHT
-
-	if not damage_is_final and not hit_data.get("ignore_side_bonus", false) and is_instance_valid(player) and player.has_method("get_side_damage_multiplier"):
-		damage_value *= player.get_side_damage_multiplier(global_position)
-	elif not damage_is_final and not hit_data.get("ignore_side_bonus", false) and get_tree().get_first_node_in_group("player") != null:
-		var p: = get_tree().get_first_node_in_group("player")
-		if p.has_method("get_side_damage_multiplier"):
-			damage_value *= p.get_side_damage_multiplier(global_position)
 
 	var critical_player: Node = player if is_instance_valid(player) else get_tree().get_first_node_in_group("player")
 	var crit_multiplier := 1.0

@@ -91,6 +91,13 @@ func _ready() -> void :
 	# the full title screen and does not carry equipment into a new run.
 	for arg in OS.get_cmdline_user_args():
 		match arg:
+			"--practice-dragon":
+				# Give the browser a real tap to unlock audio before the opening song.
+				menu_page.hide()
+				build_version_label.hide()
+				practice.open_dragon()
+			"--practice-left": await _launch_run(&"left_fist")
+			"--practice-right": await _launch_run(&"right_fist")
 			"--practice-blades": await _launch_run(&"twin_fangs")
 			"--practice-maul": await _launch_run(&"star_maul")
 			"--practice-pike": await _launch_run(&"cloud_pike")
@@ -391,6 +398,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"dragon", &"left_fist", &"right_fist":
+			game.prepare_fist_practice(str(mode))
 		&"twin_fangs", &"star_maul", &"cloud_pike":
 			game.prepare_melee_practice(str(mode))
 		&"pairs":

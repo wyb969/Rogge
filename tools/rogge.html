@@ -33,7 +33,7 @@ const zh = navigator.language.startsWith('zh') || new URLSearchParams(location.s
 if (zh) config.args.push('--','--zh');
 else { document.documentElement.lang = 'en'; label.textContent = 'Loading…'; }
 const practice = new URLSearchParams(location.search).get('practice');
-if (['monsters','knight','tide','blades','maul','pike'].includes(practice)) {
+if (['monsters','knight','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
   if (!config.args.includes('--')) config.args.push('--');
   config.args.push('--practice-' + practice);
 }

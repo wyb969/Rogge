@@ -245,7 +245,6 @@ Dodge successful · Strike!,Dodge successful · Strike!,闪避成功 · 反击�
 Drag the stick and DASH to reposition,Drag the stick and DASH to reposition,拖动摇杆和冲刺键
 Drone,Drone,无人机
 Drone Count,Drone Count,无人机数
-Dual wielding removes the opposite-hand damage penalty,Dual wielding removes the opposite-hand damage penalty,双持取消另一侧伤害惩罚
 Duration,Duration,存活时间
 Dusk,Dusk,黄昏
 Each player level: max health +%d and heal %d,Each player level: max health +%d and heal %d,人物每升一级：生命上限 +%d，同时补充 %d
@@ -368,7 +367,6 @@ FPS %d · Nodes %d · Books %d · FX %d · Pickups %d","后期压力测试  %.0f
 FPS %d · 节点 %d · 书本 %d · 特效 %d · 拾取 %d"
 Lava Ring,Lava Ring,熔岩环
 Lava Tortoise / AEGIS,Lava Tortoise / AEGIS,熔岩玄龟 / AEGIS
-Left Damage,Left Damage,左侧伤害
 Left Fist,Left Fist,左拳
 Level: ,Level: ,等级：
 Level: %d    Stage: %d,Level: %d    Stage: %d,等级：%d    关卡：%d
@@ -502,7 +500,6 @@ Rest,Rest,休整
 Retry,Retry,重试
 Retry Trial,Retry Trial,重试试炼
 Returning Cross,Returning Cross,回旋十字刃
-Right Damage,Right Damage,右侧伤害
 Right Fist,Right Fist,右拳
 Rune Bolt,Rune Bolt,符文飞弹
 STAGE %d,STAGE %d,第 %d 关
@@ -769,10 +766,8 @@ Equip all three for a 1s invincible shield every 3s","军械组合：无人机 +
 最大节点 %d · 书本 %d · 特效 %d","Stress test complete. Export available.
 Peak nodes %d · Books %d · FX %d","压力测试完成，可导出报告
 最大节点 %d · 书本 %d · 特效 %d"
-双持取消另一侧伤害惩罚,Dual wielding removes the opposite-hand damage penalty,双持取消另一侧伤害惩罚
 双组合 · 绿 / 金色流光,Both Combos · Cyan / Gold,双组合 · 青 / 金色流光
 古堡夜行,Castle After Dark,古堡夜行
-右侧伤害,Right Damage,右侧伤害
 右侧拾取、移速、回复图标：荧光绿同步流光,"Pickup, Speed and Regen icons: synchronized cyan highlights",右侧拾取、移速、回复图标：青色同步流光
 右拳,Right Fist,右拳
 同时击中不同目标,Hits different targets simultaneously,同时击中不同目标
@@ -837,7 +832,6 @@ Up to 12 books; further upgrades increase damage","增加书本并提高伤害
 小小幸运,A Little Luck,小小幸运
 尖刺,Spikes,尖刺
 屏障关闭 · 等待冲刺时机,Barrier active · Prepare to dash,屏障关闭 · 等待冲刺时机
-左侧伤害,Left Damage,左侧伤害
 左拳,Left Fist,左拳
 巫刃术士 / ,Blade Mage / ,巫刃术士 / 
 "已装备踏风徽记 / 回响火种
@@ -1328,14 +1322,6 @@ Collect nearby drops from farther away.,Collect nearby drops from farther away.,
 Move faster to dodge and reposition.,Move faster to dodge and reposition.,提高移动速度，更轻松走位。
 每次升级增加二十点基础移动速度，并受当前移速倍率影响。它不改变冲刺方向规则。与拾取、回复组成生机组合。,"Each upgrade adds 20 base movement speed, scaled by your current movement multipliers. Dash direction rules stay the same. Combines with Pickup and Regeneration for Vitality.",每次升级增加二十点基础移动速度，并受当前移速倍率影响。它不改变冲刺方向规则。与拾取、回复组成生机组合。
 "Each upgrade adds 20 base movement speed, scaled by your current movement multipliers. Dash direction rules stay the same. Combines with Pickup and Regeneration for Vitality.","Each upgrade adds 20 base movement speed, scaled by your current movement multipliers. Dash direction rules stay the same. Combines with Pickup and Regeneration for Vitality.",每次升级增加二十点基础移动速度，并受当前移速倍率影响。它不改变冲刺方向规则。与拾取、回复组成生机组合。
-强化左侧攻击；双拳一起装备更强。,Boost left-side damage; pair both fists.,强化左侧攻击；双拳一起装备更强。
-Boost left-side damage; pair both fists.,Boost left-side damage; pair both fists.,强化左侧攻击；双拳一起装备更强。
-强化玩家左侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。,Boosts direct damage on the left side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,强化玩家左侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。
-Boosts direct damage on the left side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,Boosts direct damage on the left side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,强化玩家左侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。
-强化右侧攻击；双拳一起装备更强。,Boost right-side damage; pair both fists.,强化右侧攻击；双拳一起装备更强。
-Boost right-side damage; pair both fists.,Boost right-side damage; pair both fists.,强化右侧攻击；双拳一起装备更强。
-强化玩家右侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。,Boosts direct damage on the right side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,强化玩家右侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。
-Boosts direct damage on the right side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,Boosts direct damage on the right side. Equipping only one fist penalizes the other side; equipping both removes that penalty. The preview includes your current dual-wield state.,强化玩家右侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。
 无人机自动发射激光支援。,Drones support you with automatic lasers.,无人机自动发射激光支援。
 Drones support you with automatic lasers.,Drones support you with automatic lasers.,无人机自动发射激光支援。
 无人机自动攻击附近敌人。升级改善激光伤害、射击间隔、数量与存活时间。与枪支、炸弹组成军械护盾组合。,"Drones attack nearby enemies automatically. Upgrades improve laser damage, firing interval, count and lifetime. Combine with Gun and Bomb for the Arsenal shield.",无人机自动攻击附近敌人。升级改善激光伤害、射击间隔、数量与存活时间。与枪支、炸弹组成军械护盾组合。
@@ -1597,10 +1583,6 @@ Heal %s/orb,Heal %s/orb,拾取回%s血
 %s pulse dmg,%s pulse dmg,脉冲 %s伤
 射击≥%s伤,%s+ shot,射击≥%s伤
 %s+ shot,%s+ shot,射击≥%s伤
-左侧 %s%%,%s%% left,左侧 %s%%
-%s%% left,%s%% left,左侧 %s%%
-右侧 %s%%,%s%% right,右侧 %s%%
-%s%% right,%s%% right,右侧 %s%%
 等级 %d,Lv %d,等级 %d
 Lv %d,Lv %d,等级 %d
 游方客,Wayfarer,游方客
@@ -1788,8 +1770,6 @@ Meeseeks 盒子,Meeseeks Box,Meeseeks 盒子
 生命低于一半时，吸血额外恢复已损生命的 2%。,"Below half health, life steal also restores 2% of missing health.",生命低于一半时，吸血额外恢复已损生命的 2%。
 拾取治疗球时立即刷新冲刺。,Healing orbs refresh your dash.,拾取治疗球时立即刷新冲刺。
 每第五次直接暴击造成双倍暴击伤害。,Every fifth direct critical strike deals double critical damage.,每第五次直接暴击造成双倍暴击伤害。
-左拳反侧攻击也获得四分之一拳伤加成。,Attacks on the opposite side gain a quarter of the left fist bonus.,左拳反侧攻击也获得四分之一拳伤加成。
-右拳反侧攻击也获得四分之一拳伤加成。,Attacks on the opposite side gain a quarter of the right fist bonus.,右拳反侧攻击也获得四分之一拳伤加成。
 寒冰触发时完全定身。,Frost roots its target in place.,寒冰触发时完全定身。
 末峰击碎冰壳，十二级解锁碎冰溅射。,The final peak shatters ice shells. Shards deal splash damage at Lv.12.,末峰击碎冰壳，十二级解锁碎冰溅射。
 鞭梢甩出范围鞭花，十二级解锁回抽二次命中。,The whip tip cracks in an area. The return swing can hit again at Lv.12.,鞭梢甩出范围鞭花，十二级解锁回抽二次命中。
@@ -1856,3 +1836,55 @@ Fixed spot. Foes can dodge.,Fixed spot. Foes can dodge.,落点锁定，敌人跑
 Pierce a line. Last third deals 2×.,Pierce a line. Last third deals 2×.,直刺贯穿，最远1/3枪程伤害翻倍。
 攻击很窄，小心两侧。,Narrow thrust. Guard your sides.,攻击很窄，小心两侧。
 Narrow thrust. Guard your sides.,Narrow thrust. Guard your sides.,攻击很窄，小心两侧。
+乔峰的音响,Qiao Feng's Amp,乔峰的音响
+Qiao Feng's Amp,Qiao Feng's Amp,乔峰的音响
+青拳快打，配右拳打出十二连击。,Quick jabs. Add Right Fist for a 12-hit flurry.,青拳快打，配右拳打出十二连击。
+Quick jabs. Add Right Fist for a 12-hit flurry.,Quick jabs. Add Right Fist for a 12-hit flurry.,青拳快打，配右拳打出十二连击。
+橙拳震退，配左拳打出十二连击。,Knock foes back. Add Left Fist for a 12-hit flurry.,橙拳震退，配左拳打出十二连击。
+Knock foes back. Add Left Fist for a 12-hit flurry.,Knock foes back. Add Left Fist for a 12-hit flurry.,橙拳震退，配左拳打出十二连击。
+贴近敌人，青色左拳会自动瞄准最近的目标。出拳快，适合追着敌人打。,The cyan left glove jabs at the nearest enemy. Stay close to keep landing quick hits.,贴近敌人，青色左拳会自动瞄准最近的目标。出拳快，适合追着敌人打。
+The cyan left glove jabs at the nearest enemy. Stay close to keep landing quick hits.,The cyan left glove jabs at the nearest enemy. Stay close to keep landing quick hits.,贴近敌人，青色左拳会自动瞄准最近的目标。出拳快，适合追着敌人打。
+橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。,"The orange right glove hits hard and knocks back nearby regular foes. It is slow, so draw enemies together first.",橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。
+"The orange right glove hits hard and knocks back nearby regular foes. It is slow, so draw enemies together first.","The orange right glove hits hard and knocks back nearby regular foes. It is slow, so draw enemies together first.",橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。
+双拳连打,Chain Punches,双拳连打
+Chain Punches,Chain Punches,双拳连打
+左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。,Equip both fists to unleash 12 alternating punches on nearby enemies every 6s. The final blow hits harder.,左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。
+Equip both fists to unleash 12 alternating punches on nearby enemies every 6s. The final blow hits harder.,Equip both fists to unleash 12 alternating punches on nearby enemies every 6s. The final blow hits harder.,左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。
+左拳伤害提高20%。,Left Fist deals 20% more damage.,左拳伤害提高20%。
+Left Fist deals 20% more damage.,Left Fist deals 20% more damage.,左拳伤害提高20%。
+右拳伤害提高20%。,Right Fist deals 20% more damage.,右拳伤害提高20%。
+Right Fist deals 20% more damage.,Right Fist deals 20% more damage.,右拳伤害提高20%。
+战曲响起，游龙绕身时增伤升至50%。,The dragon raises the bonus to 50% during the song.,战曲响起，游龙绕身时增伤升至50%。
+The dragon raises the bonus to 50% during the song.,The dragon raises the bonus to 50% during the song.,战曲响起，游龙绕身时增伤升至50%。
+近战伤害提高30%。每18秒奏响《降龙十八掌》，游龙绕身6秒，近战总加成升至50%。,"Gain 30% melee damage. Every 18s, the amp plays Eighteen Dragon Palms. A dragon circles you for 6s, raising the total bonus to 50%.",近战伤害提高30%。每18秒奏响《降龙十八掌》，游龙绕身6秒，近战总加成升至50%。
+"Gain 30% melee damage. Every 18s, the amp plays Eighteen Dragon Palms. A dragon circles you for 6s, raising the total bonus to 50%.","Gain 30% melee damage. Every 18s, the amp plays Eighteen Dragon Palms. A dragon circles you for 6s, raising the total bonus to 50%.",近战伤害提高30%。每18秒奏响《降龙十八掌》，游龙绕身6秒，近战总加成升至50%。
+锻造每升一级，战曲间隔缩短1秒，最短12秒。,"Each forge level cuts the song interval by 1s, down to 12s.",锻造每升一级，战曲间隔缩短1秒，最短12秒。
+"Each forge level cuts the song interval by 1s, down to 12s.","Each forge level cuts the song interval by 1s, down to 12s.",锻造每升一级，战曲间隔缩短1秒，最短12秒。
+近战增伤,Melee bonus,近战增伤
+Melee bonus,Melee bonus,近战增伤
+近战 +%s%%,Melee +%s%%,近战 +%s%%
+Melee +%s%%,Melee +%s%%,近战 +%s%%
+快拳 %s伤,%s jab dmg,快拳 %s伤
+%s jab dmg,%s jab dmg,快拳 %s伤
+重拳 %s伤,%s punch dmg,重拳 %s伤
+%s punch dmg,%s punch dmg,重拳 %s伤
+战曲间隔已缩至12秒。,The song interval is already at its minimum of 12s.,战曲间隔已缩至12秒。
+The song interval is already at its minimum of 12s.,The song interval is already at its minimum of 12s.,战曲间隔已缩至12秒。
+双拳练习,Twin Fists,双拳练习
+Twin Fists,Twin Fists,双拳练习
+双拳和音响同时装备，练习进度不计入存档。,Both fists and amp. No progress saved.,双拳和音响同时装备，练习进度不计入存档。
+Both fists and amp. No progress saved.,Both fists and amp. No progress saved.,双拳和音响同时装备，练习进度不计入存档。
+青色直拳，出拳快。,Fast cyan jabs.,青色直拳，出拳快。
+Fast cyan jabs.,Fast cyan jabs.,青色直拳，出拳快。
+贴近敌人，抢先出手。,Close in and strike first.,贴近敌人，抢先出手。
+Close in and strike first.,Close in and strike first.,贴近敌人，抢先出手。
+橙色重拳，震退敌人。,Heavy orange blows repel foes.,橙色重拳，震退敌人。
+Heavy orange blows repel foes.,Heavy orange blows repel foes.,橙色重拳，震退敌人。
+第12拳重击收尾。,Hit 12 is a heavy finisher.,第12拳重击收尾。
+Hit 12 is a heavy finisher.,Hit 12 is a heavy finisher.,第12拳重击收尾。
+每18秒奏响《降龙十八掌》。,Dragon Palms plays every 18s.,每18秒奏响《降龙十八掌》。
+Dragon Palms plays every 18s.,Dragon Palms plays every 18s.,每18秒奏响《降龙十八掌》。
+近战+30%，游龙6秒升至+50%。,"Melee +30%, rising to +50% for 6s.",近战+30%，游龙6秒升至+50%。
+"Melee +30%, rising to +50% for 6s.","Melee +30%, rising to +50% for 6s.",近战+30%，游龙6秒升至+50%。
+近身时每6秒触发12记交替连拳。,"In range, alternate 12 hits every 6s.",近身时每6秒触发12记交替连拳。
+"In range, alternate 12 hits every 6s.","In range, alternate 12 hits every 6s.",近身时每6秒触发12记交替连拳。

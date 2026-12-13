@@ -97,18 +97,9 @@ var upgrade_pool: = [
 		"desc": "提高移动速度", 
 		"icon": "res://rogge_art/icons/skills-equipment/A045.png"
 	}, 
-	{
-		"id": "left_fist", 
-		"title": "左拳",
-		"desc": "", 
-		"icon": "res://rogge_art/icons/skills-equipment/A046.png"
-	}, 
-	{
-		"id": "right_fist", 
-		"title": "右拳",
-		"desc": "", 
-		"icon": "res://rogge_art/icons/skills-equipment/A047.png"
-	}, 
+	{"id": "left_fist", "title": "左拳", "desc": "", "icon": "res://rogge_art/dragon/left_fist-icon.png", "max_level": 5},
+	{"id": "right_fist", "title": "右拳", "desc": "", "icon": "res://rogge_art/dragon/right_fist-icon.png", "max_level": 5},
+	{"id": "dragon_amp", "title": "乔峰的音响", "desc": "", "icon": "res://rogge_art/dragon/dragon_amp-icon.png", "max_level": 1, "forge_max_level": CodexData.FORGE.AMP_MAX_LEVEL},
 	{
 		"id": "drone_up", 
 		"title": "无人机",
@@ -389,7 +380,11 @@ func available_upgrades() -> Array:
 	var game: = _get_game()
 	var result: Array = []
 	for entry in upgrade_pool:
-		if game == null or game.forge.enabled or game.equipment_panel.get_level(str(entry.id)) < int(entry.get("max_level", 2147483647)): result.append(entry)
+		if game == null:
+			result.append(entry)
+			continue
+		var cap := int(entry.get("forge_max_level" if game.forge.enabled else "max_level", 2147483647))
+		if game.equipment_panel.get_level(str(entry.id)) < cap: result.append(entry)
 	return result
 
 
@@ -408,18 +403,19 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 		result.rank_color = CodexData.QUALITY.COLORS[CodexData.QUALITY.tier_for(next)]
 		result.title = L10n.text(str(game.equipment_panel.EQUIP_DEFS[id].title))
 		result.short_desc = CodexData.summary(id)
-		if next == 9:
+		if next == 9 and id != "dragon_amp":
 			result.awakening = true
 			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
 		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
-		if id in game.forge.STATS.MELEE:
+		if id in game.forge.STATS.MELEE or id == "dragon_amp":
 			result.desc = PREVIEW.build(game, id).desc
-			if next == 9: result.desc += "\n" + result.short_desc
-		elif next == 9:
-			result.desc += "\n" + CodexData.summary(id)
-		var hint := _DRAFT_SETS.hint_for(id)
-		if not hint.is_empty(): result.desc += "\n" + hint
+			if id == "dragon_amp": result.desc += "\n" + L10n.text(game.forge.STATS.AMP_FORGE_TIP)
+			if result.get("awakening",false): result.desc += "\n" + result.short_desc
+		else:
+			if next == 9: result.desc += "\n" + CodexData.summary(id)
+			var hint := _DRAFT_SETS.hint_for(id)
+			if not hint.is_empty(): result.desc += "\n" + hint
 		return result
 	result.merge(PREVIEW.build(game, id), true)
 	result.short_desc = CodexData.summary(id)

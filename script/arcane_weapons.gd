@@ -140,6 +140,7 @@ func cast(id: String) -> bool:
 		set_process(true)
 	else:
 		_flash(id,origin,radius,direction.angle())
+		var damage: float = game.player.melee_damage(stats.damage) if id == "thorn_whip" else stats.damage
 		for actor in _targets:
 			if not _live(actor): continue
 			var outward := origin.direction_to(actor.global_position)
@@ -147,7 +148,7 @@ func cast(id: String) -> bool:
 				# A body at the cone's apex has no angle. It still touches the lash.
 				if outward.is_zero_approx(): outward = direction
 				if outward.dot(direction) < cos(deg_to_rad(60.0)): continue
-			actor.apply_hit({"damage":stats.damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
+			actor.apply_hit({"damage":damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
 			hits += 1
 			if generation!=_generation: return true
 	cooldowns[id] = stats.interval

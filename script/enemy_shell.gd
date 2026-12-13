@@ -824,9 +824,6 @@ func get_status_echo_kind(poison_tick: float) -> int:
 func get_status_echo_damage(poison_tick: float) -> float:
 	var total := _mitigate(float(burn_stacks) * burn_dps * 0.45) if burn_stacks > 0 else 0.0
 	if poison_tick > 0.0:
-		var player_node := _player_owner()
-		if player_node != null and player_node.has_method("get_side_damage_multiplier"):
-			poison_tick *= player_node.get_side_damage_multiplier(global_position)
 		var game := _game_owner()
 		if is_frozen() and game != null and game.get("freeze_controller") != null and game.freeze_controller.level > 0:
 			poison_tick *= 1.0 + game.freeze_controller.get_frozen_bonus()
@@ -854,10 +851,6 @@ func apply_hit(hit_data: Dictionary) -> void :
 	var damage_value = float(hit_data.get("damage", 0))
 	var damage_dir: Vector2 = hit_data.get("direction", Vector2.ZERO)
 	var player_node: = _player_owner()
-	if not damage_is_final and player_node != null and player_node.has_method("get_side_damage_multiplier"):
-		damage_value *= player_node.get_side_damage_multiplier(global_position)
-
-
 	var game: = _game_owner()
 	if not damage_is_final and is_frozen() and game != null and game.get("freeze_controller") != null:
 		var fc = game.freeze_controller

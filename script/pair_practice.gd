@@ -14,7 +14,16 @@ const WEAPONS := {
 	"cloud_pike": [Color("cdb7ff"), "直刺贯穿，最远1/3枪程伤害翻倍。", "攻击很窄，小心两侧。"]
 }
 
+const DRAGON := {
+	"left_fist": [Color("69ece5"), "青色直拳，出拳快。", "贴近敌人，抢先出手。"],
+	"right_fist": [Color("ffab66"), "橙色重拳，震退敌人。", "第12拳重击收尾。"],
+	"dragon_amp": [Color("ffdb75"), "每18秒奏响《降龙十八掌》。", "近战+30%，游龙6秒升至+50%。"]
+}
+
 var melee_tab := Button.new()
+var dragon_tab := Button.new()
+var dragon_cards: Array[Weapon] = []
+var rhythm := Rhythm.new()
 var pair_tab := Button.new()
 var note := Label.new()
 var back := Button.new()
@@ -22,6 +31,53 @@ var enter := Button.new()
 var rows: Array[Panel] = []
 var weapons: Array[Weapon] = []
 var selected := 0
+
+# Twelve cells show the left/right cadence, including a heavier finisher.
+# No combat clock or sound triggers are touched while previewing the combo.
+class Rhythm extends Panel:
+	const FISTS := preload("res://script/dragon_fists.gd")
+	var caption := Label.new()
+	var track: Rect2
+	var clock := 0.0
+	var beat := 0
+
+	func _ready() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		add_theme_stylebox_override("panel",MENU.frame(Color("0c2239fa"),Color("b3834e")))
+		caption.text = "近身时每6秒触发12记交替连拳。"
+		caption.modulate = Color("fff4c1")
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(caption)
+		visibility_changed.connect(_restart)
+		_restart()
+
+	func _restart() -> void:
+		set_process(is_visible_in_tree())
+		clock = 0.0
+		beat = 0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		clock = fmod(clock + delta,FISTS.BURST_PERIOD)
+		var next := mini(FISTS.BURST_COUNT,floori(clock/FISTS.STEP))
+		if beat != next:
+			beat = next
+			queue_redraw()
+
+	func _draw() -> void:
+		var step := track.size.x/FISTS.BURST_COUNT
+		var height := track.size.y
+		var center := track.get_center().y
+		for i in FISTS.BURST_COUNT:
+			var tint: Color = DRAGON.left_fist[0] if i%2 == 0 else DRAGON.right_fist[0]
+			if i > beat: tint = tint.darkened(0.66)
+			var bar_h := height*(1.0 if i == FISTS.BURST_COUNT-1 or i == beat else 0.58)
+			var cell := Rect2(track.position.x+step*(i+0.1),center-bar_h/2,step*0.8,bar_h)
+			cell = Rect2(cell.position.round(),cell.size.round())
+			draw_rect(cell,tint)
+			if i == beat: draw_rect(cell.grow(1),Color.WHITE,false,2)
 
 # Draw the swatch only on size or button state changes. The check keeps the
 # chosen weapon distinct from keyboard focus, including in grayscale.
@@ -84,14 +140,15 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var modes := ButtonGroup.new()
 	melee_tab.text = "近战练习"
+	dragon_tab.text = "双拳练习"
 	pair_tab.text = "联动练习"
-	for tab in [melee_tab,pair_tab]:
+	for tab in [melee_tab,dragon_tab,pair_tab]:
 		tab.toggle_mode = true
 		tab.button_group = modes
-		tab.pressed.connect(_switch_mode.bind(tab == melee_tab))
+		tab.pressed.connect(_switch_mode.bind(tab))
 	back.text = "返回"
 	enter.text = "进入练习"
-	for action in [melee_tab,pair_tab,back,enter]:
+	for action in [melee_tab,dragon_tab,pair_tab,back,enter]:
 		add_child(action)
 		action.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		var primary: bool = action == enter
@@ -116,20 +173,28 @@ func _ready() -> void:
 	note.clip_text = true
 	note.add_theme_constant_override("outline_size",3)
 	note.add_theme_color_override("font_outline_color",Color("081932"))
-	_build_weapons()
+	_build_weapons(WEAPONS,weapons,true)
+	_build_weapons(DRAGON,dragon_cards,false)
+	add_child(rhythm)
 	_build_pairs()
 	resized.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
 
-func _build_weapons() -> void:
+func _build_weapons(items: Dictionary, cards: Array[Weapon], selectable: bool) -> void:
 	var group := ButtonGroup.new()
-	for id: String in WEAPONS:
+	for id: String in items:
 		var card := Weapon.new()
 		card.id = id
-		card.accent = WEAPONS[id][0]
+		card.accent = items[id][0]
 		card.toggle_mode = true
-		card.button_group = group
-		card.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		if selectable:
+			card.button_group = group
+			card.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+			card.pressed.connect(_select.bind(cards.size()))
+		else:
+			card.button_pressed = true
+			card.focus_mode = FOCUS_NONE
+			card.mouse_filter = MOUSE_FILTER_IGNORE
 		for state in ["normal","hover","pressed","hover_pressed","focus"]:
 			card.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		card.sprite.texture = load(GEAR[id].icon)
@@ -140,9 +205,9 @@ func _build_weapons() -> void:
 		card.add_child(card.sprite)
 		card.title.text = GEAR[id].title
 		card.title.modulate = card.accent
-		card.perk.text = WEAPONS[id][1]
-		card.risk.text = WEAPONS[id][2]
-		card.risk.modulate = Color("ffb69d")
+		card.perk.text = items[id][1]
+		card.risk.text = items[id][2]
+		card.risk.modulate = Color("ffb69d") if selectable else card.accent.lightened(0.35)
 		for label in [card.title,card.perk,card.risk]:
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.clip_text = true
@@ -150,8 +215,7 @@ func _build_weapons() -> void:
 			label.add_theme_constant_override("line_spacing",0)
 			label.mouse_filter = MOUSE_FILTER_IGNORE
 			card.add_child(label)
-		card.pressed.connect(_select.bind(weapons.size()))
-		weapons.append(card)
+		cards.append(card)
 		add_child(card)
 
 func _build_pairs() -> void:
@@ -181,17 +245,27 @@ func _build_pairs() -> void:
 
 func open(melee_first := false) -> void:
 	show()
-	_switch_mode(melee_first)
+	_switch_mode(melee_tab if melee_first else pair_tab)
 
-func _switch_mode(use_melee: bool) -> void:
-	melee_tab.button_pressed = use_melee
-	pair_tab.button_pressed = not use_melee
-	note.text = "选一把武器，练习进度不计入存档。" if use_melee else "同时装备这三组技能，练习进度不计入存档。"
-	for row in rows: row.visible = not use_melee
-	for card in weapons: card.visible = use_melee
+func open_dragon() -> void:
+	show()
+	_switch_mode(dragon_tab)
+
+func _switch_mode(tab: Button) -> void:
+	tab.button_pressed = true
+	if tab == melee_tab:
+		note.text = "选一把武器，练习进度不计入存档。"
+	elif tab == dragon_tab:
+		note.text = "双拳和音响同时装备，练习进度不计入存档。"
+	else:
+		note.text = "同时装备这三组技能，练习进度不计入存档。"
+	for row in rows: row.visible = tab == pair_tab
+	for card in weapons: card.visible = tab == melee_tab
+	for card in dragon_cards: card.visible = tab == dragon_tab
+	rhythm.visible = tab == dragon_tab
 	weapons[selected].button_pressed = true
 	_layout()
-	enter.focus_neighbor_top = enter.get_path_to(weapons[selected] if use_melee else pair_tab)
+	enter.focus_neighbor_top = enter.get_path_to(weapons[selected] if tab == melee_tab else tab)
 	enter.grab_focus()
 
 func _select(index: int) -> void:
@@ -204,6 +278,8 @@ func _launch() -> void:
 	hide()
 	if melee_tab.button_pressed:
 		melee.emit(weapons[selected].id)
+	elif dragon_tab.button_pressed:
+		melee.emit("dragon")
 	else:
 		play.emit()
 
@@ -227,7 +303,7 @@ func _layout() -> void:
 	var space := size / ui
 	var compact := space.y < 420
 	var gap := 8.0 if compact else 12.0
-	var w := minf(822 if wide and melee_tab.button_pressed else 540,space.x-24)
+	var w := minf(822 if wide and not pair_tab.button_pressed else 540,space.x-24)
 	var header := 42.0 if compact else 48.0
 	var help_h := 28.0 if compact else 46.0
 	# Fullscreen lives at the top right. Narrow layouts start below it.
@@ -237,27 +313,49 @@ func _layout() -> void:
 	var total := header*2 + help_h + content_h + gap
 	var y := maxf(top,(space.y-total)*0.5)
 	var buttons_w := minf(w,space.x - (124*toolbar if y < 52*toolbar else 24))
+	var tabs := [melee_tab,dragon_tab,pair_tab]
+	var tabs_w := minf(640,buttons_w)
+	var width := (tabs_w-2*gap)/3.0
+	var tab_size := roundi(17*ui)
+	var minimum_size := roundi(10*ui)
+	for tab: Button in tabs:
+		while tab_size>minimum_size and UiFonts.ui_bold().get_string_size(L10n.text(tab.text),HORIZONTAL_ALIGNMENT_LEFT,-1,tab_size).x > (width-6)*ui:
+			tab_size -= 1
+	for i in tabs.size():
+		var tab: Button = tabs[i]
+		var x := (space.x-tabs_w)*0.5+i*(width+gap)
+		UiFonts.apply_to_button(tab,tab_size,true)
+		tab.position = (Vector2(x,y)*ui).round()
+		tab.size = (Vector2(width,header)*ui).round()
 	buttons_w = minf(500,buttons_w)
 	var half := (buttons_w-gap)*0.5
 	for i in 2:
-		var tab: Button = [melee_tab,pair_tab][i]
 		var action: Button = [back,enter][i]
 		var x := (space.x-buttons_w)*0.5 + i*(half+gap)
-		UiFonts.apply_to_button(tab,roundi(minf(17,half/9.6)*ui),true)
 		UiFonts.apply_to_button(action,roundi((16 if compact else 18)*ui),action == enter)
-		tab.position = (Vector2(x,y)*ui).round()
 		action.position = (Vector2(x,y+total-header)*ui).round()
-		tab.size = (Vector2(half,header)*ui).round()
-		action.size = tab.size
+		action.size = (Vector2(half,header)*ui).round()
 	UiFonts.apply_to_label(note,roundi(minf(14,w/23)*ui))
 	note.position = (Vector2((space.x-buttons_w)*0.5,y+header)*ui).round()
 	note.size = (Vector2(buttons_w,help_h)*ui).round()
 	var origin := Vector2((space.x-w)*0.5,y+header+help_h)
-	if melee_tab.button_pressed:
-		for i in weapons.size():
+	if not pair_tab.button_pressed:
+		var cards := weapons
+		if dragon_tab.button_pressed:
+			cards = dragon_cards
+			var strip_h := (32.0 if compact else 44.0) if wide else 56.0
+			content_h -= gap + strip_h
+			rhythm.position = ((origin + Vector2(0,content_h+gap))*ui).round()
+			rhythm.size = (Vector2(w,strip_h)*ui).round()
+			var caption_size := Vector2(w*0.60,strip_h) if wide else Vector2(w,strip_h*0.58)
+			UiFonts.apply_to_label(rhythm.caption,roundi(minf(15,caption_size.x/23)*ui),true)
+			rhythm.caption.size = (caption_size*ui).round()
+			rhythm.track = Rect2(Vector2(w*0.61,8)*ui,Vector2(w*0.36,strip_h-16)*ui) if wide else Rect2(Vector2(w*0.13,31)*ui,Vector2(w*0.74,15)*ui)
+			rhythm.queue_redraw()
+		for i in cards.size():
 			var extent := Vector2((w-2*gap)/3,content_h) if wide else Vector2(w,(content_h-2*gap)/3)
 			var offset := Vector2((extent.x+gap)*i,0) if wide else Vector2(0,(extent.y+gap)*i)
-			var card := weapons[i]
+			var card := cards[i]
 			card.position = ((origin+offset)*ui).round()
 			card.size = (extent*ui).round()
 			_layout_weapon(card,ui,wide)
@@ -268,6 +366,7 @@ func _layout_weapon(card: Weapon, ui: float, wide: bool) -> void:
 	var extent := card.size / ui
 	var art_w := extent.x if wide else minf(extent.x*0.27,extent.y)
 	var art_h := extent.y if not wide else floorf(extent.y*(0.4 if extent.y < 224 else 0.49))
+	if wide and dragon_tab.button_pressed: art_h = minf(art_h,maxf(42,extent.y-110))
 	card.pixel = maxf(1,roundf(ui*2))
 	card.art = Rect2(Vector2.ZERO,Vector2(art_w,art_h)*ui).grow(-2*card.pixel)
 	var icon_size := minf(128,minf(art_h,art_w)-8)

@@ -107,14 +107,14 @@ func _run() -> void:
 	var popup: Node = game.effect_container.get_children().back()
 	_expect(actor.health == hp - 20 and data == saved, "max rank doubles direct enemy damage once without mutating a shared hit payload")
 	_expect(popup._critical and popup.label.text == "20!" and popup.label.get_theme_font_size("font_size") > plain_font_size and popup.label.get_theme_constant("outline_size") == 3, "critical popup is larger, outlined and marked with an exclamation")
-	player.left_fist_level = 1
+	player.melee_multiplier = 1.3
 	game.freeze_controller.level = 1
 	actor.freeze_time = 1.0
 	actor.defense = 0.25
 	hp = actor.health
-	actor.apply_hit({"damage": 10.0})
-	_expect(is_equal_approx(hp - actor.health, 23.4), "critical combines once with side bonus, frozen bonus and enemy defense")
-	player.left_fist_level = 0
+	actor.apply_hit({"damage": player.melee_damage(10.0)})
+	_expect(is_equal_approx(hp - actor.health, 25.35), "critical combines once with melee, frozen bonus and enemy defense")
+	player.melee_multiplier = 1.0
 	game.freeze_controller.level = 0
 	actor.freeze_time = 0.0
 	actor.defense = 0.0
@@ -178,7 +178,7 @@ func _run() -> void:
 	wizard._physics_process(0.17)
 	player._on_dashing_timer_timeout()
 	_expect(wizard.vulnerable(), "real dodge opens the counterattack window with glasses equipped")
-	wizard.apply_hit({"damage": 100.0, "ignore_side_bonus": true})
+	wizard.apply_hit({"damage": 100.0})
 	_expect(wizard.boss_current_health == hp - 200.0, "the exposed wizard receives exactly one critical multiplier")
 	main.show_main_menu()
 	if failures.is_empty(): print("CRITICAL GLASSES OK: real draft/icon, rank probabilities, master damage, capped lottery, enemy/Boss damage and text, bonus composition, status exclusions, stage/menu/retry lifecycle")

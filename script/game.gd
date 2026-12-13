@@ -66,6 +66,8 @@ const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
 var arcane_weapons: Node2D
 const MELEE_WEAPONS := preload("res://script/melee_weapons.gd")
 var melee_weapons: Node2D
+const DRAGON_FISTS := preload("res://script/dragon_fists.gd")
+var dragon_fists: Node2D
 var skill_pairs: Node2D
 var star_chain: Node2D
 var bomb_controller: Node2D
@@ -197,6 +199,9 @@ func _ready() -> void :
 	melee_weapons = MELEE_WEAPONS.new()
 	melee_weapons.name = "MeleeWeapons"
 	add_child(melee_weapons)
+	dragon_fists = DRAGON_FISTS.new()
+	dragon_fists.name = "DragonFists"
+	add_child(dragon_fists)
 	skill_pairs = preload("res://script/skill_pairs.gd").new()
 	skill_pairs.name = "SkillPairs"
 	add_child(skill_pairs)
@@ -349,6 +354,7 @@ func _reset_skill_controllers() -> void :
 	if black_hole: black_hole.reset()
 	if arcane_weapons: arcane_weapons.reset()
 	if melee_weapons: melee_weapons.reset()
+	if dragon_fists: dragon_fists.reset()
 	if skill_pairs: skill_pairs.clear_combat_effects()
 	if star_chain: star_chain.reset()
 	if relic_weapons: relic_weapons.reset()
@@ -420,10 +426,8 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 			gun_weapon.upgrade()
 		"pickup_up":
 			player.pick_up_upgrade(player.PICKUP_CARD_SCALE)
-		"left_fist":
-			player.upgrade_left_fist()
-		"right_fist":
-			player.upgrade_right_fist()
+		"left_fist", "right_fist", "dragon_amp":
+			dragon_fists.upgrade(upgrade_id)
 		"drone_up":
 			drone_controller.upgrade()
 		"molotov_up":
@@ -1066,6 +1070,20 @@ func prepare_blood_vortex_debug() -> void:
 	equipment_panel.reset_equipment(false)
 	for i in 3: _on_upgrade_selected("blood_vortex")
 	_spawn_control_targets([Vector2(77, 0), Vector2(122, -51), Vector2(140, 41), Vector2(84, 65), Vector2(192, 68)])
+
+func prepare_fist_practice(mode: String) -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for id in DRAGON_FISTS.FISTS:
+		if mode == "dragon" or mode == id:
+			for i in 3: _on_upgrade_selected(id)
+	if mode == "dragon": _on_upgrade_selected("dragon_amp")
+	# The first training group lasts into the opening flurry. A second wave
+	# approaches from the other side while the normal spawn director runs.
+	_spawn_control_targets([Vector2(57,0),Vector2(85,-22),Vector2(91,20),
+		Vector2(134,3),Vector2(-142,-20),Vector2(-175,6),Vector2(-190,32),
+		Vector2(218,-66),Vector2(277,-50)], 290 if mode == "dragon" else 115, 0.74)
 
 func prepare_melee_practice(id: String) -> void:
 	if id not in MELEE_WEAPONS.IDS: return

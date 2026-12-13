@@ -160,6 +160,7 @@ func _impact(id: String, swing: Dictionary) -> void:
 	var aim: Vector2 = swing.dir
 	var reach: float = swing.reach
 	var scan := reach + (28.0 if id == "cloud_pike" else 22.0)
+	var base_damage: float = game.player.melee_damage(swing.damage)
 	_targets.clear()
 	CombatTargets.fill_in_radius(origin, scan*scan, game, _targets)
 	for actor in _targets:
@@ -167,7 +168,7 @@ func _impact(id: String, swing: Dictionary) -> void:
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		var offset := actor.global_position-origin
 		var forward := offset.dot(aim)
-		var damage: float = swing.damage
+		var damage := base_damage
 		var body := _body(actor)
 		if id != "cloud_pike" and offset.length_squared() > (reach+body)*(reach+body): continue
 		if id == "twin_fangs" and not swing.finish:
@@ -232,10 +233,12 @@ func _draw() -> void:
 	if not is_instance_valid(game) or not is_instance_valid(game.player): return
 	var origin: Vector2 = game.player.global_position
 	var hand := origin - Vector2(0, game.player.terrain_impulse.height())
+	# Draw active cuts as usual. Keep the guard pose legible when a fist owns the hands.
+	var guarding: bool = game.get("dragon_fists") != null and game.dragon_fists.has_gloves()
 	var slot := 0
 	for id in IDS:
 		if levels[id] < 1: continue
 		if _swings.has(id): ART.attack(self, id, _swings[id], hand)
-		elif game.player.electric_stun_left <= 0: ART.idle(self, id, slot, hand, _clock)
+		elif not guarding and game.player.electric_stun_left <= 0: ART.idle(self, id, slot, hand, _clock)
 		slot += 1
 	if chain: ART.combo(self, hand, chain, _chain_left)

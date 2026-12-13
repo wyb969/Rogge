@@ -5,7 +5,7 @@ const AWAKEN := {
 	"regen_up":"生命低于一半时触发双重回复。", "shield_up":"护盾完全挡住攻击时立即刷新冲刺。",
 	"lifesteal_up":"生命低于一半时，吸血额外恢复已损生命的 2%。",
 	"monster_necklace":"拾取治疗球时立即刷新冲刺。", "critical_glasses":"每第五次直接暴击造成双倍暴击伤害。",
-	"left_fist":"左拳反侧攻击也获得四分之一拳伤加成。","right_fist":"右拳反侧攻击也获得四分之一拳伤加成。",
+	"left_fist":"左拳伤害提高20%。","right_fist":"右拳伤害提高20%。",
 	"freeze_up":"寒冰触发时完全定身。","ice_wave":"末峰击碎冰壳，十二级解锁碎冰溅射。",
 	"light_thorn":"鞭梢甩出范围鞭花，十二级解锁回抽二次命中。"
 }
@@ -17,13 +17,15 @@ static func orange_text(id: String) -> String:
 const PASSIVES := {
 	"regen_up": "regen_level", "shield_up": "shield_level", "lifesteal_up": "lifesteal_level",
 	"monster_necklace": "monster_necklace_level", "critical_glasses": "critical_glasses_level",
-	"left_fist": "left_fist_level", "right_fist": "right_fist_level",
 }
 const SINGLE_SPELLS := {
 	"bomb": "bomb_controller", "banana_fan": "banana_fan", "light_thorn": "light_thorn", "ice_wave": "ice_wave", "ghost_dash": "ghost_dash", "blood_vortex": "blood_vortex", "draw_slash": "draw_slash", "black_hole": "black_hole",
 	"poison_trail": "poison_trail", "lightning_ring": "lightning_ring",
 }
-const MELEE := preload("res://script/melee_weapons.gd").IDS
+const FISTS := preload("res://script/equipment_combos.gd").FIST_MEMBERS
+const MELEE := preload("res://script/melee_weapons.gd").IDS + FISTS
+const AMP_MAX_LEVEL := 7
+const AMP_FORGE_TIP := "锻造每升一级，战曲间隔缩短1秒，最短12秒。"
 const ARCANE := preload("res://script/arcane_weapons.gd").IDS
 const RELICS := preload("res://script/relic_weapons.gd").IDS
 const BOOK := preload("res://script/circle_unit.gd")
@@ -33,6 +35,7 @@ static func weighted(first: float, increment: float, total: float, strongest: fl
 	return first * strongest + increment * maxf(0.0, total - strongest)
 
 static func _weapon_group(g: Node, id: String) -> Node:
+	if id in FISTS or id == "dragon_amp": return g.dragon_fists
 	if id in MELEE: return g.melee_weapons
 	if id in ARCANE: return g.arcane_weapons
 	if id in RELICS: return g.relic_weapons
@@ -57,6 +60,7 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 		second = g.dimension_lab.stats_for(id,2)
 	elif multi != null:
 		stats = multi.stats_for(id, count)
+		if id == "dragon_amp": return stats
 		first = multi.stats_for(id, 1)
 		second = multi.stats_for(id, 2)
 		if id in MELEE:
@@ -74,6 +78,7 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 	if not stats.is_empty():
 		var key := "dps" if stats.has("dps") else "damage"
 		stats[key] = weighted(first[key], second[key] - first[key], power, peak)
+		if id in FISTS and count >= 9: stats.damage *= 1.20
 		var milestone := mini(6, floori(count / 3.0))
 		for field in ["range","radius"]:
 			if stats.has(field) and id not in ["micro_cell","ice_wave","wind_emblem","echo_ember"]:
@@ -115,8 +120,6 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 		"lifesteal_up":
 			return {"percent": weighted(p.lifesteal_percent_for(1),p.LIFESTEAL_PERCENT_STEP,power,peak),
 				"cap": weighted(p.lifesteal_cap_for(1),p.LIFESTEAL_CAP_STEP,power,peak), "flat": p.LIFESTEAL_FLAT * peak}
-		"left_fist", "right_fist":
-			return {"bonus": weighted(p.get_fist_bonus(1),p.get_fist_bonus(2)-p.get_fist_bonus(1),power,peak)}
 		"critical_glasses":
 			# Above guaranteed crit, additional contribution raises the bonus damage.
 			var chance := power * CRIT.CHANCE_PER_LEVEL
@@ -130,7 +133,7 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 		if count >= 9: p.awakened[id] = true
 		else: p.awakened.erase(id)
 		if id == "critical_glasses" and count < 9: p.awakened_crits = 0
-	if not AWAKEN.has(id):
+	if not AWAKEN.has(id) and id != "dragon_amp":
 		if count >= 9: p.orange_weapons[id] = count
 		else: p.orange_weapons.erase(id)
 	if PASSIVES.has(id):
@@ -207,6 +210,8 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 static func describe(g: Node, id: String, count: int, power: float, peak := -1.0, crimson := false) -> String:
 	if count <= 0: return "—"
 	var data := preload("res://script/equipment_combos.gd").combat_stats(id,profile(g,id,count,power,peak),crimson)
+	if id == "dragon_amp":
+		return L10n.text("近战 +%s%%") % CardNumbers.number(data.bonus * 100) + " · %ss" % CardNumbers.number(data.interval)
 	if data.has("lo"): return "%s %d–%d" % [L10n.text("基础伤害"), data.lo, data.hi]
 	if data.has("chance"):
 		return "%s %s%% · ×%s" % [L10n.text("暴击率"), CardNumbers.number(100.0 * data.chance),CardNumbers.number(data.crit)]

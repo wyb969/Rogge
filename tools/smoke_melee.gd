@@ -161,22 +161,22 @@ func pike() -> void:
 	var wide := enemy(90,47)
 	var far := enemy(172)
 	var rear := enemy(-68)
-	game.player.upgrade_right_fist()
 	tip.defense = 0.25
 	start("cloud_pike")
 	melee._physics_process(0.1)
 	damage(near, 0.0, "thrust windup")
+	game.player.melee_multiplier = 1.3
 	melee._physics_process(0.02)
-	damage(near, 30.0, "one right-fist multiplier")
-	damage(regular, 30.0, "pierces one pixel before the final third")
-	damage(tip, 45.0, "first pixel of final third doubles damage, fist and defense apply once")
+	damage(near, 32.5, "one amplifier bonus applied at impact after windup")
+	damage(regular, 32.5, "pierces one pixel before the final third")
+	damage(tip, 48.75, "first pixel of final third doubles damage, amplifier and defense apply once")
 	melee._physics_process(0.4)
-	damage(graze, 60.0, "blade edge intersects enemy body")
+	damage(graze, 65.0, "blade edge intersects enemy body")
 	damage(wide, 0.0, "outside thrust width")
 	damage(far, 0.0, "outside thrust length")
 	damage(rear, 0.0, "behind thrust")
-	damage(near, 30.0, "retraction never doubles damage")
-	game.player.right_fist_level = 0
+	damage(near, 32.5, "retraction never doubles damage")
+	game.player.melee_multiplier = 1.0
 	clear_arena()
 
 func body_edges() -> void:

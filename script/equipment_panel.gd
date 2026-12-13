@@ -105,15 +105,17 @@ const EQUIP_DEFS: = {
 		"start_level": 0
 	}, 
 	"left_fist": {
-		"title": "左拳", 
-		"icon": "res://rogge_art/icons/skills-equipment/A046.png", 
-		"start_level": 0
-	}, 
+		"title": "左拳", "icon": "res://rogge_art/dragon/left_fist-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "贴近敌人，青色左拳会自动瞄准最近的目标。出拳快，适合追着敌人打。"
+	},
 	"right_fist": {
-		"title": "右拳", 
-		"icon": "res://rogge_art/icons/skills-equipment/A047.png", 
-		"start_level": 0
-	}, 
+		"title": "右拳", "icon": "res://rogge_art/dragon/right_fist-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。"
+	},
+	"dragon_amp": {
+		"title": "乔峰的音响", "icon": "res://rogge_art/dragon/dragon_amp-icon.png", "start_level": 0, "max_level": 1,
+		"tip": "近战伤害提高30%。每18秒奏响《降龙十八掌》，游龙绕身6秒，近战总加成升至50%。"
+	},
 	"drone_up": {
 		"title": "无人机", 
 		"icon": "res://rogge_art/icons/skills-equipment/A048.png", 
@@ -373,14 +375,15 @@ func refresh_combo_borders() -> void:
 		if not is_instance_valid(border): continue
 		var group := COMBOS.group_for(id)
 		var active := crimson_active if group == "crimson" else (growth if group == "growth" else arsenal)
-		if COMBOS.PAIRS.has(group):
+		if group == "fists" or COMBOS.PAIRS.has(group):
 			active = true
 			for member in COMBOS.members_for(group):
 				if get_level(member) == 0: active = false
 		if group == "dragon": active = dragon_active
 		if group == "pocket": active = pocket_active
 		if group == "dimension": active = dimension_active
-		border.configure(group, COMBOS.color_for(group), active)
+		var tint := GamePalette.icon_accent(id) if group == "fists" else COMBOS.color_for(group)
+		border.configure(group, tint, active)
 		if active: _active_combo_borders.append(border)
 	_apply_combo_phases()
 	set_process(not _active_combo_borders.is_empty())

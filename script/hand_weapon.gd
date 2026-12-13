@@ -91,7 +91,7 @@ func _move_with_hits(destination: Vector2) -> void :
 		_hit_ids[body.get_instance_id()] = true
 		_kick = 1.0
 		body.apply_hit({
-			"damage": weapon_demage, 
+			"damage": player.melee_damage(weapon_demage) if is_instance_valid(player) and player.has_method("melee_damage") else weapon_demage,
 			"direction": (body.global_position - before).normalized(), 
 			"source": self, 
 		})

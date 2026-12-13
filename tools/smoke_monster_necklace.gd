@@ -117,11 +117,7 @@ func _run() -> void :
 			push_error(failure)
 		quit(1)
 		return
-	var offered: = false
-	for button in game.rest_hub._buttons:
-		if button.get_meta("reward_id") == "monster_necklace":
-			offered = true
-	_expect(offered, "rest hub offers the same item")
+	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(game.rest_hub, ["monster_necklace"]), "rest can offer a fourth necklace rank")
 	game.rest_hub._on_reward_pressed("monster_necklace")
 	game.rest_hub._on_reward_pressed("monster_necklace")
 	_expect(player.monster_necklace_level == 3 and game.equipment_panel.get_level("monster_necklace") == 3, "repeated rest selections do not grant rewards early")

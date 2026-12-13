@@ -99,7 +99,7 @@ func _run() -> void :
 	trials.continue_button.pressed.emit()
 	await process_frame
 	_expect(trials.results.power.passed and game.rest_hub.visible, "success records the result and continues through normal rest")
-	game.rest_hub._on_reward_pressed("max_hp")
+	game.rest_hub._buttons[0].pressed.emit()
 	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(game.spawner.stage == 5 and not paused, "strength interlude resumes stage five")

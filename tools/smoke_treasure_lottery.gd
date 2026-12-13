@@ -76,7 +76,7 @@ func _run() -> void :
 	guardian.take_damage(1000000)
 	await process_frame
 	_expect(spawner._mini_cleared and game._lottery_pending and not is_instance_valid(game.treasure_lottery), "death awards one queued chest without overlapping level-up")
-	game.pause_menu.on_card_selected("monster_necklace")
+	game.pause_menu.on_card_selected(game.pause_menu._offered[0])
 	await process_frame
 	await process_frame
 	var lottery: Node = game.treasure_lottery
@@ -128,7 +128,7 @@ func _run() -> void :
 	lottery._button.pressed.emit()
 	await process_frame
 	_expect(game.pause_menu.visible and paused, "queued level-up opens after claim")
-	game.pause_menu.on_card_selected("monster_necklace")
+	game.pause_menu.on_card_selected(game.pause_menu._offered[0])
 	await process_frame
 
 	spawner.stage = 2
@@ -137,8 +137,8 @@ func _run() -> void :
 	spawner._on_boss_defeated()
 	await process_frame
 	_expect(game.rest_hub.visible and paused, "second-stage clear now opens rest instead of victory")
-	game.rest_hub._on_reward_pressed("max_hp")
-	game.rest_hub._on_next_pressed()
+	game.rest_hub._buttons[0].pressed.emit()
+	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(spawner.stage == 3 and not paused and spawner.stage_boss_countdown > 0, "rest Next enters stage three with normal pressure and a final timer")
 

@@ -2,6 +2,7 @@ class_name CodexData
 extends RefCounted
 
 const QUALITY := preload("res://script/card_quality_style.gd")
+const AVAILABILITY := preload("res://script/card_availability.gd")
 const FORGE := preload("res://script/forge_stats.gd")
 const EQUIPMENT = preload("res://script/equipment_panel.gd")
 const PREVIEW = preload("res://script/card_preview.gd")
@@ -403,12 +404,17 @@ const EXTRA = [
 static func entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id in EQUIPMENT.EQUIP_DEFS:
+		if not AVAILABILITY.is_active(id): continue
 		var def: Dictionary = EQUIPMENT.EQUIP_DEFS[id]
 		result.append({"id":id,"category":0,"title":def.title,"icon":def.icon,"detail":CARDS[id].detail})
 	for group: String in EQUIPMENT.COMBOS.PAIRS:
 		var pair: Dictionary = EQUIPMENT.COMBOS.PAIRS[group]
+		if not pair.members.all(AVAILABILITY.is_active): continue
 		result.append({"id":"combo_"+group,"category":4,"title":pair.title,"icon":"equipment:"+pair.members[0],"detail":pair.hint})
 	for source in EXTRA:
+		if source.id.begins_with("combo_"):
+			var members := EQUIPMENT.COMBOS.members_for(source.id.trim_prefix("combo_"))
+			if not members.all(AVAILABILITY.is_active): continue
 		var entry: Dictionary = source.duplicate()
 		if entry.has("power"): entry.title = POWERS.TITLES[entry.power]
 		result.append(entry)

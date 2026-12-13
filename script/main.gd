@@ -233,15 +233,15 @@ func _hero_chosen(index: int) -> void:
 
 func _on_crimson_practice() -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index], 20)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "crimson")
 
 func _on_theme_practice(roll: int) -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index],roll)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "dragon" if roll == 10 else "pocket")
 
 func _on_dimension_practice() -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index], 25)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "dimension")
 
 func _on_starting_loadout_claimed(rolled: Dictionary) -> void:
 	await _launch_run(&"", rolled)

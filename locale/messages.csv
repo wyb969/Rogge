@@ -1888,3 +1888,25 @@ Dragon Palms plays every 18s.,Dragon Palms plays every 18s.,每18秒奏响《降
 "Melee +30%, rising to +50% for 6s.","Melee +30%, rising to +50% for 6s.",近战+30%，游龙6秒升至+50%。
 近身时每6秒触发12记交替连拳。,"In range, alternate 12 hits every 6s.",近身时每6秒触发12记交替连拳。
 "In range, alternate 12 hits every 6s.","In range, alternate 12 hits every 6s.",近身时每6秒触发12记交替连拳。
+增加生命上限并回满,Raise HP and refill,增加生命上限并回满
+Raise HP and refill,Raise HP and refill,增加生命上限并回满
+减少受到的伤害,Take less damage,减少受到的伤害
+Take less damage,Take less damage,减少受到的伤害
+提高基础移动速度,Raise base speed,提高基础移动速度
+Raise base speed,Raise base speed,提高基础移动速度
+枪械冷却同步缩短,Also speeds up guns,枪械冷却同步缩短
+Also speeds up guns,Also speeds up guns,枪械冷却同步缩短
+定时恢复生命,HP per heal tick,定时恢复生命
+HP per heal tick,HP per heal tick,定时恢复生命
+直接命中时吸血,Heal on direct hits,直接命中时吸血
+Heal on direct hits,Heal on direct hits,直接命中时吸血
+每次击杀获得护盾,Shield per kill,每次击杀获得护盾
+Shield per kill,Shield per kill,每次击杀获得护盾
+每颗回血球的回复量,HP per dropped orb,每颗回血球的回复量
+HP per dropped orb,HP per dropped orb,每颗回血球的回复量
+第 %d 关 · 通关奖励,Stage %d · Rewards,第 %d 关 · 通关奖励
+Stage %d · Rewards,Stage %d · Rewards,第 %d 关 · 通关奖励
+已选中一张 · 确认后领取,One selected · Confirm to claim,已选中一张 · 确认后领取
+One selected · Confirm to claim,One selected · Confirm to claim,已选中一张 · 确认后领取
+四选一 · 确认前可改选,Choose one of four rewards,四选一 · 确认前可改选
+Choose one of four rewards,Choose one of four rewards,四选一 · 确认前可改选

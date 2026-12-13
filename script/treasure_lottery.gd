@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal reward_claimed(upgrade_id: String, levels: int)
 const SPIN_SECONDS: = 2.9
+const CARD_POOL := preload("res://script/card_availability.gd")
 var reward: Dictionary = {}
 var bonus_levels: = 0
 var old_level: = 0
@@ -165,9 +166,10 @@ func _fit() -> void :
 		panel.custom_minimum_size = Vector2(reel_size, reel_size)
 
 func open_lottery(pool: Array, equipment: Control, forged_run := false) -> void :
+	var available := pool.filter(func(card): return CARD_POOL.is_active(card.id))
+	if available.is_empty(): return
+	_pool = available
 	bonus_levels = bonus_for_roll(randi_range(0, 99))
-	_pool = pool.duplicate()
-	if _pool.is_empty(): return
 	reward = _pool.pick_random().duplicate(true)
 	old_level = equipment.get_level(str(reward.id))
 	# Practice uses capped ranks. A normal forge run can upgrade past them.
@@ -204,7 +206,7 @@ func _set_reel(i: int, data: Dictionary) -> void :
 	preload("res://script/visual_style.gd").style_icon(_reels[i], str(data.id))
 
 func _on_button() -> void :
-	if claimed or spinning:
+	if not visible or claimed or spinning:
 		return
 	if not revealed:
 		spinning = true

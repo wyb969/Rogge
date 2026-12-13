@@ -132,6 +132,7 @@ func _run() -> void:
 	game.spawner._on_boss_defeated()
 	await process_frame
 	var hub: Node = game.rest_hub
+	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(hub, ["regen_up"]), "rest can offer the missing regeneration card")
 	hub._on_reward_pressed("regen_up")
 	_expect(not game.growth_combo_active and game.player.regen_level == 0, "selecting an unconfirmed rest reward cannot activate a set")
 	hub._on_next_pressed()

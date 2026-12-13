@@ -6,6 +6,7 @@ extends CanvasLayer
 signal upgrade_selected(upgrade_id: String)
 
 const DRAW_COUNT: = 3
+const CARD_POOL := preload("res://script/card_availability.gd")
 const _DRAFT_SETS := preload("res://script/equipment_combos.gd")
 const PREVIEW := preload("res://script/card_preview.gd")
 const LIGHTNING_RING: = preload("res://script/lightning_ring.gd")
@@ -34,15 +35,9 @@ var upgrade_pool: = [
 	{"id": "light_thorn", "title": "光之荆棘", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/light-thorn.png", "max_level": 5},
 	{"id": "ice_wave", "title": "冰刃波", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/ice-wave.png", "max_level": 5},
 	{"id": "ghost_dash", "title": "鬼影步", "desc": "", "icon": "res://rogge_art/combat-fx/ghost-dash/icon.png", "max_level": 5},
-	{"id":"solar_flare", "title":"太阳拳", "desc":"", "icon":"res://rogge_art/combat-fx/toon/solar_flare.png", "max_level":5},
-	{"id":"kienzan", "title":"气圆斩", "desc":"", "icon":"res://rogge_art/combat-fx/toon/kienzan.png", "max_level":5},
-	{"id":"kamehameha", "title":"龟派气功", "desc":"", "icon":"res://rogge_art/combat-fx/toon/kamehameha.png", "max_level":5},
 	{"id":"small_light", "title":"缩小灯", "desc":"", "icon":"res://rogge_art/combat-fx/toon/small_light.png", "max_level":5},
 	{"id":"air_cannon", "title":"空气炮", "desc":"", "icon":"res://rogge_art/combat-fx/toon/air_cannon.png", "max_level":5},
 	{"id":"big_light", "title":"放大灯", "desc":"", "icon":"res://rogge_art/combat-fx/toon/big_light.png", "max_level":5},
-	{"id": "portal_gun", "title": "传送枪", "desc": "", "icon": "res://rogge_art/combat-fx/dimension/portal_gun.png", "max_level": 5},
-	{"id": "errand_box", "title": "Meeseeks 盒子", "desc": "", "icon": "res://rogge_art/combat-fx/dimension/errand_box.png", "max_level": 5},
-	{"id": "micro_cell", "title": "微宇宙电池", "desc": "", "icon": "res://rogge_art/combat-fx/dimension/micro_cell.png", "max_level": 5},
 	{"id": "blood_vortex", "title": "嗜魂封魔斩", "desc": "", "icon": "res://rogge_art/combat-fx/blood-vortex/icon.png", "max_level": 5},
 	{"id": "draw_slash", "title": "拔刀斩", "desc": "", "icon": "res://rogge_art/combat-fx/draw-slash/icon.png", "max_level": 5},
 	{"id": "twin_fangs", "title": "弧月双刃", "desc": "", "icon": "res://rogge_art/melee/twin_fangs-icon.png", "max_level": 5},
@@ -380,6 +375,7 @@ func available_upgrades() -> Array:
 	var game: = _get_game()
 	var result: Array = []
 	for entry in upgrade_pool:
+		if not CARD_POOL.is_active(entry.id): continue
 		if game == null:
 			result.append(entry)
 			continue
@@ -454,7 +450,7 @@ func _freeze_desc() -> String: return PREVIEW.build(_get_game(), "freeze_up").de
 
 
 func on_card_selected(upgrade_id: String):
-	if not visible: return
+	if not visible or not CARD_POOL.is_active(upgrade_id): return
 	if not pending_quality.is_empty() and not pending_quality.has(upgrade_id): return
 	visible = false
 	get_tree().paused = false

@@ -3,13 +3,15 @@ extends "res://script/treasure_lottery.gd"
 signal loadout_claimed(loadout: Dictionary)
 
 const MAX_REROLLS := 3
+const JACKPOT_CHANCE := 30.0
+const JACKPOTS := ["growth", "arsenal", "pocket", "crimson"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
 # Each of these can deal damage on its own at rank one.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
 	"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist",
-	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
+	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "small_light", "air_cannon", "big_light", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
 var loadout: Dictionary = {}
 var rerolls_left := MAX_REROLLS
 var _reroll: Button
@@ -21,46 +23,31 @@ var tier_labels: Array[Label] = []
 func reel_capacity() -> int:
 	return 4
 
-static func draw_loadout(perk: String, percentile: float) -> Dictionary:
-	var cards: Array[String] = []
+static func draw_loadout(perk: String, percentile := -1.0) -> Dictionary:
+	# Keep the advertised 30% jackpot chance, shared equally by the live sets.
 	var group := ""
+	if percentile < 0.0: percentile = randi_range(0, 399) * 0.25
+	if percentile < JACKPOT_CHANCE:
+		group = JACKPOTS[floori(percentile * JACKPOTS.size() / JACKPOT_CHANCE)]
+	return _make_loadout(perk, group)
+
+static func _make_loadout(perk: String, group: String) -> Dictionary:
+	var cards: Array[String] = []
 	var backup := ""
 	var weapons := WEAPONS.duplicate()
 	weapons.erase(perk)
-	if percentile < 30:
-		if percentile < 5:
-			group = "growth"
-			cards.assign(COMBOS.GROWTH_MEMBERS)
-			if perk not in WEAPONS:
-				backup = weapons.pick_random()
-		elif percentile < 10:
-			group = "arsenal"
-			cards.assign(COMBOS.ARSENAL_MEMBERS)
-		elif percentile < 15:
-			group = "dragon"
-			cards.assign(COMBOS.DRAGON_MEMBERS)
-		elif percentile < 20:
-			group = "pocket"
-			cards.assign(COMBOS.POCKET_MEMBERS)
-		elif percentile < 25:
-			group = "crimson"
-			cards.assign(COMBOS.CRIMSON_MEMBERS)
-		else:
-			group = "dimension"
-			cards.assign(COMBOS.DIMENSION_MEMBERS)
+	if not group.is_empty():
+		cards.assign(COMBOS.members_for(group))
+		if group == "growth" and perk not in WEAPONS:
+			backup = weapons.pick_random()
 	else:
 		cards.append(weapons.pick_random())
-		var candidates := EQUIPMENT.keys()
+		var candidates := EQUIPMENT.keys().filter(CARD_POOL.is_active)
 		candidates.shuffle()
 		for id: String in candidates:
 			if id == perk or id in cards: continue
 			var owned := cards + [perk, id]
-			if COMBOS.GROWTH_MEMBERS.all(func(item): return item in owned): continue
-			if COMBOS.DRAGON_MEMBERS.all(func(item): return item in owned): continue
-			if COMBOS.POCKET_MEMBERS.all(func(item): return item in owned): continue
-			if COMBOS.DIMENSION_MEMBERS.all(func(item): return item in owned): continue
-			if COMBOS.CRIMSON_MEMBERS.all(func(item): return item in owned): continue
-			if COMBOS.ARSENAL_MEMBERS.all(func(item): return item in owned): continue
+			if JACKPOTS.any(func(key): return COMBOS.members_for(key).all(func(item): return item in owned)): continue
 			cards.append(id)
 			if cards.size() == 3: break
 	return {"cards": cards, "group": group, "backup": backup, "perk": perk, "tiers": {}}
@@ -107,6 +94,7 @@ func _ready() -> void:
 		roll_tweens.append(null)
 	_fit()
 	for id: String in EQUIPMENT:
+		if not CARD_POOL.is_active(id): continue
 		var card: Dictionary = EQUIPMENT[id].duplicate()
 		card.id = id
 		_pool.append(card)
@@ -123,17 +111,25 @@ func _fit() -> void:
 		_reroll.custom_minimum_size.y = _button.custom_minimum_size.y
 
 func open_for(perk: String, practice_roll := -1) -> void:
+	_open(draw_loadout(perk, float(practice_roll)))
+
+# Named practice presets are separate from the player-facing percentile table.
+func open_preset(perk: String, group: String) -> void:
+	if group not in JACKPOTS and group not in ["dragon", "dimension"]: return
+	_open(_make_loadout(perk, group))
+
+func _open(rolled: Dictionary) -> void:
 	rerolls_left = MAX_REROLLS
 	_reroll.hide()
 	claimed = false
-	_prepare_roll(perk, practice_roll)
+	_prepare_roll(rolled)
 	get_tree().paused = true
 	root_clear_movement()
 	show()
 	_button.grab_focus()
 
-func _prepare_roll(perk: String, practice_roll := -1) -> void:
-	loadout = draw_loadout(perk, float(practice_roll) if practice_roll >= 0 else randi_range(0,399) * 0.25)
+func _prepare_roll(rolled: Dictionary) -> void:
+	loadout = rolled
 	_reel_panels[3].hide()
 	_fit()
 	_reroll.disabled = true
@@ -149,7 +145,7 @@ func _prepare_roll(perk: String, practice_roll := -1) -> void:
 	_title.text = L10n.text("开局老虎机")
 	_result.text = L10n.text("转动三轴，领取开局装备")
 	_result.add_theme_color_override("font_color", Color.WHITE)
-	_detail.text = L10n.text("角色自带：%s · 完整套装概率 30%%") % item_name(perk)
+	_detail.text = L10n.text("角色自带：%s · 完整套装概率 30%%") % item_name(loadout.perk)
 	for i in _reels.size():
 		tier_labels[i].hide()
 		_set_reel(i, _pool.pick_random())
@@ -161,7 +157,7 @@ func _prepare_roll(perk: String, practice_roll := -1) -> void:
 func _on_reroll_pressed() -> void:
 	if not visible or claimed or not revealed or spinning or rerolls_left <= 0: return
 	rerolls_left -= 1
-	_prepare_roll(loadout.perk)
+	_prepare_roll(draw_loadout(loadout.perk))
 	super._on_button()
 
 func item_name(id: String) -> String:

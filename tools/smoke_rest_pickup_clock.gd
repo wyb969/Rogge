@@ -42,6 +42,7 @@ func _run() -> void :
 	if not is_instance_valid(game.rest_hub):
 		_finish()
 		return
+	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(game.rest_hub, ["monster_necklace"]), "first necklace is available as a boss reward")
 	for button in game.rest_hub._buttons:
 		if str(button.get_meta("reward_id")) == "monster_necklace":
 			button.pressed.emit()

@@ -53,7 +53,7 @@ func show_damage(text: String, _start_pos: Vector2, _height: float, _spread: flo
 	# Run-owned effects are children of Game/EffectContainer. Standalone
 	# labels have neither a combat mixer nor nearby-number history.
 	var game := get_parent().get_parent()
-	var ref := game.get_meta(&"rogge_feedback", null) as WeakRef if game != null else null
+	var ref := game.get_meta(&"rogge_feedback") as WeakRef if game != null and game.has_meta(&"rogge_feedback") else null
 	var feedback: Node = ref.get_ref() if ref != null else null
 	var lane: int = feedback.register_popup(global_position, _critical) if feedback != null else 0
 	var lift := 24 if _critical else (14 if _status else 18)

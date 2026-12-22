@@ -437,7 +437,7 @@ func play_menu_bgm() -> void :
 	_desired_bgm = BgmKind.MENU
 	_stop_result_sfx()
 	adventure_music.stop()
-	boss_audio_player.stop()
+	_stop_encounter_bgm()
 	_play_bgm_player(menu_audio_player)
 
 func play_game_bgm(stage: int = 1, new_run: bool = false) -> void :
@@ -445,7 +445,7 @@ func play_game_bgm(stage: int = 1, new_run: bool = false) -> void :
 	_desired_bgm = BgmKind.GAME
 	_stop_result_sfx()
 	menu_audio_player.stop()
-	boss_audio_player.stop()
+	_stop_encounter_bgm()
 	adventure_music.play_stage(stage, new_run, not OS.has_feature("web") or _web_audio_unlocked)
 	_ensure_web_ready()
 
@@ -453,7 +453,7 @@ func preview_game_bgm_next() -> void :
 	_desired_bgm = BgmKind.GAME
 	_stop_result_sfx()
 	menu_audio_player.stop()
-	boss_audio_player.stop()
+	_stop_encounter_bgm()
 	adventure_music.preview_next( not OS.has_feature("web") or _web_audio_unlocked)
 	_ensure_web_ready()
 
@@ -465,14 +465,23 @@ func play_boss_bgm(stage: int = 1) -> void :
 func play_forge_bgm() -> void:
 	_play_encounter_bgm(BgmKind.FORGE, FORGE_MUSIC, -5.0)
 
+func _stop_encounter_bgm() -> void:
+	boss_audio_player.stop()
+	if boss_audio_player.bus != BACKING_BUS:
+		boss_audio_player.bus = BACKING_BUS
+
 func _play_encounter_bgm(kind: BgmKind, selected: AudioStream, gain_db: float) -> void:
 	_desired_bgm = kind
 	_stop_result_sfx()
 	menu_audio_player.stop()
 	adventure_music.stop()
-	if boss_audio_player.stream != selected:
+	# The forge borrows the stopped boss player but must never inherit the
+	# combat fade. Only switch buses at a scene change, never on a song hit.
+	var route: StringName = &"Music" if kind == BgmKind.FORGE else BACKING_BUS
+	if boss_audio_player.stream != selected or boss_audio_player.bus != route:
 		boss_audio_player.stop()
-		boss_audio_player.stream = selected
+		if boss_audio_player.bus != route: boss_audio_player.bus = route
+		if boss_audio_player.stream != selected: boss_audio_player.stream = selected
 	boss_audio_player.volume_db = gain_db
 	_play_bgm_player(boss_audio_player)
 
@@ -505,7 +514,7 @@ func stop_bgm() -> void :
 	_desired_bgm = BgmKind.NONE
 	menu_audio_player.stop()
 	adventure_music.stop()
-	boss_audio_player.stop()
+	_stop_encounter_bgm()
 
 func _stop_result_sfx() -> void :
 	victory_audio_player.stop()

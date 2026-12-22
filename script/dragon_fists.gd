@@ -114,6 +114,7 @@ func _refresh_bonus() -> void:
 func _stop_song() -> void:
 	if song_left > 0: AudioManager.stop_dragon_song()
 	song_left = 0.0
+	queue_redraw()
 	_refresh_bonus()
 	_back.queue_redraw()
 
@@ -159,6 +160,7 @@ func _tick_song(delta: float) -> void:
 		songs += 1
 		song_cooldown = _stats(AMP).interval
 		song_left = SONG_LENGTH
+		RunDiagnostics.mark_transition("dragon_song", {"count":songs})
 		_refresh_bonus()
 		AudioManager.start_dragon_song()
 	if song_left > 0: _back.queue_redraw()
@@ -279,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_beat = maxf(0,_beat-delta*8)
 	if levels.dragon_amp: _tick_song(delta)
-	queue_redraw()
+	if song_left>0 or has_gloves(): queue_redraw()
 	if not levels.left_fist and not levels.right_fist: return
 	if game.player.electric_stun_left > 0:
 		if _attacks.size() or burst_left:

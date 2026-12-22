@@ -47,7 +47,7 @@ func _cue(clock: float, priority: Priority, cue: AudioStream, gain: float, pitch
 	if clock < _ready_at and priority <= _priority: return false
 	_priority = priority
 	_ready_at = clock + cue.get_length()/pitch
-	stream = cue
+	if stream != cue: stream = cue
 	pitch_scale = pitch
 	volume_db = gain
 	play()

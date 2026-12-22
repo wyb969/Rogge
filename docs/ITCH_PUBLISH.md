@@ -27,7 +27,7 @@ GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发
 
 ## 验证边界
 
-当前发布流程运行 75 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。本轮纳入 `smoke_adventure_music`、`smoke_audio_mix`、`smoke_combo_gun`、`smoke_weather_audio`、`smoke_attack_audio`、`smoke_forge_juice`、`smoke_terrain_audio`。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
+当前发布流程运行 76 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。本轮增加 `smoke_web_hitches`，检查菜单预热、雨天光晕、地雷路径判定和多事件帧耗时记录。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
 
 现存脚本退出时的 ObjectDB / resources-in-use 警告保留在报告中，与运行中脚本/解析错误分开。若出现新运行时错误或检查断言失败，发布任务必须停止；不得将其混同于已知退出警告忽略。
 

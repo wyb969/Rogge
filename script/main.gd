@@ -83,9 +83,11 @@ func _ready() -> void :
 	game_end_ui.hide_result()
 
 	await load_new_game()
-	preload("res://script/blood_vortex_fx.gd").warm_at_menu(main_ui, game.combat_feedback.impact_feedback.material)
-
 	show_main_menu()
+	if DisplayServer.get_name() != "headless":
+		var warm := preload("res://script/combat_prewarm.gd").new()
+		warm.prepare(game)
+		main_ui.add_child(warm)
 
 	# Explicit playtest links use existing presets once. Home still returns to
 	# the full title screen and does not carry equipment into a new run.
@@ -192,11 +194,23 @@ func show_main_menu() -> void :
 
 func _layout_build_version() -> void :
 	var vp: = get_viewport().get_visible_rect().size
-	var ui_scale := maxf(0.8, minf(vp.x/540.0,vp.y/600.0))
-	build_version_label.modulate = Color("#aec5d2")
-	UiFonts.apply_to_label(build_version_label, int(12 * ui_scale))
-	build_version_label.position = Vector2(14 * ui_scale, vp.y - 36 * ui_scale)
-	build_version_label.size = Vector2(vp.x * 0.58, 24 * ui_scale)
+	var ui := preload("res://script/boss_hud_layout.gd").display_scale(self)
+	var scale_ui := clampf(ui,0.85,minf(vp.x/285.0,vp.y/300.0))
+	var tag := StyleBoxFlat.new()
+	tag.bg_color = Color("06162bd9")
+	tag.set_corner_radius_all(roundi(3*scale_ui))
+	tag.set_content_margin_all(roundi(4*scale_ui))
+	tag.content_margin_left = roundi(8*scale_ui)
+	tag.content_margin_right = tag.content_margin_left
+	build_version_label.add_theme_stylebox_override("normal",tag)
+	build_version_label.add_theme_color_override("font_color",Color("d2ecff"))
+	build_version_label.add_theme_color_override("font_outline_color",Color("06162b"))
+	build_version_label.add_theme_constant_override("outline_size",1)
+	build_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiFonts.apply_to_label(build_version_label,roundi(14*scale_ui))
+	build_version_label.reset_size()
+	var margin := clampf(roundf(9*scale_ui),3.0,maxf(3.0,vp.y*0.1-build_version_label.size.y))
+	build_version_label.position = Vector2(roundf(12*scale_ui),floorf(vp.y-margin-build_version_label.size.y))
 
 
 func start_game(rolled_start := false) -> void :

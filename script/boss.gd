@@ -371,7 +371,7 @@ func _apply_phase2_outline() -> void :
 	if sprite_2d == null:
 		return
 	if not (sprite_2d.material is ShaderMaterial):
-		sprite_2d.material = load("res://shaders/rainbow_outline.tres").duplicate()
+		sprite_2d.material = preload("res://shaders/rainbow_outline.tres").duplicate()
 	_sync_outline_frame_uv()
 
 func _sync_outline_frame_uv() -> void :

@@ -247,7 +247,7 @@ func _sync_elite_frame(sprite: Sprite2D) -> void:
 func set_elite_status() -> void :
 	is_elite = true
 	var sprite: Sprite2D = $Sprite2D
-	var mat: ShaderMaterial = load("res://shaders/rainbow_outline.tres").duplicate()
+	var mat: ShaderMaterial = preload("res://shaders/rainbow_outline.tres").duplicate()
 	mat.set_shader_parameter("outline_color", preload("res://script/visual_style.gd").ELITE)
 	sprite.material = mat
 	_sync_elite_frame(sprite)
@@ -871,6 +871,8 @@ func apply_hit(hit_data: Dictionary) -> void :
 		if crowded: stop = false
 		if not quiet and (crowded or hit_data.get("budget_impact", false)):
 			quiet = not FEEDBACK_BUDGET.allow_skill_impact()
+	elif not impact and not quiet and hit_data.get("terrain_feedback",false) and _ordinary_theme_target():
+		quiet = not FEEDBACK_BUDGET.allow_terrain_impact()
 	var dealt: float = receive_hit(damage_dir, impact_damage, status_damage, crit_multiplier > 1.0, damage_is_final, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))), impact, quiet, stop, hit_data.get("impact_sound", &"body"))
 	if not hit_data.get("from_status", false) and not damage_is_final:
 		_report_lifesteal(dealt)

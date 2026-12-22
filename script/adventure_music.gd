@@ -44,10 +44,6 @@ func _ready() -> void :
 		player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		player.finished.connect(_on_finished.bind(player))
 
-# Route both overlapping stems together without interfering with their fades.
-func set_music_bus(bus_name: StringName) -> void:
-	for player in _players: player.bus = bus_name
-
 func play_stage(value: int, new_run: bool, allow_play: bool) -> void :
 	var next_stage: = clampi(value, 1, 6)
 	var changed: = stage != next_stage or preview_mode or new_run

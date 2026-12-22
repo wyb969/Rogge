@@ -18,7 +18,7 @@ const MAX_RAIN: = 96
 const MAX_SNOW: = 64
 const SURFACE_LIMIT := 28
 const SURFACE_CELL := 102.0
-const SIDES := [-1,1]
+const FIELD_SHEET := preload("res://rogge_art/environment-ui/field.png")
 static var _last_opening: = -1
 var running: = false
 var current_weather: = Weather.CLEAR
@@ -47,6 +47,13 @@ var _stage_profiles: = {}
 var _bag: Array[int] = []
 var _rng: = RandomNumberGenerator.new()
 var _rain: = PackedVector4Array()
+var _rain_extent := Vector2.ZERO
+var _rain_origins := PackedVector2Array()
+var _rain_velocity := PackedVector2Array()
+var _rain_tails := PackedVector2Array()
+var _rain_alpha := PackedFloat32Array()
+var _drops := PackedVector2Array()
+var _drop_colors := PackedColorArray()
 var _snow: = PackedVector4Array()
 var _snow_stars: = PackedVector3Array()
 var _motes := PackedVector3Array()
@@ -83,6 +90,11 @@ func _ready() -> void :
 	_background = get_parent().get_node("InfiniteBackground")
 	for i in MAX_RAIN:
 		_rain.append(Vector4(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
+	_rain_origins.resize(MAX_RAIN)
+	for seed in _rain:
+		_rain_velocity.append(Vector2(-55-seed.z*35,460+seed.z*300))
+		_rain_tails.append(Vector2(-2,9+seed.z*9))
+		_rain_alpha.append((0.12+seed.w*0.1)*(0.8+seed.w*0.4))
 	for i in MAX_SNOW:
 		_snow.append(Vector4(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
 	_snow_stars.resize(MAX_SNOW / 4)
@@ -90,6 +102,8 @@ func _ready() -> void :
 	_motes.resize(SURFACE_LIMIT)
 	_field = WeatherField.new()
 	_field.name = "WeatherField"
+	_drops.resize(MAX_RAIN*2)
+	_drop_colors.resize(MAX_RAIN)
 	_field.weather = self
 	_field.top_level = true
 	_field.z_index = -5
@@ -190,6 +204,8 @@ func apply_stage(value: int, immediate: bool = false) -> void :
 	_select(selected, immediate)
 
 func _select(kind: int, immediate: bool) -> void :
+	if kind != current_weather or immediate:
+		RunDiagnostics.mark_transition("weather",{"stage":stage,"kind":kind})
 	current_weather = kind as Weather
 	_transition_start = _weights.duplicate()
 	_transition_left = 0.0 if immediate else TRANSITION_SECONDS
@@ -257,8 +273,8 @@ func _process(delta: float) -> void :
 	if _lighting_left <= 0:
 		_lighting_left = 0.1
 		_update_environment()
-	_field.queue_redraw()
-	_snow_field.queue_redraw()
+	if rain_count>0: _field.queue_redraw()
+	if snow_count>0: _snow_field.queue_redraw()
 	if _surface_field.visible: _surface_field.queue_redraw()
 
 func _snow_bounds() -> Rect2:
@@ -302,8 +318,12 @@ func _update_environment() -> void :
 	sun_direction = Vector2(0.65, 0.76).rotated(sin(solar_phase * TAU) * 0.25).normalized()
 	_background.set_environment_light(ambient, sun_strength, sun_direction, elapsed, cloud_strength)
 	var boss_factor: = 0.72 if get_parent().spawner._boss_fight_active else 1.0
+	var had_rain := rain_count>0
+	var had_snow := snow_count>0
 	rain_count = int(MAX_RAIN * _weights[Weather.RAIN] * intensity * boss_factor)
 	snow_count = int(MAX_SNOW * _weights[Weather.SNOW] * intensity * boss_factor)
+	if had_rain and rain_count==0: _field.queue_redraw()
+	if had_snow and snow_count==0: _snow_field.queue_redraw()
 	_surface_field.visible = intensity > 0.0 and (_weights[0] + _weights[1] + _weights[2]) > 0.01
 	if not _surface_field.visible: surface_marks = 0
 	var period: = 0 if daylight > 0.72 else (1 if daylight < 0.18 else (2 if solar_phase < 0.5 else 3))
@@ -328,16 +348,26 @@ func time_name() -> String:
 	return L10n.text("黄昏") if solar_phase < 0.5 else L10n.text("黎明")
 
 func draw_weather(canvas: Node2D) -> void :
-	if not running: return
+	if not running or rain_count==0: return
+	if _drop_colors.size()!=rain_count:
+		_drops.resize(rain_count*2)
+		_drop_colors.resize(rain_count)
 	var vp: = get_viewport().get_visible_rect().size
+	if _rain_extent!=vp:
+		_rain_extent = vp
+		for i in MAX_RAIN:
+			_rain_origins[i] = Vector2(_rain[i].x,_rain[i].y)*vp
 	var hero: Vector2 = get_parent().player.get_global_transform_with_canvas().origin
+	var wrap := vp+Vector2(64,64)
 	for i in rain_count:
-		var seed: Vector4 = _rain[i]
-		var x: = fposmod(seed.x * vp.x - elapsed * (55 + seed.z * 35) + _wind_offset.x, vp.x + 64) - 32
-		var y: = fposmod(seed.y * vp.y + elapsed * (460 + seed.z * 300) + _wind_offset.y, vp.y + 64) - 32
-		var point: = Vector2(x, y)
-		var alpha: = (0.12 + seed.w * 0.1) * lerpf(0.25, 1, smoothstep(20, 85, point.distance_to(hero)))
-		canvas.draw_line(point, point + Vector2(-2.0, 9.0 + seed.z * 9), Color(0.64, 0.79, 0.95, alpha), 0.8 + seed.w * 0.4, false)
+		var point := (_rain_origins[i]+_rain_velocity[i]*elapsed+_wind_offset).posmodv(wrap)-Vector2(32,32)
+		var opacity := _rain_alpha[i]
+		var distance := point.distance_squared_to(hero)
+		if distance<85*85: opacity *= lerpf(0.25,1,smoothstep(20,85,sqrt(distance)))
+		_drops[2*i] = point
+		_drops[2*i+1] = point+_rain_tails[i]
+		_drop_colors[i] = Color(0.64,0.79,0.95,opacity)
+	canvas.draw_multiline_colors(_drops,_drop_colors,1.0,false)
 
 # Ground splashes in rain, drifting pollen in sun and fireflies at dusk.
 # Each motion is a function of world position and the pausable weather clock.
@@ -365,9 +395,8 @@ func draw_surface(canvas: Node2D) -> void:
 				var t := fposmod(elapsed * (1.35 + seed.w) + phase, 1.0)
 				var r := roundi(t * 7.0) + 1
 				var water := Color(GamePalette.ICE_REFLECTION, rain * (1.0 - t) * 0.35)
-				for side in SIDES:
-					canvas.draw_rect(Rect2(at + Vector2(-r * 0.5, side * r * 0.4), Vector2(r,1)), water)
-					canvas.draw_rect(Rect2(at + Vector2(side * r,0), Vector2(1.5,1)), water)
+				canvas.draw_texture_rect_region(FIELD_SHEET,Rect2(at-Vector2(10,6),Vector2(20,12)),
+					Rect2(14+r*24,114,20,12),water)
 			if light > 0.01:
 				var time := elapsed * (0.7 + seed.w * 0.45) + phase
 				var point := at + Vector2(cos(time) * 13, sin(time * 1.4) * 7)

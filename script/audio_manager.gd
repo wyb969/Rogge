@@ -75,7 +75,7 @@ const FIST_CUES := {
 var attacks := preload("res://script/combat_audio.gd").new()
 const BACKING_BUS := &"DragonBacking"
 var dragon_song := AudioStreamPlayer.new()
-var _backing_routed := false
+var _duck_active := false
 var _backing_gain := 1.0
 var _fist_voices := {}
 var _jab_index := 0
@@ -136,13 +136,15 @@ func _ready() -> void :
 		add_child(player)
 		_beast_players.append(player)
 
-	# Music and SFX still follow their own sliders. While a song is playing
-	# only the adventure/boss tracks go through this extra Music submix.
+	# Fixed submix. Moving a live stream to another bus at every song
+	# boundary also touches the cross-fade voices in the Web mixer.
 	if AudioServer.get_bus_index(BACKING_BUS) < 0:
 		var bus := AudioServer.get_bus_count()
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(bus, BACKING_BUS)
 		AudioServer.set_bus_send(bus, &"Music")
+	game_audio_player.bus = BACKING_BUS
+	boss_audio_player.bus = BACKING_BUS
 	dragon_song.name = "EighteenPalms"
 	dragon_song.bus = &"Music"
 	dragon_song.stream = DRAGON_THEME
@@ -185,7 +187,7 @@ func focus_sfx(seconds: float = 0.2) -> void :
 	_focus_until_msec = maxi(_focus_until_msec, Time.get_ticks_msec() + int(seconds * 1000))
 
 func _process(_delta: float) -> void :
-	if _backing_routed: _mix_dragon_backing(_delta)
+	if _duck_active: _mix_dragon_backing(_delta)
 	var now: = Time.get_ticks_msec()
 	var dt: = clampf(float(now - _mix_tick) / 1000.0, 0, 0.1)
 	_mix_tick = now
@@ -380,33 +382,27 @@ func stop_fist_audio() -> void:
 	for voice in _fist_voices.values(): voice.stop()
 	_jab_index = 0
 
-func _route_backing(active: bool) -> void:
-	_backing_routed = active
-	var bus: StringName = BACKING_BUS if active else &"Music"
-	adventure_music.set_music_bus(bus)
-	boss_audio_player.bus = bus
-
 func _mix_dragon_backing(delta: float) -> void:
 	var singing := dragon_song.playing and not dragon_song.stream_paused
 	var target := 0.105 if singing else 1.0
 	if _backing_gain == target:
-		if not dragon_song.playing: _route_backing(false)
+		if not dragon_song.playing: _duck_active = false
 		return
 	_backing_gain = move_toward(_backing_gain, target, delta * (10.0 if singing else 3.2))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BACKING_BUS), linear_to_db(_backing_gain))
-	if _backing_gain == 1.0 and not dragon_song.playing: _route_backing(false)
+	if _backing_gain == 1.0 and not dragon_song.playing: _duck_active = false
 
 func start_dragon_song() -> void:
 	if dragon_song.playing: return
 	_ensure_web_ready()
-	_route_backing(true)
+	_duck_active = true
 	dragon_song.stream_paused = false
 	dragon_song.play()
 
 func pause_dragon_song(paused: bool) -> void:
 	if not dragon_song.playing: return
 	dragon_song.stream_paused = paused
-	if not paused and not _backing_routed: _route_backing(true)
+	if not paused: _duck_active = true
 
 func stop_dragon_song() -> void:
 	dragon_song.stop()
@@ -416,10 +412,10 @@ func _stop_combat_cues() -> void:
 	attacks.reset()
 	stop_dragon_song()
 	stop_fist_audio()
-	if _backing_routed:
+	if _duck_active:
 		_backing_gain = 1.0
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BACKING_BUS), 0.0)
-		_route_backing(false)
+		_duck_active = false
 	stop_gun_audio()
 	reset_pickup_combo()
 	stop_beast_power_audio()

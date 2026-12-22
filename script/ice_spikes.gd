@@ -24,6 +24,8 @@ var _scan_left := 0.0
 var _targets: Array[Node2D] = []
 var _contacts: Dictionary = {}
 var _seen: Dictionary = {}
+var _flash_until := 0.0
+var _arming := false
 var _flashes := PackedFloat32Array()
 var _audio := preload("res://script/terrain_audio.gd").new(
 	preload("res://assest/sounds/terrain_spikes.wav"),
@@ -61,6 +63,7 @@ func stop() -> void:
 	_targets.clear()
 	_seen.clear()
 	_bounds = Rect2i()
+	_flash_until = 0.0
 	_player_ready = 0
 	_scan_left = 0
 	hide()
@@ -132,6 +135,8 @@ func _touch_player() -> void:
 	if index < 0: return
 	_player_ready = _clock+CONTACT_INTERVAL
 	_flashes[index] = _clock+0.22
+	_flash_until = _flashes[index]
+	queue_redraw()
 	_audio.impact(_clock,true,0)
 	game.player.receive_attack(player_damage())
 
@@ -158,9 +163,10 @@ func _scan_enemies() -> void:
 		if index < 0: continue
 		contact.ready = _clock+CONTACT_INTERVAL
 		_flashes[index] = _clock+0.22
+		_flash_until = _flashes[index]
 		hits += 1
 		# Already computed environmental damage, independent of the player's crit/side/status bonuses.
-		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"ice_spikes","from_status":true,"damage_is_final":true,"source":self})
+		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"ice_spikes","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self})
 		if not weather.surface.active(): return
 	_audio.impact(_clock,false,hits)
 
@@ -176,6 +182,7 @@ func _physics_process(delta: float) -> void:
 		_stage = weather.stage
 		if not _origins.has(_stage): _origins[_stage] = game.player.global_position
 		_armed_at = _clock+ARM_SECONDS
+		_arming = true
 		_player_at = game.player.global_position+FOOT_OFFSET
 		show()
 	_refresh()
@@ -185,7 +192,10 @@ func _physics_process(delta: float) -> void:
 	if _scan_left <= 0:
 		_scan_left = 0.1
 		_scan_enemies()
-		queue_redraw()
+		if _arming or _flash_until>0:
+			_arming = _clock<_armed_at
+			queue_redraw()
+			if _clock>=_flash_until: _flash_until = 0.0
 
 func _draw() -> void:
 	if not _running: return

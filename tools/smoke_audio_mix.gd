@@ -75,7 +75,9 @@ func _run() -> void :
 		_expect(bus >= 0 and AudioServer.get_bus_send(bus) == &"Master", "three independent channels all route through Master")
 	for child in audio.get_children():
 		if not child is AudioStreamPlayer: continue
-		_expect(child.playback_type == AudioServer.PLAYBACK_TYPE_STREAM and child.bus in [&"Music", &"SFX"], "persistent effects and BGM use the same stream mixer on Web")
+		var backing: bool = child == audio.game_audio_player or child == audio.boss_audio_player
+		var correct_bus: bool = child.bus == audio.BACKING_BUS if backing else child.bus in [&"Music", &"SFX"]
+		_expect(child.playback_type == AudioServer.PLAYBACK_TYPE_STREAM and correct_bus, "persistent effects and BGM use the same stream mixer on Web")
 	for player in audio._juice_players.values():
 		_expect(player.bus == &"SFX" and player.max_polyphony == 1 and player.playback_type == AudioServer.PLAYBACK_TYPE_STREAM, "action cues stay bounded and use the effect channel")
 	_check_combat_cues(audio, store)

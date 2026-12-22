@@ -6,12 +6,13 @@ const LEFT := Color("55e5e0")
 const RIGHT := Color("ff9436")
 const GOLD := Color("ffdb66")
 const CREAM := Color("fff4bf")
-const OCHRE := Color("bf6426")
-const MANE := Color("b34525")
-const OUTLINE := Color("422331")
 const TEAL := Color("7ff4d4")
 const WHITE := GamePalette.HIT_FLASH_WHITE
 const INK := GamePalette.INK
+const BODY := preload("res://rogge_art/dragon/coil.png")
+const CELL := Vector2(144,72)
+const COLS := 13
+const RATE := 30
 const HEAD := preload("res://rogge_art/dragon/dragon_head.png")
 const AMP := preload("res://rogge_art/dragon/dragon_amp-icon.png")
 const GLOVES := {
@@ -37,7 +38,6 @@ static func dragon(c: Node2D, p: Vector2, t: float, behind: bool, beat: float) -
 	var pulse := pow(1.0-fmod(t,0.375)/0.375,3)
 	var radius := 42.0+3*pulse+beat*2.0+sin(t*3)*3+13*(1-fade)
 	var head_angle := -0.92+t*TAU/1.5
-	var span := 4.35*smoothstep(-0.07,0.54,t)*(1.0-smoothstep(5.44,6.16,t))
 	if behind:
 		# Rhythmic wake on the floor, dim enough to preserve hostile tells.
 		for i in 3:
@@ -47,47 +47,21 @@ static func dragon(c: Node2D, p: Vector2, t: float, behind: bool, beat: float) -
 			var spark := p+Vector2.from_angle(i*2.4+t*1.1)*(radius+6+(i%3)*4)
 			spark.y -= 13*fmod(t*1.5+i*0.37,1.0)
 			_shine(c,spark,2.2+1.7*sin(t*8+i*2.1),Color(CREAM,fade*0.83),PI/2)
-	const COUNT := 32
-	var prev := p+_coil(head_angle-span,t,radius)
-	for j in range(1,COUNT+1):
-		var u := float(j)/COUNT
-		var a := head_angle-(1.0-u)*span
-		var at := p+_coil(a,t,radius)
-		var delta := at-prev
-		var last := prev
-		prev = at
-		if (sin(a)<0) != behind: continue
-		var opacity := fade*(0.80 if behind else 0.95)
-		var width := (0.65+2.6*smoothstep(0,0.54,u))*(0.8+0.2*fade)
-		var axis := delta.normalized()
-		var fin := Vector2(cos(a),sin(a)*1.8).normalized()
-		var center := at.round()
-		if j%2 == 0:
-			var tip := center+fin*(width+3+(j%3))-axis*4
-			c.draw_colored_polygon(PackedVector2Array([center-axis*4,tip,center+axis*2]),Color(MANE,opacity))
-			c.draw_line(center,tip,Color(TEAL if j%6==0 else GOLD,opacity),1.4)
-		c.draw_line(last,at,Color(OUTLINE,opacity),2*width+2)
-		c.draw_circle(center,width+0.65,Color(OUTLINE,opacity))
-		c.draw_line(last-axis*1.5,at,Color(OCHRE,opacity),width*1.86)
-		c.draw_line(last-axis*1.5-fin,at-fin,Color(GOLD,opacity),width*1.08)
-		c.draw_circle(center-fin*0.65,width*0.72,Color(GOLD,opacity))
-		if j%2==1:
-			c.draw_line(center-fin*width*0.65-axis*1.5,center-fin*width*0.65+axis*1.5,Color(CREAM,opacity),1.6)
-			c.draw_rect(Rect2((center+fin*width*0.46).round(),Vector2(2,2)),Color(MANE,opacity))
-	# The near scale overlaps the back of the next segment. Keep the small
-	# red chevrons visible even when the curve turns towards the camera.
-	for j in range(7,COUNT-2,2):
-		var a := head_angle-(1.0-float(j)/COUNT)*span
-		if (sin(a)<0) != behind: continue
-		var at := (p+_coil(a,t,radius)).round()
-		var axis := Vector2(-sin(a),cos(a)*0.69).normalized()
-		var rim := axis.orthogonal()
-		var scale_color := Color(MANE,fade*0.86)
-		c.draw_line(at-rim*2,at+axis*1.5,scale_color,1)
-		c.draw_line(at+axis*1.5,at+rim*2,scale_color,1)
+	# Two pre-baked depth slices. Use the same sample for the head's anchor
+	# so it never detaches at a depth crossing. Punch recoil stays continuous.
+	var frame := clampi(roundi(t*RATE),0,6*RATE-1)
+	var time := float(frame)/RATE
+	var pose_fade := smoothstep(0,0.22,time)*(1-smoothstep(5.57,6,time))
+	var downbeat := pow(1.0-fmod(time,0.375)/0.375,3)
+	var pose_radius := 42.0+3*downbeat+sin(time*3)*3+13*(1-pose_fade)
+	var swell := 1.0+beat*2.0/pose_radius
+	var region := Rect2(Vector2(frame%COLS,(frame/COLS)*2+int(not behind))*CELL,CELL)
+	var origin := Vector2(72,58 if behind else 14)
+	c.draw_texture_rect_region(BODY,Rect2(p-origin*swell,CELL*swell),region)
+	head_angle = -0.92+time*TAU/1.5
 	if (sin(head_angle)<0) != behind: return
-	var neck := p+_coil(head_angle,t,radius)
-	var tangent := _coil(head_angle+0.10,t,radius)-_coil(head_angle-0.10,t,radius)
+	var neck := p+_coil(head_angle,time,pose_radius)*swell
+	var tangent := _coil(head_angle+0.10,time,pose_radius)-_coil(head_angle-0.10,time,pose_radius)
 	var scale := 0.88 + 0.10*pulse + 0.06*beat
 	var flip := 1.0 if tangent.x>=0 else -1.0
 	var angle := clampf(atan2(tangent.y,absf(tangent.x)),-0.95,0.95)*flip

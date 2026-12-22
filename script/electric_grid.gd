@@ -32,6 +32,8 @@ var _targets: Array[Node2D] = []
 var _zaps: Array[Dictionary] = []
 var _links: Array[Dictionary] = []
 var _overlay: ZapOverlay
+var _had_overlay := false
+var _link_lines := PackedVector2Array()
 var _arc := PackedVector2Array()
 var _audio := preload("res://script/terrain_audio.gd").new(
 	preload("res://assest/sounds/terrain_electric.wav"),
@@ -82,6 +84,7 @@ func stop() -> void:
 	_zaps.clear()
 	_audio.reset()
 	_links.clear()
+	_had_overlay = false
 	hide()
 	queue_redraw()
 	if _overlay != null: _overlay.queue_redraw()
@@ -259,7 +262,7 @@ func _scan_enemies() -> void:
 	for actor in batch:
 		if not weather.surface.active(): break
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion(): continue
-		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"source":self})
+		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self})
 		if weather.surface.active() and is_instance_valid(actor): _zap(actor)
 
 func _physics_process(delta: float) -> void:
@@ -303,7 +306,9 @@ func _physics_process(delta: float) -> void:
 		if energized(): _scan_enemies()
 		else: _previous.clear()
 	queue_redraw()
-	_overlay.queue_redraw()
+	var has_overlay := not _links.is_empty() or not _zaps.is_empty()
+	if _had_overlay or has_overlay: _overlay.queue_redraw()
+	_had_overlay = has_overlay
 
 func _draw() -> void:
 	if not _running: return
@@ -342,11 +347,18 @@ func _draw() -> void:
 			draw_polyline(_arc,GamePalette.HIT_FLASH_WHITE,1.1)
 
 func draw_zaps(canvas: Node2D) -> void:
-	for link in _links:
-		var mid: Vector2 = (link.a+link.b)*0.5+Vector2(sin(_clock*80)*4,cos(_clock*65)*4)
-		var points := PackedVector2Array([link.a,mid,link.b])
-		canvas.draw_polyline(points,Color(GamePalette.ENEMY_ORANGE,0.75),4)
-		canvas.draw_polyline(points,GamePalette.HIT_FLASH_WHITE,1.2)
+	if not _links.is_empty():
+		var bend := Vector2(sin(_clock*80)*4,cos(_clock*65)*4)
+		_link_lines.resize(_links.size()*4)
+		for i in _links.size():
+			var link := _links[i]
+			var mid: Vector2 = (link.a+link.b)*0.5+bend
+			_link_lines[i*4] = link.a
+			_link_lines[i*4+1] = mid
+			_link_lines[i*4+2] = mid
+			_link_lines[i*4+3] = link.b
+		canvas.draw_multiline(_link_lines,Color(GamePalette.ENEMY_ORANGE,0.75),4)
+		canvas.draw_multiline(_link_lines,GamePalette.HIT_FLASH_WHITE,1.2)
 	for zap in _zaps:
 		var actor = zap.actor.get_ref()
 		if not is_instance_valid(actor) or actor.electric_stun_left<=0: continue

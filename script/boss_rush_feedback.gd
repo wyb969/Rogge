@@ -1,5 +1,8 @@
 extends Node2D
 
+const RUSH_ART := preload("res://script/rush_telegraph.gd")
+
+var preview_style: int = RUSH_ART.Style.RAILS
 var boss: Node2D
 var half_size: = Vector2(53, 73)
 var center_offset: = Vector2.ZERO
@@ -11,7 +14,6 @@ var _title: Label
 var _status: Label
 var _progress: ProgressBar
 var _last_caption: = ""
-const DANGER_ART := preload("res://script/danger_art.gd")
 var _redraw_left: = 0.0
 var draw_calls_last: = 0
 var _title_stamp: = -1
@@ -135,10 +137,13 @@ func _draw() -> void :
 		# Use the actual contact hull, even for short and diagonal charges.
 		var a: Vector2 = boss.global_position + center_offset
 		var b: Vector2 = boss.target_position + center_offset
-		# The moving ticks must also fit inside the rectangular end caps.
-		var side: Vector2 = boss.charge_direction.orthogonal().abs()
-		var half_width := minf(half_size.x / maxf(side.x, 0.001), half_size.y / maxf(side.y, 0.001))
-		draw_calls_last = DANGER_ART.sweep(self, _polygon, _outline, a, b, half_width, boss.charge_progress(), boss.warning_locked)
+
+		draw_calls_last = draw_warning(self, a, b)
 	elif boss.charge_state == boss.ChargeState.RECOVER and boss._combo_left == 0:
 		draw_arc(boss.global_position, 45, 0, TAU, 32, Color(GamePalette.PLAYER_CYAN, 0.4), 2, false)
 		draw_calls_last = 1
+
+func draw_warning(canvas, a: Vector2, b: Vector2) -> int:
+	var side: Vector2 = boss.charge_direction.orthogonal().abs()
+	var half_width := minf(half_size.x / maxf(side.x, 0.001), half_size.y / maxf(side.y, 0.001))
+	return RUSH_ART.paint(canvas, preview_style, _polygon, a, b, half_width, boss.charge_progress(), boss.warning_locked)

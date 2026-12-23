@@ -1,9 +1,10 @@
 extends Node2D
 
-const SKULL := preload("res://rogge_art/combat-fx/ghost-dash/skull.png")
-const INK := Color("#53436f")
-const PLUME := Color("#ad83cd")
-const GLEAM := Color("#f4d5ee")
+const PHANTOM := preload("res://rogge_art/combat-fx/ghost-dash/phantom.png")
+const CUT_LIFE := 0.18
+const MAX_CUTS := 10
+var _cuts := PackedVector2Array()
+var _cut_times := PackedFloat64Array()
 const TRAIL_LIFE := 0.24
 const MAX_SEGMENTS := 32
 
@@ -27,6 +28,8 @@ func _ready() -> void:
 	set_process(false)
 
 func clear() -> void:
+	_cuts.clear()
+	_cut_times.clear()
 	_first = 0
 	_count = 0
 	_clock = 0.0
@@ -51,12 +54,25 @@ func trail_segment(start: Vector2, finish: Vector2) -> void:
 	set_process(true)
 	queue_redraw()
 
+func sever(at: Vector2) -> void:
+	if _cuts.size() >= MAX_CUTS: return
+	var local := to_local(at)
+	for prior in _cuts:
+		if prior.distance_squared_to(local) < 144.0: return
+	_cuts.append(local)
+	_cut_times.append(_clock)
+	set_process(true)
+	queue_redraw()
+
 func _process(delta: float) -> void:
 	_clock += delta
 	while _count > 0 and _clock - _born[_first] >= TRAIL_LIFE:
 		_first = (_first + 1) % MAX_SEGMENTS
 		_count -= 1
-	if _count == 0:
+	while not _cut_times.is_empty() and _clock - _cut_times[0] >= CUT_LIFE:
+		_cut_times.remove_at(0)
+		_cuts.remove_at(0)
+	if _count == 0 and _cuts.is_empty():
 		set_process(false)
 	queue_redraw()
 
@@ -64,6 +80,12 @@ func _draw() -> void:
 	for i in _count:
 		var index := (_first + i) % MAX_SEGMENTS
 		_draw_segment(index, clampf((_clock - _born[index]) / TRAIL_LIFE, 0.0, 1.0))
+	if _count:
+		draw_set_transform(Vector2.ZERO)
+	for i in _cuts.size():
+		var f := clampi(floori((_clock - _cut_times[i]) * 6.0 / CUT_LIFE), 0, 5)
+		var area := Rect2(_cuts[i] - Vector2(32, 32), Vector2(64, 64))
+		draw_texture_rect_region(PHANTOM, area, Rect2(f * 64, 48, 64, 64))
 	var marks: Dictionary = get_parent().marks
 	for id in marks:
 		var entry: Dictionary = marks[id]
@@ -73,21 +95,25 @@ func _draw() -> void:
 func _draw_segment(index: int, progress: float) -> void:
 	var travel := _ends[index] - _starts[index]
 	var distance := travel.length()
-	var side := travel.orthogonal() * width_scale / distance
-	var phase := _distances[index] * 0.12
-	var next_phase := phase + distance * 0.12
+
+
 	var fade := 1.0 - smoothstep(0.12, 1.0, progress)
-	var rise := Vector2.UP * (4.0 + 6.0 * progress)
-	var a := _starts[index] + side * (2.4 * sin(phase)) + rise
-	var b := _ends[index] + side * (2.4 * sin(next_phase)) + rise
-	draw_line(a.round(), b.round(), Color(INK, fade * 0.72), (4.2 * fade + 0.5) * width_scale)
-	draw_line((a - side).round(), (b - side).round(), Color(PLUME, fade * 0.90), 1.6)
-	var strand := side * (4.0 + 3.0 * progress)
-	if sin(phase + 0.3) > -0.1:
-		draw_line((a + strand).round(), (b + strand).round(), Color(GLEAM, fade * 0.78), 1.0)
-	if sin(phase) < -0.5:
-		var mote := a.lerp(b, 0.4) - strand - Vector2(0, 6.0 * progress)
-		draw_rect(Rect2(mote.round(), Vector2.ONE * 2.0), Color(PLUME, fade))
+	var width := 36.0 * width_scale * (0.4 + 0.6 * fade)
+	var rise := Vector2.UP * (11.0 + 4.0 * progress)
+	var fringe := smoothstep(0.0, 48.0, _distances[index] + distance * 0.66)
+	var x := fposmod(_distances[index], 384.0)
+	draw_set_transform(_starts[index] + rise, travel.angle())
+	draw_texture_rect_region(PHANTOM, Rect2(0, -width * 0.5, distance + 0.5, width),
+		Rect2(x, 0, minf(384.0, distance + 0.5), 40), Color(Color.WHITE, (0.22 + 0.57 * fringe) * fade))
+	if index == (_first + _count - 1) % MAX_SEGMENTS:
+		var f := mini(5, floori(progress * 6.0))
+
+
+		var size := 62.0 * minf(1.23, width_scale)
+		var at := _ends[index] - travel.normalized() * 19.0 + Vector2.UP * (32.0 + 5.0 * progress)
+		draw_set_transform(at, 0.0, Vector2(-1.0 if travel.x < 0.0 else 1.0, 1.0))
+		draw_texture_rect_region(PHANTOM, Rect2(-size * 0.5, -size * 0.5, size, size),
+			Rect2(384 + f * 64, 48, 64, 64), Color(Color.WHITE, fade))
 
 static func mark_opacity(age: float, duration: float) -> float:
 	var t := clampf(age / maxf(duration, 0.001), 0.0, 1.0)
@@ -97,10 +123,12 @@ func draw_mark(actor: Node2D, age: float, duration: float) -> void:
 	var alpha := mark_opacity(age, duration)
 	if alpha <= 0.0: return
 	var crown := actor.global_position - Vector2(0, 12)
-	var sprite := actor.get_node_or_null(^"Sprite2D") as Sprite2D
+	var sprite := actor.sprite_2d as Sprite2D if "sprite_2d" in actor else null
 	if sprite and sprite.texture:
 		var rect := sprite.get_rect()
 		crown = sprite.to_global(rect.position + Vector2(0.5 * rect.size.x, 0))
 	var drift := 1.0 + 2.0 * sin(PI * age / duration)
-	var at := to_local(crown) - Vector2(0.5 * SKULL.get_width(), SKULL.get_height() + drift)
-	draw_texture(SKULL, at.round(), Color(Color.WHITE, alpha))
+	var at := to_local(crown) - Vector2(9, 20 + drift)
+	var frame := floori(age * 16.0) & 7
+	draw_texture_rect_region(PHANTOM, Rect2(at.round(), Vector2(18, 20)),
+		Rect2(frame * 28, 116, 28, 32), Color(Color.WHITE, alpha))

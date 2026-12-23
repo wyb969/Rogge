@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const DANGER_ART := preload("res://script/danger_art.gd")
 @export var player: CharacterBody2D
 @onready var rush_timer: Timer = $RushTimer
 @onready var animation_player: AnimationPlayer = $AnimationPlayer
@@ -57,7 +58,6 @@ var _combo_left: = 0
 var _attack_round: = 0
 var _chain_warning: = false
 const LOCK_SECONDS: = 0.34
-const DANGER_ART := preload("res://script/danger_art.gd")
 var _charge_windup := 0.0
 
 func charge_progress() -> float:
@@ -204,7 +204,6 @@ func _physics_process(delta: float) -> void :
 				if _state_left <= lock_seconds():
 					warning_locked = true
 					AudioManager.attacks.warn(1)
-			line.default_color = Color(DANGER_ART.edge(charge_progress(), warning_locked), 0.28)
 			if _state_left <= 0: start_moving_charge()
 		ChargeState.CHARGE:
 			var step: = minf(maxf(delta, 0), _state_left)
@@ -268,9 +267,8 @@ func show_warning_line_and_then_charge(target_pos: Vector2) -> void :
 	if is_dying:
 		return
 	_position_warning_line(target_pos)
-	line.modulate = Color.WHITE
-	line.default_color = Color(DANGER_ART.edge(0.0, false), 0.28)
-	line.show()
+	# Retain the two aim points for diagnostics. Only the cue painter is visible.
+	line.hide()
 	charge_state = ChargeState.WARN
 	_state_left = warning_duration()
 	_charge_windup = _state_left

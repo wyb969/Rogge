@@ -722,6 +722,7 @@ func _on_rest_next_stage() -> void :
 		spawner.begin_next_stage()
 
 func _on_stage_advanced(next_stage: int) -> void :
+	player.clear_jade_shield()
 	if forge.enabled: forge.begin_stage()
 	variety.clear_combat_effects()
 	Engine.time_scale = 1.0
@@ -755,6 +756,7 @@ func clear_container(container: Node) -> void :
 		child.queue_free()
 
 func clear_run_objects() -> void :
+	player.clear_jade_shield()
 	_idle_chains.clear()
 	clear_container(pickup_container)
 	clear_container(effect_container)
@@ -832,6 +834,17 @@ func prepare_feedback_debug() -> void :
 	fixture.name = "FeedbackPlayground"
 	add_child(fixture)
 	variety.notify(L10n.text("连拾金币点燃经验条；体验轻巧连射，点击下方可重播"))
+
+func prepare_rush_comparison(mode: StringName) -> void:
+	# Overrides are scoped to this practice boss.
+	weather.stop()
+	spawner.spawn_boss()
+	if spawner._active_bosses.is_empty(): return
+	var lizard: Node2D = spawner._active_bosses[0]
+	lizard.rush_feedback.preview_style = [&"rush_a", &"rush_b", &"rush_c", &"rush_d"].find(mode) + 1
+	lizard.global_position = player.global_position + Vector2(-245.0, -12.0)
+	lizard.reset_physics_interpolation()
+	lizard.rush_timer.start(1.25)
 
 func prepare_first_boss_debug() -> void :
 	player.apply_rest_max_hp(500)
@@ -1090,6 +1103,27 @@ func prepare_melee_practice(id: String) -> void:
 			_spawn_control_targets([Vector2(76,0), Vector2(114,5), Vector2(151,-3), Vector2(186,4),
 				Vector2(224,-5), Vector2(266,0), Vector2(-80,165)], 90)
 
+
+
+func prepare_crimson_debug(mode: StringName) -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	forge.begin(self, true)
+	for id in DRAW_SLASH.COMBOS.CRIMSON_MEMBERS:
+		if mode == &"slash" and id != "draw_slash": continue
+		var ranks := 5 if mode == &"crimson" else 1
+		if mode == &"slash_max" and id == "draw_slash": ranks = 18
+		for i in ranks: forge.add_card(id)
+
+	draw_slash._cooldown = 0.55
+	ice_wave._cooldown = 2.65 if mode == &"slash_max" else 1.02
+	blood_vortex._cooldown = 3.15 if mode == &"slash_max" else 1.78
+	_spawn_control_targets([Vector2(68, 0), Vector2(112, 4), Vector2(153, -17),
+		Vector2(202, 28), Vector2(239, -42), Vector2(-77, 31), Vector2(-156, -92),
+		Vector2(45, -145), Vector2(-223, 140), Vector2(-40, 217), Vector2(272, 89)],
+		7200 if mode == &"slash_max" else (380 if mode == &"slash" else 2100), 0.42)
+
 func prepare_draw_slash_debug() -> void:
 	hand_weapon.start_unequipped()
 	circle_weapon.start_unequipped()
@@ -1249,12 +1283,15 @@ func prepare_beast_debug(stage_num: int) -> void :
 		beast_powers.unlock(i)
 	spawner.debug_start_beast(stage_num)
 
-func _on_trial_completed(kind: String, _passed: bool, settle: bool) -> void :
+func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
 	if kind == "power":
 		_rest_pending = true
 		call_deferred("_show_next_reward")
 	elif kind == "speed":
 		_trial_pending = "wooden"
+		call_deferred("_show_next_reward")
+	elif kind == "wooden" and passed:
+		_trial_pending = "shuo"
 		call_deferred("_show_next_reward")
 	elif settle:
 		on_boss_defeated()
@@ -1273,6 +1310,9 @@ func prepare_trial_debug(kind: String) -> void :
 	_on_upgrade_selected("axe_up")
 	for _i in (4 if kind == "power" else 6):
 		_on_upgrade_selected("gun_up")
+	if kind == "shuo":
+		# These cards only seed the practice button, never a surviving campaign.
+		for id in ["left_fist","right_fist","speed_up"]: _on_upgrade_selected(id)
 	player.apply_rest_max_hp(180 if kind == "power" else 300)
 	player.full_heal()
 	for i in (2 if kind == "power" else 4):

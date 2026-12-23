@@ -14,7 +14,7 @@ for row in rows:
 missing=[]
 # Skip comments and the deliberate font glyph cache, not localized display text.
 tokens=re.compile(r'#[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"')
-for p in list((root/'script').glob('*.gd'))+list((root/'scenes').glob('*.gd'))+list((root/'scenes').glob('*.tscn')):
+for p in [root/'shuo'/'bridge.gd',root/'shuo'/'encounter.gd']+list((root/'script').glob('*.gd'))+list((root/'scenes').glob('*.gd'))+list((root/'scenes').glob('*.tscn')):
  if p.name=='ui_fonts.gd':continue
  for m in tokens.finditer(p.read_text()):
   if m[0].startswith('#'):continue

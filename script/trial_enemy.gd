@@ -251,11 +251,8 @@ func _draw() -> void :
 			if trial_state == TrialState.LOCK:
 				DANGER_ART.lane(self, origin, end, LASER_HALF_WIDTH, 1.0 - left / LASER_LOCK_SECONDS)
 			else:
-				var points := DANGER_ART.capsule_points(origin, end, LASER_HALF_WIDTH)
-				draw_colored_polygon(points, Color(1, 0.1, 0.1, 0.7))
-				points.append(points[0])
-				draw_polyline(points, Color(0.02, 0.02, 0.03), 5, true)
-				draw_polyline(points, Color(1, 0.3, 0.2), 2, true)
+				draw_line(origin, end, Color(1, 0.1, 0.1, 0.32), LASER_HALF_WIDTH * 2.0, true)
+				draw_line(origin, end, Color(1, 0.25, 0.12, 0.78), LASER_HALF_WIDTH * 1.25, true)
 				draw_line(origin, end, Color(0.85, 1.0, 1.0), 8, true)
 	else:
 		if not vulnerable():
@@ -263,13 +260,7 @@ func _draw() -> void :
 		if trial_state == TrialState.LOCK:
 			DANGER_ART.sector(self, Vector2.ZERO, SLASH_RADIUS, aim_angle, SLASH_HALF_ANGLE, 1.0 - left / SLASH_LOCK_SECONDS)
 		elif trial_state == TrialState.ACTIVE:
-			var points := PackedVector2Array([Vector2.ZERO])
-			for i in 33:
-				points.append(Vector2.from_angle(aim_angle - SLASH_HALF_ANGLE + 2 * SLASH_HALF_ANGLE * i / 32.0) * SLASH_RADIUS)
-			draw_colored_polygon(points, Color(1, 0.1, 0.13, 0.55))
-			points.append(points[0])
-			draw_polyline(points, Color(0.02, 0.02, 0.03), 6, true)
-			draw_polyline(points, Color(1.0, 0.35, 0.25), 2.5, true)
+			DANGER_ART.slash(self, SLASH_RADIUS, aim_angle, SLASH_HALF_ANGLE)
 			var angle := aim_angle - SLASH_HALF_ANGLE + 2 * SLASH_HALF_ANGLE * clampf(1 - left / 0.16, 0, 1)
 			draw_line(Vector2.from_angle(angle) * 15, Vector2.from_angle(angle) * SLASH_RADIUS, Color(1.0, 0.94, 0.76), 5, true)
 

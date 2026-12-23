@@ -41,7 +41,7 @@ func _run() -> void:
 	spikes._seed = 969
 	spikes._physics_process(0.016)
 	expect(spikes._running and spikes.visible and spikes._cells.size()>0,"real ice Debug activates terrain")
-	expect(spikes.get_child_count()==1 and spikes.get_child(0)==spikes._audio and spikes._audio is AudioStreamPlayer and spikes._points.size()==128 and spikes._teeth.size()==12,"one shared sound player, fixed pools and reused mesh shapes; no per-spike nodes")
+	expect(spikes.get_child_count() == 1 and spikes.get_child(0) == spikes._audio and spikes._audio is AudioStreamPlayer and spikes._points.size() == 128 and spikes._flash_tiles.size() == 128 and spikes.TILES.SHEET.get_size() == Vector2(896, 896), "one shared sound player, fixed pools and shared animation atlas; no per-spike nodes")
 	var count := 0
 	for y in range(-50,50):
 		for x in range(-50,50):

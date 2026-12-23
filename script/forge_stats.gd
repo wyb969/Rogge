@@ -141,8 +141,7 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 		if count > 0: p.forged_passives[id] = data
 		else: p.forged_passives.erase(id)
 		if id == "shield_up" and count == 0:
-			p.shield = 0.0
-			p._sync_shield_visuals()
+			p.clear_jade_shield()
 		if id == "regen_up" and count == 0: p._regen_acc = 0.0
 		return
 	var school := preload("res://script/theme_skill_school.gd")

@@ -519,3 +519,16 @@ func set_hazard(kind: int) -> void:
 
 func hazard_enabled(kind: int) -> bool:
 	return hazard_kind==kind and surface.active()
+
+# A separate arena can hide the world temporarily. Reuse the active profile,
+# timers and the existing stage bags, including the chosen floor hazard.
+func resume_after_duel() -> void:
+	if running: return
+	running = true
+	set_process(true)
+	_previous_camera = _camera_center()
+	_field.show()
+	_snow_field.show()
+	_caption.show()
+	_update_environment()
+	AudioManager.weather_audio.bind_environment(self, current_weather, daylight)

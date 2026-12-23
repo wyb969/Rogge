@@ -201,8 +201,8 @@ Day,Day,日间
 Debug,Debug,调试
 Debug · Recent Tests,Debug · Recent Tests,Debug · 近期测试
 Debug · 近期测试,Debug · Recent Tests,Debug · 近期测试
-Decay Delay,Decay Delay,衰减等待
-Decay per Second,Decay per Second,每秒衰减
+Decay Delay,Initial Grace,初始保护时间
+Decay per Second,Min. Decay per Second,每秒最低衰减
 "Defeat the armored mechanical octopus within 60 seconds.
 It moves slowly, has high health and locks on with a laser.
 Listen for the lock-on sound and watch the red aim line.
@@ -992,7 +992,7 @@ Move / dash locked · Powers available","木头人 · %.1f 秒 · 第%d/3波
 每秒 25 点伤害 · 移速降低 25%,25 damage per second · 25% slow,每秒 25 点伤害 · 移速降低 25%
 每秒 5 点伤害 · 5 级解锁减速,5 damage per second · Slow unlocks at rank 5,每秒 5 点伤害 · 5 级解锁减速
 每秒伤害,Damage / s,每秒伤害
-每秒衰减,Decay per Second,每秒衰减
+每秒衰减,Min. Decay per Second,每秒最低衰减
 "气流击退 · 最高5级
 已有灼烧/中毒追加一跳，不传播","Wind knocks enemies back · Max rank 5
 Adds one burn / poison tick to affected targets; no spread","气流击退 · 最高5级
@@ -1167,7 +1167,7 @@ One extra status tick per gust, with no repeated hits or spread","芭蕉扇5级 
 苍风牵引,Gale Gathering,苍风牵引
 荆棘鞭,Thorn Whip,荆棘鞭
 蓄力追踪 · 准备闪避,Tracking · Prepare to dodge,蓄力追踪 · 准备闪避
-衰减等待,Decay Delay,衰减等待
+衰减等待,Initial Grace,初始保护时间
 触发间隔,Interval,触发间隔
 设置  Settings,Settings,设置
 诊断报告已导出，请保存 JSON 文件,Diagnostics exported. Save the JSON file.,诊断报告已导出，请保存 JSON 文件
@@ -1342,10 +1342,10 @@ Heals at regular intervals. Upgrades increase healing and shorten the interval. 
 Direct attacks heal you; damage over time does not.,Direct attacks heal you; damage over time does not.,直接攻击回复生命，持续伤害不吸血。
 符合条件的直接命中会回复生命，包含比例、固定回复和单次上限。持续伤害不触发吸血，低于门槛的伤害也不触发。,"Eligible direct hits heal using a percentage, a flat amount and a per-hit cap. Damage over time does not trigger lifesteal, nor do hits below the damage threshold.",符合条件的直接命中会回复生命，包含比例、固定回复和单次上限。持续伤害不触发吸血，低于门槛的伤害也不触发。
 "Eligible direct hits heal using a percentage, a flat amount and a per-hit cap. Damage over time does not trigger lifesteal, nor do hits below the damage threshold.","Eligible direct hits heal using a percentage, a flat amount and a per-hit cap. Damage over time does not trigger lifesteal, nor do hits below the damage threshold.",符合条件的直接命中会回复生命，包含比例、固定回复和单次上限。持续伤害不触发吸血，低于门槛的伤害也不触发。
-击杀积累护盾，停手后逐渐衰减。,Kills build a shield that decays after inactivity.,击杀积累护盾，停手后逐渐衰减。
-Kills build a shield that decays after inactivity.,Kills build a shield that decays after inactivity.,击杀积累护盾，停手后逐渐衰减。
-每次击杀增加护盾，停止积累一段时间后逐渐衰减。升级增加每杀护盾并改善衰减等待和速度。它与神兽减伤、军械无敌护盾是不同效果。,"Kills grant shield. After a delay without building it, the shield decays. Upgrades improve shield gain, decay delay and decay rate. This differs from guardian damage reduction and Arsenal invincibility.",每次击杀增加护盾，停止积累一段时间后逐渐衰减。升级增加每杀护盾并改善衰减等待和速度。它与神兽减伤、军械无敌护盾是不同效果。
-"Kills grant shield. After a delay without building it, the shield decays. Upgrades improve shield gain, decay delay and decay rate. This differs from guardian damage reduction and Arsenal invincibility.","Kills grant shield. After a delay without building it, the shield decays. Upgrades improve shield gain, decay delay and decay rate. This differs from guardian damage reduction and Arsenal invincibility.",每次击杀增加护盾，停止积累一段时间后逐渐衰减。升级增加每杀护盾并改善衰减等待和速度。它与神兽减伤、军械无敌护盾是不同效果。
+击杀叠盾，逐渐衰减，换关清零。,Kills grant a fading shield that clears between stages.,击杀叠盾，逐渐衰减，换关清零。
+Kills grant a fading shield that clears between stages.,Kills grant a fading shield that clears between stages.,击杀叠盾，逐渐衰减，换关清零。
+击杀叠加护盾，受伤时先扣盾。护盾从零开始时有短暂保护，连杀不会延长。之后每秒损失当前护盾的 5%，最低衰减量随等级降低。黄条从右向左填满。满条时发光，超出的护盾仍能抵挡伤害。换关或重试时清空护盾，保留玉佩。,"Kills add shield, which absorbs damage before HP. The first gain from zero starts a brief grace period. Further kills do not extend it. Shield then loses 5% per second, with a minimum loss that drops with rank. The yellow bar fills from the right and glows at max HP. Excess shield still absorbs hits. Changing stages or retrying clears the shield but keeps the amulet.",击杀叠加护盾，受伤时先扣盾。护盾从零开始时有短暂保护，连杀不会延长。之后每秒损失当前护盾的 5%，最低衰减量随等级降低。黄条从右向左填满。满条时发光，超出的护盾仍能抵挡伤害。换关或重试时清空护盾，保留玉佩。
+"Kills add shield, which absorbs damage before HP. The first gain from zero starts a brief grace period. Further kills do not extend it. Shield then loses 5% per second, with a minimum loss that drops with rank. The yellow bar fills from the right and glows at max HP. Excess shield still absorbs hits. Changing stages or retrying clears the shield but keeps the amulet.","Kills add shield, which absorbs damage before HP. The first gain from zero starts a brief grace period. Further kills do not extend it. Shield then loses 5% per second, with a minimum loss that drops with rank. The yellow bar fills from the right and glows at max HP. Excess shield still absorbs hits. Changing stages or retrying clears the shield but keeps the amulet.",击杀叠加护盾，受伤时先扣盾。护盾从零开始时有短暂保护，连杀不会延长。之后每秒损失当前护盾的 5%，最低衰减量随等级降低。黄条从右向左填满。满条时发光，超出的护盾仍能抵挡伤害。换关或重试时清空护盾，保留玉佩。
 击杀掉落回血球，拾取后治疗。,Kills drop healing orbs; collect them to heal.,击杀掉落回血球，拾取后治疗。
 Kills drop healing orbs; collect them to heal.,Kills drop healing orbs; collect them to heal.,击杀掉落回血球，拾取后治疗。
 击杀敌人后掉落绿色回血球，拾取时才恢复生命。一级每球回复五点，升级提高回复量；实际治疗受治疗倍率影响。满血时仍可留意地上补给。,"Kills drop green healing orbs; healing occurs on pickup. Rank 1 heals 5 per orb and upgrades improve the amount, scaled by healing modifiers. Watch for supplies left on the ground.",击杀敌人后掉落绿色回血球，拾取时才恢复生命。一级每球回复五点，升级提高回复量；实际治疗受治疗倍率影响。满血时仍可留意地上补给。
@@ -1910,3 +1910,95 @@ Stage %d · Rewards,Stage %d · Rewards,第 %d 关 · 通关奖励
 One selected · Confirm to claim,One selected · Confirm to claim,已选中一张 · 确认后领取
 四选一 · 确认前可改选,Choose one of four rewards,四选一 · 确认前可改选
 Choose one of four rewards,Choose one of four rewards,四选一 · 确认前可改选
+"击败鸣雷将 · 朔。保留本局装备和神兽技能。
+横扫会回身追击。红区锁定后再绕背。
+不死斩会再斩一次，别急着回到刀路上。
+雷箭落地后会引雷，留在圈内会麻痹 1 秒。
+连续命中 24 次，趁虚弱的 2 秒近身猛攻。
+远射伤害较低，持续伤害不计连击。","Defeat Shuo with your gear and guardian powers.
+He turns between swings. Cross behind him after the red tell.
+Stay clear for the second cut of the heavy slash.
+Leave the arrow circle before lightning stuns you for 1s.
+Land 24 hits to break his guard. Close in for 2 seconds.
+Ranged hits deal less. Damage over time adds no hits.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+横扫会回身追击。红区锁定后再绕背。
+不死斩会再斩一次，别急着回到刀路上。
+雷箭落地后会引雷，留在圈内会麻痹 1 秒。
+连续命中 24 次，趁虚弱的 2 秒近身猛攻。
+远射伤害较低，持续伤害不计连击。"
+"Defeat Shuo with your gear and guardian powers.
+He turns between swings. Cross behind him after the red tell.
+Stay clear for the second cut of the heavy slash.
+Leave the arrow circle before lightning stuns you for 1s.
+Land 24 hits to break his guard. Close in for 2 seconds.
+Ranged hits deal less. Damage over time adds no hits.","Defeat Shuo with your gear and guardian powers.
+He turns between swings. Cross behind him after the red tell.
+Stay clear for the second cut of the heavy slash.
+Leave the arrow circle before lightning stuns you for 1s.
+Land 24 hits to break his guard. Close in for 2 seconds.
+Ranged hits deal less. Damage over time adds no hits.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+横扫会回身追击。红区锁定后再绕背。
+不死斩会再斩一次，别急着回到刀路上。
+雷箭落地后会引雷，留在圈内会麻痹 1 秒。
+连续命中 24 次，趁虚弱的 2 秒近身猛攻。
+远射伤害较低，持续伤害不计连击。"
+"成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+连续命中 24 次，让朔陷入 2 秒虚弱。","You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Land 24 hits to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+连续命中 24 次，让朔陷入 2 秒虚弱。"
+"You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Land 24 hits to expose Shuo for 2 seconds.","You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Land 24 hits to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+连续命中 24 次，让朔陷入 2 秒虚弱。"
+"击败了鸣雷将 · 朔！用时 %.1f 秒。
+可以通关结算，或带着本局装备继续自由试炼。","You defeated Shuo in %.1f seconds!
+Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 朔！用时 %.1f 秒。
+可以通关结算，或带着本局装备继续自由试炼。"
+"You defeated Shuo in %.1f seconds!
+Finish the run or keep your gear and enter Free Trials.","You defeated Shuo in %.1f seconds!
+Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 朔！用时 %.1f 秒。
+可以通关结算，或带着本局装备继续自由试炼。"
+月桥决斗,Moonbridge Duel,月桥决斗
+Moonbridge Duel,Moonbridge Duel,月桥决斗
+进入月桥决斗,Enter Moonbridge Duel,进入月桥决斗
+Enter Moonbridge Duel,Enter Moonbridge Duel,进入月桥决斗
+月桥决斗 · 鸣雷将,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
+Moonbridge Duel · Shuo,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
+鸣雷将 · 朔,Shuo,鸣雷将 · 朔
+Shuo,Shuo,鸣雷将 · 朔
+雷箭,Storm Arrow,雷箭
+Storm Arrow,Storm Arrow,雷箭
+不死斩,Rift Slash,不死斩
+Rift Slash,Rift Slash,不死斩
+浮舟飞度,Tidal Flurry,浮舟飞度
+Tidal Flurry,Tidal Flurry,浮舟飞度
+追击,Pursuit,追击
+Pursuit,Pursuit,追击
+雷刀二连,Twin Bolts,雷刀二连
+Twin Bolts,Twin Bolts,雷刀二连
+卸甲引雷,Storm Shift,卸甲引雷
+Storm Shift,Storm Shift,卸甲引雷
+破防,Guard broken,破防
+Guard broken,Guard broken,破防
+虚弱 %.1f 秒,Exposed %.1fs,虚弱 %.1f 秒
+Exposed %.1fs,Exposed %.1fs,虚弱 %.1f 秒
+起身,Recovering,起身
+Recovering,Recovering,起身
+击破,Defeated,击破
+Defeated,Defeated,击破
+稳身 %.1f 秒,Steady %.1fs,稳身 %.1f 秒
+Steady %.1fs,Steady %.1fs,稳身 %.1f 秒
+连击 %d/%d,Hits %d/%d,连击 %d/%d
+Hits %d/%d,Hits %d/%d,连击 %d/%d
+收招,Opening,收招
+Opening,Opening,收招
+每秒最低衰减,Min. Decay per Second,每秒最低衰减
+Min. Decay per Second,Min. Decay per Second,每秒最低衰减
+初始保护时间,Initial Grace,初始保护时间
+Initial Grace,Initial Grace,初始保护时间

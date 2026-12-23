@@ -246,11 +246,11 @@ func _run() -> void :
 	player.notify_enemy_killed()
 	_expect(is_equal_approx(player.shield, 4.0), "kills stack shield with no cap, shield=%s" % player.shield)
 	player._process(player.shield_idle_for(1) - 0.05)
-	_expect(is_equal_approx(player.shield, 4.0), "shield holds while the idle timer is fresh")
+	_expect(is_equal_approx(player.shield, 4.0), "shield holds through its initial grace period")
 	player.notify_enemy_killed()
-	_expect(is_equal_approx(player.shield, 6.0), "a new kill refreshes the shield")
-	player._process(player.shield_idle_for(1) + 0.5)
-	_expect(player.shield < 6.0 and player.shield > 0.0, "shield decays after kills stop, shield=%s" % player.shield)
+	_expect(is_equal_approx(player.shield, 6.0), "a new kill adds to the shield")
+	player._process(0.55)
+	_expect(is_equal_approx(player.shield, 4.0), "extra kills do not restart the grace period, shield=%s" % player.shield)
 	player.shield = 5.0
 	player._sync_shield_visuals()
 	player.damage_reduction = 0.0
@@ -264,7 +264,7 @@ func _run() -> void :
 	var fill: Node = player.health_bar.get_node_or_null("ShieldFill")
 	player.shield = 8.0
 	player._sync_shield_visuals()
-	_expect(fill != null and fill.visible and fill.size.x > 1.0, "health bar shows a yellow shield segment")
+	_expect(fill != null and fill.visible and fill.size.x > 0.0 and is_equal_approx(fill.position.x + fill.size.x, player.health_bar.size.x), "health bar shows a right-aligned yellow shield segment")
 	_expect(player.shield_gem != null and player.shield_gem.visible, "diamond shield is visible")
 	player.add_shield_level()
 	_expect(player.shield_gain_for(2) > 2.0 and player.shield_decay_for(2) < player.shield_decay_for(1), "later shield cards gain more and decay slower")

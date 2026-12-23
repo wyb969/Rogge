@@ -200,14 +200,7 @@ func _draw() -> void :
 	elif attack_state == AttackState.SLASH_WINDUP:
 		DANGER_ART.sector(self, Vector2.ZERO, SLASH_RADIUS, attack_angle, SLASH_HALF_ANGLE, progress)
 	elif attack_state == AttackState.SLASH:
-		var points := PackedVector2Array([Vector2.ZERO])
-		for i in range(33):
-			var angle := attack_angle + lerpf(-SLASH_HALF_ANGLE, SLASH_HALF_ANGLE, float(i) / 32.0)
-			points.append(Vector2.from_angle(angle) * SLASH_RADIUS)
-		draw_colored_polygon(points, Color(GamePalette.ENEMY_ORANGE, 0.48))
-		points.append(points[0])
-		draw_polyline(points, Color(0.08, 0.01, 0.03, 0.95), 6.0, true)
-		draw_polyline(points, GamePalette.TELEGRAPH_EDGE.lightened(0.2), 2.5, true)
+		DANGER_ART.slash(self, SLASH_RADIUS, attack_angle, SLASH_HALF_ANGLE)
 
 func draw_ellipse_shadow() -> void :
 	draw_set_transform(Vector2(0, 44), 0, Vector2(1.0, 0.35))

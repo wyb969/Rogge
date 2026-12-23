@@ -1,7 +1,8 @@
 extends Node2D
-# One fixed nine-slot array, shared actor snapshot; no proximity Areas or particle nodes.
-const FIELD_SHEET := preload("res://rogge_art/environment-ui/field.png")
-const CASE_SIZE := Vector2(36,28)
+
+const TILES := preload("res://script/terrain_tiles.gd")
+const BLAST_TIME := 0.36
+const REFORM_TIME := 0.55
 const COUNT := 9
 const GAP := 96.0
 const TOUCH := 16.0
@@ -24,10 +25,8 @@ var _next_positions: Dictionary = {}
 var _due: Array[int] = []
 var _indices := PackedInt32Array()
 var _directions := PackedVector2Array()
-var _redraw_left := 0.0
 var _last_blast := -1.0
-var _active_until := -1.0
-var _animated := false
+var _tiles := PackedInt32Array()
 var _targets: Array[Node2D] = []
 var _positions := PackedVector2Array()
 var _pushed: Dictionary = {}
@@ -43,6 +42,7 @@ var _bounds := Rect2()
 func _ready() -> void:
 	z_index = -6
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tiles.resize(COUNT)
 	_indices.resize(MAX_ACTORS)
 	_directions.resize(MAX_ACTORS)
 	add_child(_audio)
@@ -64,10 +64,8 @@ func stop() -> void:
 	_clock = 0
 	_previous.clear()
 	_next_positions.clear()
-	_redraw_left = 0.0
+	_tiles.fill(-1)
 	_last_blast = -1.0
-	_active_until = -1.0
-	_animated = false
 	_targets.clear()
 	_positions.clear()
 	_scan_left = 0
@@ -101,9 +99,7 @@ func _layout() -> void:
 		mine.blast = -1.0
 	_bounds = Rect2(center-Vector2.ONE*(GAP+80),Vector2.ONE*(GAP+80)*2)
 	_previous.clear()
-	_redraw_left = 0.0
-	_active_until = -1.0
-	_animated = false
+	_tiles.fill(-1)
 	RunDiagnostics.mark_transition("mine_layout",{"stage":weather.stage})
 
 # The grid is fixed in world space. Test just the cells intersecting the
@@ -144,8 +140,6 @@ func _trigger(index: int) -> void:
 	if _clock<float(mine.ready) or float(mine.fuse)>=0: return
 	_audio.warn(_clock,FUSE_SOUND)
 	mine.fuse = _clock+FUSE
-	_active_until = maxf(_active_until,float(mine.fuse))
-	_redraw_left = 0.0
 	mine.ready = _clock+RESPAWN # Measured from trigger, not from end of the blast animation.
 
 func _snapshot() -> void:
@@ -170,10 +164,9 @@ func _trigger_contacts() -> void:
 func _blast_batch(indices: Array[int]) -> void:
 	# Freeze every hit target before any death/reward callbacks; no explosion-to-mine chain.
 	var count := 0
-	_active_until = _clock+0.36
 	for index in indices:
 		mines[index].fuse = -1.0
-		mines[index].blast = _clock+0.36
+		mines[index].blast = _clock + BLAST_TIME
 		detonations += 1
 	for i in _targets.size():
 		for index in indices:
@@ -247,39 +240,26 @@ func _physics_process(delta: float) -> void:
 	for id in _pushed.keys():
 		var actor = _pushed[id].get_ref()
 		if not is_instance_valid(actor) or not actor.terrain_impulse.is_active(): _pushed.erase(id)
-	# Active warnings and blasts run at physics cadence. Track the final
-	# clear frame so the canvas never retains an expired ring.
-	var active := _clock<=_active_until
-	_redraw_left -= delta
-	if active or _animated or _redraw_left<=0:
-		queue_redraw()
-		_redraw_left = 1.0/24.0
-	_animated = active
+	if not _running: return
+	var changed := false
+	for i in mines.size():
+		var frame := _tile(mines[i], i)
+		if _tiles[i] != frame:
+			_tiles[i] = frame
+			changed = true
+	if changed: queue_redraw()
+
+func _tile(mine: Dictionary, index: int) -> int:
+	if mine.fuse >= 0.0:
+		return 4 + TILES.step(mine.fuse - _clock, FUSE, 4)
+	if mine.blast > _clock:
+		return 8 + TILES.step(mine.blast - _clock, BLAST_TIME, 9)
+	var remaining: float = mine.ready - _clock
+	if remaining <= 0.0: return (floori(_clock * 8.0) + index) % 4
+	if remaining <= REFORM_TIME: return 18 + TILES.step(remaining, REFORM_TIME, 3)
+	return 17
 
 func _draw() -> void:
 	if not _running: return
 	for i in mines.size():
-		var mine := mines[i]
-		var at: Vector2 = mine.at
-		var armed := _clock>=float(mine.ready)
-		var fuse := float(mine.fuse)>=0
-		var reform := not armed and not fuse and float(mine.ready)-_clock<0.55
-		var alpha := 1.0 if armed or fuse else (0.55 if reform else 0.18)
-		var frame := int((_clock*0.7+i*0.65)*32/TAU)%32
-		var region := Rect2(Vector2(frame%8,frame/8)*CASE_SIZE,CASE_SIZE)
-		draw_texture_rect_region(FIELD_SHEET,Rect2(at-CASE_SIZE/2,CASE_SIZE),region,Color(1,1,1,alpha))
-		if armed or fuse or reform:
-			var blink := 0.45+0.55*(0.5+0.5*sin(_clock*(36 if fuse else 9)+i*0.4))
-			draw_texture_rect_region(FIELD_SHEET,Rect2(at-Vector2(6,9),Vector2(12,12)),Rect2(12,120,12,12),Color(1,1,1,blink))
-		if fuse:
-			draw_circle(at,RADIUS,Color(GamePalette.ENEMY_RED,0.1))
-			draw_arc(at,RADIUS,0,TAU,32,Color(GamePalette.ENEMY_ORANGE,0.8),1.5)
-		var left := float(mine.blast)-_clock
-		if left>0:
-			var progress := 1-left/0.36
-			var radius := lerpf(8,RADIUS,1-pow(1-progress,3))
-			if progress<0.25: draw_circle(at,radius*0.65,Color(GamePalette.HIT_FLASH_WHITE,left))
-			draw_arc(at,radius,0,TAU,32,Color(GamePalette.ENEMY_ORANGE,left/0.36),2.5)
-			for j in 8:
-				var dir := Vector2.from_angle(j*TAU/8+i*0.3)
-				draw_line(at+dir*radius*0.55,at+dir*radius,Color(GamePalette.HIT_FLASH_WHITE,left/0.36),1.5)
+		TILES.stamp(self, _tile(mines[i], i), mines[i].at)

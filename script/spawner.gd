@@ -748,6 +748,7 @@ func debug_start_beast(stage_num: int) -> void :
 	spawn_boss()
 
 func begin_free_trial() -> void :
+	player.clear_jade_shield()
 	_rest_open = false
 	_endless_trial = true
 	_boss_fight_active = false

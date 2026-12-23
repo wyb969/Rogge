@@ -63,8 +63,8 @@ const CARDS = {
 		"detail": "符合条件的直接命中会回复生命，包含比例、固定回复和单次上限。持续伤害不触发吸血，低于门槛的伤害也不触发。"
 	},
 	"shield_up": {
-		"summary": "击杀积累护盾，停手后逐渐衰减。",
-		"detail": "每次击杀增加护盾，停止积累一段时间后逐渐衰减。升级增加每杀护盾并改善衰减等待和速度。它与神兽减伤、军械无敌护盾是不同效果。"
+		"summary": "击杀叠盾，逐渐衰减，换关清零。",
+		"detail": "击杀叠加护盾，受伤时先扣盾。护盾从零开始时有短暂保护，连杀不会延长。之后每秒损失当前护盾的 5%，最低衰减量随等级降低。黄条从右向左填满。满条时发光，超出的护盾仍能抵挡伤害。换关或重试时清空护盾，保留玉佩。"
 	},
 	"monster_necklace": {
 		"summary": "击杀掉落回血球，拾取后治疗。",
@@ -326,6 +326,13 @@ const EXTRA = [
 		"title": "木头人挑战",
 		"icon": "res://rogge_art/icons/skills-equipment/A057.png",
 		"trial": "wooden"
+	},
+	{
+		"id": "trial_shuo",
+		"category": 3,
+		"title": "月桥决斗",
+		"icon": "res://shuo/art/crest.png",
+		"trial": "shuo"
 	},
 	{
 		"id": "power_tide",

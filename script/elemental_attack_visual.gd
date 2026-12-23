@@ -37,11 +37,12 @@ func prepare(kind: int, shapes: Array[Dictionary], attack_mode: String = "area")
 	geometry.assign(shapes.slice(0, MAX_SHAPES).duplicate(true))
 	build_count += 1
 	for shape in geometry:
-		var item: = {"outline": PackedVector2Array(), "fill": PackedVector2Array(), "bolts": []}
+		var item: = {"fill": PackedVector2Array(), "bolts": []}
 		if shape.kind == "lane":
 			item.fill = DANGER_ART.capsule_points(shape.a, shape.b, shape.width, 12)
-			item.outline = item.fill.duplicate()
-			item.outline.append(item.outline[0])
+			# Cache just the two open streaks for the active projectile path.
+			var offset: Vector2 = shape.a.direction_to(shape.b).orthogonal() * shape.width * 0.78
+			item.tracks = PackedVector2Array([shape.a + offset, shape.b + offset, shape.a - offset, shape.b - offset])
 
 		for variant in range(3 if element == 1 else 0):
 			var points: = PackedVector2Array()
@@ -108,8 +109,7 @@ func _draw() -> void :
 		for i in geometry.size():
 			var shape := geometry[i]
 			if shape.kind == "lane":
-				var detail := _detail[i]
-				draw_calls_last += DANGER_ART.sweep(self, detail.fill, detail.outline, shape.a, shape.b, shape.width, warning_progress, true, compact)
+				draw_calls_last += DANGER_ART.lane(self, shape.a, shape.b, shape.width, warning_progress, true, compact)
 			else:
 				draw_calls_last += DANGER_ART.circle(self, shape.center, shape.radius, warning_progress, shape.get("inner",0.0))
 		return
@@ -134,9 +134,9 @@ func _draw() -> void :
 func _footprint(shape: Dictionary, detail: Dictionary, tint: Color, alpha: float, guidance: bool) -> void :
 	var edge: = Color(tint, 0.22 if guidance else 0.92)
 	if shape.kind == "lane":
-		_polygon(detail.fill, Color(tint, alpha))
-		if not guidance: _line(detail.outline, INK, 4)
-		_line(detail.outline, edge, 1.7)
+		if draw_calls_last >= MAX_DRAW_CALLS: return
+		draw_multiline(detail.tracks, edge, 1.7)
+		draw_calls_last += 1
 	elif shape.kind == "ring":
 
 		_arc(shape.center, (shape.radius + shape.inner) * 0.5, 0, TAU, Color(tint, alpha), shape.radius - shape.inner)

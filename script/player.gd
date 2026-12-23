@@ -87,6 +87,7 @@ var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
 var movement_locked := false
+var bridge_bounds := Rect2()
 var _movement_lock_position := Vector2.ZERO
 
 var damage_reduction: float = 0.0
@@ -121,12 +122,13 @@ const SHIELD_IDLE_STEP: = 0.2
 const SHIELD_DECAY_BASE: = 4.0
 const SHIELD_DECAY_STEP: = 0.6
 const SHIELD_DECAY_MIN: = 1.5
+const SHIELD_RETENTION_PER_SECOND := 0.95
 var orange_weapons := {}
 var awakened := {}
 var awakened_crits := 0
 var shield_level: int = 0
 var shield: float = 0.0
-var _shield_idle: float = 0.0
+var _shield_grace_left := 0.0
 var shield_gem: Node2D
 const HEAL_TEXT: = preload("res://scenes/damage_text.tscn")
 const SHIELD_GEM_SCRIPT: = preload("res://script/shield_gem.gd")
@@ -270,24 +272,35 @@ func shield_decay_for(level: int) -> float:
 	return maxf(SHIELD_DECAY_MIN, SHIELD_DECAY_BASE - SHIELD_DECAY_STEP * float(level - 1))
 
 func notify_enemy_killed() -> void :
-	if shield_level <= 0 or player_health <= 0.0:
+	var gain := float(forged_passives.shield_up.shield) if forged_passives.has("shield_up") else shield_gain_for(shield_level)
+	gain_jade_shield(gain)
+
+func gain_jade_shield(amount: float) -> void:
+	if amount <= 0.0 or shield_level <= 0 or player_health <= 0.0:
 		return
-	shield += float(forged_passives.shield_up.shield) if forged_passives.has("shield_up") else shield_gain_for(shield_level)
-	_shield_idle = 0.0
+	# Only an empty shield gets the initial delay. A kill streak cannot freeze decay.
+	if shield <= 0.0:
+		_shield_grace_left = shield_idle_for(shield_level)
+	shield += amount
+	_sync_shield_visuals()
+
+func clear_jade_shield() -> void:
+	shield = 0.0
+	_shield_grace_left = 0.0
 	_sync_shield_visuals()
 
 func _tick_shield(delta: float) -> void :
 	if shield <= 0.0 or shield_level <= 0 or player_health <= 0.0:
 		return
-	var idle_before: = _shield_idle
-	_shield_idle += delta
-	var delay: = shield_idle_for(shield_level)
-	if _shield_idle < delay:
+	var protected_time := minf(delta, _shield_grace_left)
+	_shield_grace_left -= protected_time
+	var decay_dt := delta - protected_time
+	if decay_dt <= 0.0:
 		return
-	var decay_dt: = delta
-	if idle_before < delay:
-		decay_dt = _shield_idle - delay
-	shield = maxf(0.0, shield - shield_decay_for(shield_level) * decay_dt)
+	# Include overflow in the proportional loss. The rank-based floor drains small remnants.
+	var proportional := shield * (1.0 - pow(SHIELD_RETENTION_PER_SECOND, decay_dt))
+	var minimum := shield_decay_for(shield_level) * decay_dt
+	shield = maxf(0.0, shield - maxf(proportional, minimum))
 	_sync_shield_visuals()
 
 func _ensure_shield_gem() -> void :
@@ -304,7 +317,7 @@ func _sync_shield_visuals() -> void :
 	if health_bar and health_bar.has_method("set_shield"):
 		health_bar.set_shield(shield, float(max_player_health))
 	if shield_gem and is_instance_valid(shield_gem):
-		shield_gem.visible = shield > 0.05 and player_health > 0.0
+		shield_gem.visible = shield > 0.0 and player_health > 0.0
 
 func regen_amount() -> float:
 	return float(forged_passives.regen_up.heal) if forged_passives.has("regen_up") else regen_amount_for(regen_level)
@@ -586,6 +599,19 @@ func _physics_process(delta: float) -> void :
 			velocity = velocity.move_toward(drift, lerpf(friction,100.0,ice) * delta)
 
 	var before_move := global_position
+	if bridge_bounds.has_area():
+		# Project only this frame’s displacement. Preserve unprojected acceleration.
+		var planned := velocity
+		var dt := minf(delta,_ghost_dash_left) if _ghost_dash_left>0.0 else delta
+		var next := before_move + Vector2(planned.x,planned.y/3.0)*dt
+		global_position = next.clamp(bridge_bounds.position,bridge_bounds.end)
+		if _ghost_dash_left>0.0:
+			_ghost_dash_left = maxf(0.0,_ghost_dash_left-dt)
+			ghost_dash.sweep(before_move,global_position)
+			if _ghost_dash_left<=0.000001: _on_dashing_timer_timeout()
+		_update_locomotion(global_position-before_move,delta)
+		if dashing: _emit_dash_ghosts(before_move,global_position)
+		return
 	if _ghost_dash_left > 0.0:
 		var step := minf(delta, _ghost_dash_left)
 		var wall := move_and_collide(velocity * step)

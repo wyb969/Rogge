@@ -1,5 +1,7 @@
 extends Node2D
-# Stateless world-grid generation + one batched target query, never one query per patch.
+
+const TILES := preload("res://script/terrain_tiles.gd")
+const FLASH_TIME := 0.22
 const CELL := 96.0
 const RADIUS := 22.0
 const MAX_PATCHES := 128
@@ -11,7 +13,7 @@ var _seed := 0
 var _rng := RandomNumberGenerator.new()
 var _cells: Dictionary = {}
 var _points := PackedVector2Array()
-var _variants := PackedInt32Array()
+var _flash_tiles := PackedInt32Array()
 var _bounds := Rect2i()
 var _origins: Dictionary = {}
 var _stage := -1
@@ -25,26 +27,21 @@ var _targets: Array[Node2D] = []
 var _contacts: Dictionary = {}
 var _seen: Dictionary = {}
 var _flash_until := 0.0
-var _arming := false
-var _flashes := PackedFloat32Array()
+var _flashes := PackedFloat64Array()
 var _audio := preload("res://script/terrain_audio.gd").new(
 	preload("res://assest/sounds/terrain_spikes.wav"),
 	preload("res://assest/sounds/terrain_spikes_player.wav"), -12.0)
-var _teeth: Array[Dictionary] = []
+var _armed_tile := -1
 @onready var weather: Node = get_parent()
 @onready var game: Node = weather.get_parent()
 
 func _ready() -> void:
 	z_index = -7 # Terrain above decorations; below actors, warnings and pickups.
 	add_child(_audio)
-	for variant in 4:
-		for tooth in 3:
-			var base := Vector2((tooth-1)*13,4+(variant+tooth)%3*3)
-			var tip := base+Vector2(float((variant+tooth)%3-1)*3,-17.0-float((variant+tooth*3)%4)*3.0)
-			_teeth.append({"body":PackedVector2Array([base+Vector2(-7,0),tip,base+Vector2(7,0)]),"shade":PackedVector2Array([base,tip,base+Vector2(7,0)]),"tip":tip})
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_rng.randomize()
 	_points.resize(MAX_PATCHES)
-	_variants.resize(MAX_PATCHES)
+	_flash_tiles.resize(MAX_PATCHES)
 	_flashes.resize(MAX_PATCHES)
 	reset_run()
 
@@ -100,7 +97,15 @@ func _refresh() -> void:
 	next.size.y = mini(next.size.y,24)
 	if next == _bounds: return
 	_bounds = next
+
+
+	var active := {}
+	if _flash_until > _clock:
+		for cell in _cells:
+			var expiry := _flashes[_cells[cell]]
+			if expiry > _clock: active[cell] = expiry
 	_cells.clear()
+	_flash_tiles.fill(0)
 	_flashes.fill(0)
 	for y in range(next.position.y,next.end.y):
 		for x in range(next.position.x,next.end.x):
@@ -109,7 +114,7 @@ func _refresh() -> void:
 			var index := _cells.size()
 			_cells[cell] = index
 			_points[index] = point_for(cell)
-			_variants[index] = _hash(cell)%4
+			if active.has(cell): _flashes[index] = active[cell]
 	queue_redraw()
 
 func _crossing(before: Vector2, after: Vector2) -> int:
@@ -134,7 +139,7 @@ func _touch_player() -> void:
 	var index := _crossing(previous,at)
 	if index < 0: return
 	_player_ready = _clock+CONTACT_INTERVAL
-	_flashes[index] = _clock+0.22
+	_flashes[index] = _clock + FLASH_TIME
 	_flash_until = _flashes[index]
 	queue_redraw()
 	_audio.impact(_clock,true,0)
@@ -162,7 +167,7 @@ func _scan_enemies() -> void:
 		var index := _crossing(before,at)
 		if index < 0: continue
 		contact.ready = _clock+CONTACT_INTERVAL
-		_flashes[index] = _clock+0.22
+		_flashes[index] = _clock + FLASH_TIME
 		_flash_until = _flashes[index]
 		hits += 1
 		# Already computed environmental damage, independent of the player's crit/side/status bonuses.
@@ -182,7 +187,7 @@ func _physics_process(delta: float) -> void:
 		_stage = weather.stage
 		if not _origins.has(_stage): _origins[_stage] = game.player.global_position
 		_armed_at = _clock+ARM_SECONDS
-		_arming = true
+		_armed_tile = -1
 		_player_at = game.player.global_position+FOOT_OFFSET
 		show()
 	_refresh()
@@ -192,23 +197,28 @@ func _physics_process(delta: float) -> void:
 	if _scan_left <= 0:
 		_scan_left = 0.1
 		_scan_enemies()
-		if _arming or _flash_until>0:
-			_arming = _clock<_armed_at
+	if not _running: return
+	if _armed_tile < 25:
+		var frame := _tile(0.0)
+		if frame != _armed_tile:
+			_armed_tile = frame
 			queue_redraw()
-			if _clock>=_flash_until: _flash_until = 0.0
+	if _flash_until > 0.0:
+		for i in _cells.size():
+			if _flashes[i] <= 0.0: continue
+			var frame := _tile(_flashes[i])
+			if _flash_tiles[i] != frame:
+				_flash_tiles[i] = frame
+				queue_redraw()
+			if _clock >= _flashes[i]: _flashes[i] = 0.0
+		if _clock >= _flash_until: _flash_until = 0.0
+
+func _tile(until: float) -> int:
+	if _clock < _armed_at: return 21 + TILES.step(_armed_at - _clock, ARM_SECONDS, 4)
+	if until > _clock: return 26 + TILES.step(until - _clock, FLASH_TIME, 6)
+	return 25
 
 func _draw() -> void:
 	if not _running: return
-	var armed: float = clampf(1.0-(_armed_at-_clock)/ARM_SECONDS,0,1)
 	for i in _cells.size():
-		var at := _points[i]
-		var flash := 1.0 if _flashes[i]>_clock else 0.0
-		draw_circle(at,RADIUS,Color(GamePalette.SPIKE_BASE,0.72))
-		draw_arc(at,RADIUS,0,TAU,20,Color(GamePalette.ENEMY_RED,0.45+armed*0.25),1.4)
-		draw_set_transform(at)
-		for tooth in 3:
-			var shape: Dictionary = _teeth[_variants[i]*3+tooth]
-			draw_colored_polygon(shape.body,GamePalette.ICE_REFLECTION.lerp(GamePalette.UI_TEXT,flash))
-			draw_colored_polygon(shape.shade,GamePalette.SPIKE_SHADE)
-			draw_line(shape.tip,shape.tip+Vector2(0,5),GamePalette.ENEMY_ORANGE,2)
-		draw_set_transform(Vector2.ZERO)
+		TILES.stamp(self, _tile(_flashes[i]), _points[i])

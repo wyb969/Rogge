@@ -48,7 +48,7 @@ func _run() -> void :
 	target = boss.target_position
 	player.global_position += Vector2(100, -100)
 	boss._physics_process(0.2)
-	expect(boss.target_position == target and boss.line.visible and boss.line.modulate.a > 0.99, "last warning stays visible and locked when the player dodges")
+	expect(boss.target_position == target and not boss.line.visible and boss.rush_feedback.preview_style == 3 and not boss.rush_feedback._polygon.is_empty(), "last warning stays visible and locked when the player dodges")
 	var hp: float = player.player_health
 	player.global_position = boss.global_position
 	boss._try_contact_damage()

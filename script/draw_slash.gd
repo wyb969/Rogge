@@ -59,6 +59,7 @@ func _physics_process(delta: float) -> void:
 		_windup -= delta
 		if _windup <= 0.0:
 			_windup = -1.0
+			_fx.release_cut()
 			_sound.play()
 			_strike(center)
 	elif _cooldown <= 0.0:

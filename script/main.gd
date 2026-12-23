@@ -105,6 +105,23 @@ func _ready() -> void :
 			"--practice-pike": await _launch_run(&"cloud_pike")
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
+			"--practice-shuo": await _launch_run(&"trial_shuo")
+			"--practice-shuo-bolt": await _launch_run(&"trial_shuo_bolt")
+			"--practice-wooden": await _launch_run(&"trial_wooden")
+			"--practice-rush-a": await _launch_run(&"rush_a")
+			"--practice-rush-b": await _launch_run(&"rush_b")
+			"--practice-rush-c": await _launch_run(&"rush_c")
+			"--practice-rush-d": await _launch_run(&"rush_d")
+			"--practice-crimson": await _launch_run(&"crimson")
+			"--practice-slash-max": await _launch_run(&"slash_max")
+			"--practice-slash": await _launch_run(&"slash")
+			"--practice-ghost-dash": await _launch_run(&"ghost_dash")
+			"--practice-ice-wave": await _launch_run(&"ice_wave")
+			"--practice-blood-vortex": await _launch_run(&"blood_vortex")
+			"--practice-mines": await _launch_run(&"minefield")
+			"--practice-spikes": await _launch_run(&"ice_scene")
+			"--practice-grid": await _launch_run(&"electric_grid")
+			"--practice-jade": await _launch_run(&"jade")
 			"--practice-tide": await _launch_run(&"beast_3")
 			_: continue
 		break
@@ -412,6 +429,11 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"crimson", &"slash_max", &"slash":
+			game.prepare_crimson_debug(mode)
+		&"jade":
+			game._on_upgrade_selected("shield_up")
+			game.player.gain_jade_shield(game.player.max_player_health * 1.12)
 		&"dragon", &"left_fist", &"right_fist":
 			game.prepare_fist_practice(str(mode))
 		&"twin_fangs", &"star_maul", &"cloud_pike":
@@ -455,6 +477,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.prepare_feedback_debug()
 		&"lighting":
 			game.prepare_lighting_debug()
+		&"rush_a", &"rush_b", &"rush_c", &"rush_d":
+			game.prepare_rush_comparison(mode)
 		&"boss1":
 			game.prepare_first_boss_debug()
 		&"blessings":
@@ -510,7 +534,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.add_child(test)
 			test.start()
 	if str(mode).begins_with("trial_"):
-		game.prepare_trial_debug(str(mode).trim_prefix("trial_"))
+		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
 	if str(mode).begins_with("beast_"):
 		game.prepare_beast_debug(int(str(mode).trim_prefix("beast_")))
 	_starting_run = false

@@ -64,6 +64,11 @@ const RELIC_WEAPONS := preload("res://script/relic_weapons.gd")
 var relic_weapons: Node2D
 const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
 var arcane_weapons: Node2D
+const MELEE_WEAPONS := preload("res://script/melee_weapons.gd")
+var melee_weapons: Node2D
+const DRAGON_FISTS := preload("res://script/dragon_fists.gd")
+var dragon_fists: Node2D
+var skill_pairs: Node2D
 var star_chain: Node2D
 var bomb_controller: Node2D
 var arsenal_combo: Node2D
@@ -191,6 +196,15 @@ func _ready() -> void :
 	arcane_weapons = ARCANE_WEAPONS.new()
 	arcane_weapons.name = "ArcaneWeapons"
 	add_child(arcane_weapons)
+	melee_weapons = MELEE_WEAPONS.new()
+	melee_weapons.name = "MeleeWeapons"
+	add_child(melee_weapons)
+	dragon_fists = DRAGON_FISTS.new()
+	dragon_fists.name = "DragonFists"
+	add_child(dragon_fists)
+	skill_pairs = preload("res://script/skill_pairs.gd").new()
+	skill_pairs.name = "SkillPairs"
+	add_child(skill_pairs)
 	relic_weapons = RELIC_WEAPONS.new()
 	relic_weapons.name = "RelicWeapons"
 	add_child(relic_weapons)
@@ -339,6 +353,9 @@ func _reset_skill_controllers() -> void :
 	if ice_wave: ice_wave.reset()
 	if black_hole: black_hole.reset()
 	if arcane_weapons: arcane_weapons.reset()
+	if melee_weapons: melee_weapons.reset()
+	if dragon_fists: dragon_fists.reset()
+	if skill_pairs: skill_pairs.clear_combat_effects()
 	if star_chain: star_chain.reset()
 	if relic_weapons: relic_weapons.reset()
 	if bomb_controller: bomb_controller.reset()
@@ -409,10 +426,8 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 			gun_weapon.upgrade()
 		"pickup_up":
 			player.pick_up_upgrade(player.PICKUP_CARD_SCALE)
-		"left_fist":
-			player.upgrade_left_fist()
-		"right_fist":
-			player.upgrade_right_fist()
+		"left_fist", "right_fist", "dragon_amp":
+			dragon_fists.upgrade(upgrade_id)
 		"drone_up":
 			drone_controller.upgrade()
 		"molotov_up":
@@ -460,6 +475,8 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 			black_hole.upgrade()
 		"thorn_whip", "rune_bolt", "pulse_aura":
 			arcane_weapons.upgrade(upgrade_id)
+		"twin_fangs", "star_maul", "cloud_pike":
+			melee_weapons.upgrade(upgrade_id)
 		"silver_knife", "cross_blade", "holy_water":
 			relic_weapons.upgrade(upgrade_id)
 		"bomb":
@@ -471,6 +488,7 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 		"wind_emblem", "echo_ember", 
 		"poison_trail", 
 		"portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "banana_fan", "black_hole", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "light_thorn", "critical_glasses", "bomb", "silver_knife", "cross_blade", "holy_water", "thorn_whip", "rune_bolt", "pulse_aura",
+		"twin_fangs", "star_maul", "cloud_pike",
 	]:
 		spawner.note_offense_card()
 
@@ -681,9 +699,6 @@ func _open_rest_hub() -> void :
 func _on_rest_reward(reward_id: String) -> void :
 	if player == null or rest_hub == null:
 		return
-	if forge.enabled and equipment_panel.EQUIP_DEFS.has(reward_id):
-		_on_upgrade_selected(reward_id,0)
-		return
 	match reward_id:
 		"max_hp":
 			player.apply_rest_max_hp(rest_hub.MAX_HP_BONUS)
@@ -695,18 +710,8 @@ func _on_rest_reward(reward_id: String) -> void :
 			var scale: float = player.apply_rest_cooldown(rest_hub.COOLDOWN_SCALE)
 			if gun_weapon and gun_weapon.has_method("apply_cooldown_scale"):
 				gun_weapon.apply_cooldown_scale(scale)
-		"regen_up":
-			player.add_regen_level()
-			equipment_panel.apply_upgrade(reward_id)
-			_refresh_growth_combo()
-		"lifesteal_up":
-			player.add_lifesteal_level()
-		"shield_up":
-			player.add_shield_level()
-		"monster_necklace":
-			player.add_monster_necklace_level()
-			if equipment_panel:
-				equipment_panel.apply_upgrade(reward_id)
+		"regen_up", "lifesteal_up", "shield_up", "monster_necklace":
+			_on_upgrade_selected(reward_id,0)
 
 func _on_rest_next_stage() -> void :
 	if rest_hub and rest_hub.has_method("close_hub"):
@@ -717,6 +722,7 @@ func _on_rest_next_stage() -> void :
 		spawner.begin_next_stage()
 
 func _on_stage_advanced(next_stage: int) -> void :
+	player.clear_jade_shield()
 	if forge.enabled: forge.begin_stage()
 	variety.clear_combat_effects()
 	Engine.time_scale = 1.0
@@ -750,6 +756,7 @@ func clear_container(container: Node) -> void :
 		child.queue_free()
 
 func clear_run_objects() -> void :
+	player.clear_jade_shield()
 	_idle_chains.clear()
 	clear_container(pickup_container)
 	clear_container(effect_container)
@@ -827,6 +834,17 @@ func prepare_feedback_debug() -> void :
 	fixture.name = "FeedbackPlayground"
 	add_child(fixture)
 	variety.notify(L10n.text("连拾金币点燃经验条；体验轻巧连射，点击下方可重播"))
+
+func prepare_rush_comparison(mode: StringName) -> void:
+	# Overrides are scoped to this practice boss.
+	weather.stop()
+	spawner.spawn_boss()
+	if spawner._active_bosses.is_empty(): return
+	var lizard: Node2D = spawner._active_bosses[0]
+	lizard.rush_feedback.preview_style = [&"rush_a", &"rush_b", &"rush_c", &"rush_d"].find(mode) + 1
+	lizard.global_position = player.global_position + Vector2(-245.0, -12.0)
+	lizard.reset_physics_interpolation()
+	lizard.rush_timer.start(1.25)
 
 func prepare_first_boss_debug() -> void :
 	player.apply_rest_max_hp(500)
@@ -975,6 +993,7 @@ func prepare_tactical_enemy_debug() -> void:
 		var actor: Node2D = spawner.enemy.instantiate()
 		actor.set_player_ref(player)
 		actor.set_enemy_data(data[i])
+		spawner._monster_art.apply(actor, spawner.stage, data[i])
 		actor.health = 320*run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
@@ -1052,6 +1071,59 @@ func prepare_blood_vortex_debug() -> void:
 	for i in 3: _on_upgrade_selected("blood_vortex")
 	_spawn_control_targets([Vector2(77, 0), Vector2(122, -51), Vector2(140, 41), Vector2(84, 65), Vector2(192, 68)])
 
+func prepare_fist_practice(mode: String) -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for id in DRAGON_FISTS.FISTS:
+		if mode == "dragon" or mode == id:
+			for i in 3: _on_upgrade_selected(id)
+	if mode == "dragon": _on_upgrade_selected("dragon_amp")
+	# The first training group lasts into the opening flurry. A second wave
+	# approaches from the other side while the normal spawn director runs.
+	_spawn_control_targets([Vector2(57,0),Vector2(85,-22),Vector2(91,20),
+		Vector2(134,3),Vector2(-142,-20),Vector2(-175,6),Vector2(-190,32),
+		Vector2(218,-66),Vector2(277,-50)], 290 if mode == "dragon" else 115, 0.74)
+
+func prepare_melee_practice(id: String) -> void:
+	if id not in MELEE_WEAPONS.IDS: return
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for i in 3: _on_upgrade_selected(id)
+	# Put each weapon's special hit in reach before the regular waves arrive.
+	match id:
+		"twin_fangs":
+			_spawn_control_targets([Vector2(64,0), Vector2(45,52), Vector2(52,-44),
+				Vector2(-84,-32), Vector2(-90,54), Vector2(-165,80), Vector2(72,-170)], 88, 0.72)
+		"star_maul":
+			_spawn_control_targets([Vector2(79,0), Vector2(95,37), Vector2(92,-42), Vector2(124,-8),
+				Vector2(158,44), Vector2(-166,-44), Vector2(161,-75)], 155, 0.85)
+		"cloud_pike":
+			_spawn_control_targets([Vector2(76,0), Vector2(114,5), Vector2(151,-3), Vector2(186,4),
+				Vector2(224,-5), Vector2(266,0), Vector2(-80,165)], 90)
+
+
+
+func prepare_crimson_debug(mode: StringName) -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	forge.begin(self, true)
+	for id in DRAW_SLASH.COMBOS.CRIMSON_MEMBERS:
+		if mode == &"slash" and id != "draw_slash": continue
+		var ranks := 5 if mode == &"crimson" else 1
+		if mode == &"slash_max" and id == "draw_slash": ranks = 18
+		for i in ranks: forge.add_card(id)
+
+	draw_slash._cooldown = 0.55
+	ice_wave._cooldown = 2.65 if mode == &"slash_max" else 1.02
+	blood_vortex._cooldown = 3.15 if mode == &"slash_max" else 1.78
+	_spawn_control_targets([Vector2(68, 0), Vector2(112, 4), Vector2(153, -17),
+		Vector2(202, 28), Vector2(239, -42), Vector2(-77, 31), Vector2(-156, -92),
+		Vector2(45, -145), Vector2(-223, 140), Vector2(-40, 217), Vector2(272, 89)],
+		7200 if mode == &"slash_max" else (380 if mode == &"slash" else 2100), 0.42)
+
 func prepare_draw_slash_debug() -> void:
 	hand_weapon.start_unequipped()
 	circle_weapon.start_unequipped()
@@ -1073,12 +1145,13 @@ func prepare_light_thorn_debug() -> void:
 	for i in 3: _on_upgrade_selected("light_thorn")
 	_spawn_control_targets()
 
-func _spawn_control_targets(offsets := [Vector2(95, -28), Vector2(125, 22), Vector2(165, 0), Vector2(-100, -45), Vector2(65, 105)]) -> void:
+func _spawn_control_targets(offsets := [Vector2(95, -28), Vector2(125, 22), Vector2(165, 0), Vector2(-100, -45), Vector2(65, 105)], hp := 240.0, pace := 1.0) -> void:
 	for offset in offsets:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
 		actor.set_player_ref(player)
 		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
-		actor.health = 240.0 * run_difficulty.health_scale
+		actor.health = hp * run_difficulty.health_scale
+		actor.speed *= pace
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
@@ -1134,7 +1207,7 @@ func _show_next_reward() -> void :
 			treasure_lottery = TREASURE_LOTTERY.new()
 			treasure_lottery.reward_claimed.connect(_on_treasure_claimed)
 			add_child(treasure_lottery)
-		treasure_lottery.open_lottery(pause_menu.available_upgrades(), equipment_panel)
+		treasure_lottery.open_lottery(pause_menu.available_upgrades(), equipment_panel, forge.enabled)
 	elif _blessing_pending >= 0:
 		var defeated_stage: = _blessing_pending
 		_blessing_pending = -1
@@ -1210,12 +1283,15 @@ func prepare_beast_debug(stage_num: int) -> void :
 		beast_powers.unlock(i)
 	spawner.debug_start_beast(stage_num)
 
-func _on_trial_completed(kind: String, _passed: bool, settle: bool) -> void :
+func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
 	if kind == "power":
 		_rest_pending = true
 		call_deferred("_show_next_reward")
 	elif kind == "speed":
 		_trial_pending = "wooden"
+		call_deferred("_show_next_reward")
+	elif kind == "wooden" and passed:
+		_trial_pending = "shuo"
 		call_deferred("_show_next_reward")
 	elif settle:
 		on_boss_defeated()
@@ -1234,6 +1310,9 @@ func prepare_trial_debug(kind: String) -> void :
 	_on_upgrade_selected("axe_up")
 	for _i in (4 if kind == "power" else 6):
 		_on_upgrade_selected("gun_up")
+	if kind == "shuo":
+		# These cards only seed the practice button, never a surviving campaign.
+		for id in ["left_fist","right_fist","speed_up"]: _on_upgrade_selected(id)
 	player.apply_rest_max_hp(180 if kind == "power" else 300)
 	player.full_heal()
 	for i in (2 if kind == "power" else 4):

@@ -16,6 +16,7 @@ const HEROES := preload("res://script/hero_roster.gd")
 var hero_picker := preload("res://script/hero_picker.gd").new()
 var starter_lottery := preload("res://script/starter_lottery.gd").new()
 var hero_index := 0
+var practice := preload("res://script/pair_practice.gd").new()
 var game: Node = null
 var mobile_controls: CanvasLayer = null
 var fullscreen_toggle: CanvasLayer = null
@@ -56,8 +57,18 @@ func _ready() -> void :
 	var menu_box := $mainUI/Control/MenuCenter/VBoxContainer
 	menu_box.add_child(codex_button)
 	menu_box.move_child(codex_button,4)
-	for item in menu_box.get_children():
-		if item is Button: preload("res://script/painted_ui.gd").style_button(item)
+	menu_page.configure()
+	$mainUI/Control.add_child(practice)
+	menu_page.practice.connect(func():
+		menu_page.hide()
+		build_version_label.hide()
+		practice.open(true))
+	practice.melee.connect(func(id: String): _launch_run(StringName(id)))
+	practice.play.connect(func(): _launch_run(&"pairs"))
+	practice.cancelled.connect(func():
+		menu_page.show()
+		build_version_label.show()
+		menu_page.practice_button.grab_focus())
 
 	hero_picker.hide()
 	$mainUI/Control.add_child(hero_picker)
@@ -72,9 +83,52 @@ func _ready() -> void :
 	game_end_ui.hide_result()
 
 	await load_new_game()
-	preload("res://script/blood_vortex_fx.gd").warm_at_menu(main_ui, game.combat_feedback.impact_feedback.material)
-
 	show_main_menu()
+	if DisplayServer.get_name() != "headless":
+		var warm := preload("res://script/combat_prewarm.gd").new()
+		warm.prepare(game)
+		main_ui.add_child(warm)
+
+	# Explicit playtest links use existing presets once. Home still returns to
+	# the full title screen and does not carry equipment into a new run.
+	for arg in OS.get_cmdline_user_args():
+		match arg:
+			"--practice-dragon":
+				# Give the browser a real tap to unlock audio before the opening song.
+				menu_page.hide()
+				build_version_label.hide()
+				practice.open_dragon()
+			"--practice-left": await _launch_run(&"left_fist")
+			"--practice-right": await _launch_run(&"right_fist")
+			"--practice-blades": await _launch_run(&"twin_fangs")
+			"--practice-maul": await _launch_run(&"star_maul")
+			"--practice-pike": await _launch_run(&"cloud_pike")
+			"--practice-monsters": await _launch_run(&"tactical_enemies")
+			"--practice-knight": await _launch_run(&"knight")
+			"--practice-shuo": await _launch_run(&"trial_shuo")
+			"--practice-shuo-bolt": await _launch_run(&"trial_shuo_bolt")
+			"--practice-wooden": await _launch_run(&"trial_wooden")
+			"--practice-rush-a": await _launch_run(&"rush_a")
+			"--practice-rush-b": await _launch_run(&"rush_b")
+			"--practice-rush-c": await _launch_run(&"rush_c")
+			"--practice-rush-d": await _launch_run(&"rush_d")
+			"--practice-crimson": await _launch_run(&"crimson")
+			"--practice-slash-max": await _launch_run(&"slash_max")
+			"--practice-slash": await _launch_run(&"slash")
+			"--practice-ghost-dash": await _launch_run(&"ghost_dash")
+			"--practice-ice-wave": await _launch_run(&"ice_wave")
+			"--practice-blood-vortex": await _launch_run(&"blood_vortex")
+			"--practice-mines": await _launch_run(&"minefield")
+			"--practice-spikes": await _launch_run(&"ice_scene")
+			"--practice-grid": await _launch_run(&"electric_grid")
+			"--practice-jade": await _launch_run(&"jade")
+			"--practice-tide": await _launch_run(&"beast_3")
+			_: continue
+		break
+
+func _exit_tree() -> void:
+	if self == get_tree().current_scene:
+		Input.set_custom_mouse_cursor(null)
 
 func _configure_render_budget() -> void :
 	if _fitting_render_budget: return
@@ -134,6 +188,7 @@ func _ensure_fullscreen_toggle() -> void:
 
 
 func show_main_menu() -> void :
+	practice.hide()
 	starter_lottery.hide()
 	if session_menu: session_menu.dismiss()
 	fullscreen_toggle.set_home_available(false)
@@ -141,6 +196,7 @@ func show_main_menu() -> void :
 	hero_picker.hide()
 	debug_page.hide()
 	menu_page.show()
+	menu_page.get_node("VBoxContainer/StartButton").grab_focus()
 	build_version_label.show()
 	Engine.time_scale = 1.0
 	main_ui.show()
@@ -155,10 +211,23 @@ func show_main_menu() -> void :
 
 func _layout_build_version() -> void :
 	var vp: = get_viewport().get_visible_rect().size
-	var ui_scale: = 2.0 if vp.y > vp.x else 1.0
-	UiFonts.apply_to_label(build_version_label, int(16 * ui_scale))
-	build_version_label.position = Vector2(14 * ui_scale, vp.y - 36 * ui_scale)
-	build_version_label.size = Vector2(vp.x - 28 * ui_scale, 24 * ui_scale)
+	var ui := preload("res://script/boss_hud_layout.gd").display_scale(self)
+	var scale_ui := clampf(ui,0.85,minf(vp.x/285.0,vp.y/300.0))
+	var tag := StyleBoxFlat.new()
+	tag.bg_color = Color("06162bd9")
+	tag.set_corner_radius_all(roundi(3*scale_ui))
+	tag.set_content_margin_all(roundi(4*scale_ui))
+	tag.content_margin_left = roundi(8*scale_ui)
+	tag.content_margin_right = tag.content_margin_left
+	build_version_label.add_theme_stylebox_override("normal",tag)
+	build_version_label.add_theme_color_override("font_color",Color("d2ecff"))
+	build_version_label.add_theme_color_override("font_outline_color",Color("06162b"))
+	build_version_label.add_theme_constant_override("outline_size",1)
+	build_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiFonts.apply_to_label(build_version_label,roundi(14*scale_ui))
+	build_version_label.reset_size()
+	var margin := clampf(roundf(9*scale_ui),3.0,maxf(3.0,vp.y*0.1-build_version_label.size.y))
+	build_version_label.position = Vector2(roundf(12*scale_ui),floorf(vp.y-margin-build_version_label.size.y))
 
 
 func start_game(rolled_start := false) -> void :
@@ -195,15 +264,15 @@ func _hero_chosen(index: int) -> void:
 
 func _on_crimson_practice() -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index], 20)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "crimson")
 
 func _on_theme_practice(roll: int) -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index],roll)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "dragon" if roll == 10 else "pocket")
 
 func _on_dimension_practice() -> void:
 	debug_page.hide()
-	starter_lottery.open_for(HEROES.START_CARDS[hero_index], 25)
+	starter_lottery.open_preset(HEROES.START_CARDS[hero_index], "dimension")
 
 func _on_starting_loadout_claimed(rolled: Dictionary) -> void:
 	await _launch_run(&"", rolled)
@@ -360,6 +429,18 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		if opening.get("backup", "") != "":
 			game._on_upgrade_selected(opening.backup)
 	match mode:
+		&"crimson", &"slash_max", &"slash":
+			game.prepare_crimson_debug(mode)
+		&"jade":
+			game._on_upgrade_selected("shield_up")
+			game.player.gain_jade_shield(game.player.max_player_health * 1.12)
+		&"dragon", &"left_fist", &"right_fist":
+			game.prepare_fist_practice(str(mode))
+		&"twin_fangs", &"star_maul", &"cloud_pike":
+			game.prepare_melee_practice(str(mode))
+		&"pairs":
+			for pair: Dictionary in preload("res://script/equipment_combos.gd").PAIRS.values():
+				for id in pair.members: game._on_upgrade_selected(id)
 		&"forge":
 			game.spawner.stop_run()
 			var practice_levels := {"axe_up":3,"gun_up":1,"drone_up":1,"bomb":1,"speed_up":2,"regen_up":1,"pickup_up":1,"ice_wave":6,"critical_glasses":8}
@@ -396,6 +477,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.prepare_feedback_debug()
 		&"lighting":
 			game.prepare_lighting_debug()
+		&"rush_a", &"rush_b", &"rush_c", &"rush_d":
+			game.prepare_rush_comparison(mode)
 		&"boss1":
 			game.prepare_first_boss_debug()
 		&"blessings":
@@ -451,7 +534,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.add_child(test)
 			test.start()
 	if str(mode).begins_with("trial_"):
-		game.prepare_trial_debug(str(mode).trim_prefix("trial_"))
+		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
 	if str(mode).begins_with("beast_"):
 		game.prepare_beast_debug(int(str(mode).trim_prefix("beast_")))
 	_starting_run = false

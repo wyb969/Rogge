@@ -1,15 +1,15 @@
 extends RefCounted
 
-# Each row is a species from the supplied atlas; five consecutive strips hold four poses each.
+# Each row is a species from the baked atlas; five consecutive strips hold four poses each.
 const SHEETS: Array[Texture2D] = [
-	preload("res://assest/stage_monsters/kitchen.png"),
-	preload("res://assest/stage_monsters/stationery.png"),
-	preload("res://assest/stage_monsters/fastfood.png"),
-	preload("res://assest/stage_monsters/appliances.png"),
-	preload("res://assest/stage_monsters/furniture.png"),
-	preload("res://assest/stage_monsters/zoo.png"),
-	preload("res://assest/stage_monsters/dino.png"),
-	preload("res://assest/stage_monsters/vegetables.png"),
+	preload("res://rogge_art/pixel-monsters/kitchen.png"),
+	preload("res://rogge_art/pixel-monsters/stationery.png"),
+	preload("res://rogge_art/pixel-monsters/fastfood.png"),
+	preload("res://rogge_art/pixel-monsters/appliances.png"),
+	preload("res://rogge_art/pixel-monsters/furniture.png"),
+	preload("res://rogge_art/pixel-monsters/zoo.png"),
+	preload("res://rogge_art/pixel-monsters/dino.png"),
+	preload("res://rogge_art/pixel-monsters/vegetables.png"),
 ]
 # Native facing of the ten source drawings, in atlas row order (not role order).
 # Front views keep their original orientation when changing direction.

@@ -1,5 +1,8 @@
 extends RefCounted
 
+const FIST_MEMBERS: Array[String] = ["left_fist", "right_fist"]
+const FIST_TITLE := "双拳连打"
+const FIST_HINT := "左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。"
 const GROWTH_MEMBERS: Array[String] = ["pickup_up", "speed_up", "regen_up"]
 const ARSENAL_MEMBERS: Array[String] = ["gun_up", "drone_up", "bomb"]
 const CRIMSON_MEMBERS: Array[String] = ["ice_wave", "draw_slash", "ghost_dash", "blood_vortex"]
@@ -39,16 +42,46 @@ static func owned_count(panel: Node, members: Array[String]) -> int:
 		if panel.get_level(id) > 0: count += 1
 	return count
 
+const SETS := {
+	"dragon": DRAGON_MEMBERS, "pocket": POCKET_MEMBERS, "dimension": DIMENSION_MEMBERS,
+	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS,
+	"fists": FIST_MEMBERS
+}
+const PAIRS := {
+	"prism": {
+		"members": ["rune_bolt", "pulse_aura"], "color": GamePalette.PLAYER_CYAN,
+		"title": "折光弦", "hint": "符文飞弹 + 脉冲法阵。飞弹反弹时会牵出光弦，移动瞄准，短暂蓄力后对弦上的敌人造成一次法阵伤害。"
+	},
+	"storm": {
+		"members": ["black_hole", "lightning_ring"], "color": GamePalette.VOID,
+		"title": "雷暴之眼", "hint": "黑洞 + 闪电戒指。黑洞收拢时，将敌群引入雷环。黑洞消失时，环内所有敌人受到一次戒指的雷击伤害。"
+	},
+	"miasma": {
+		"members": ["poison_trail", "wind_emblem"], "color": GamePalette.POISON_LIGHT,
+		"title": "毒雾逆流", "hint": "剧毒踪迹 + 踏风徽记。冲刺结束时引爆最近六团毒雾，追加两秒毒伤。重叠只命中一次，毒雾继续生效。"
+	},
+}
+
+static func members_for(group: String) -> Array:
+	return PAIRS[group].members if PAIRS.has(group) else SETS.get(group, [])
+
 static func group_for(id: String) -> String:
-	if id in DRAGON_MEMBERS: return "dragon"
-	if id in POCKET_MEMBERS: return "pocket"
-	if id in DIMENSION_MEMBERS: return "dimension"
-	if id in CRIMSON_MEMBERS: return "crimson"
-	if id in GROWTH_MEMBERS: return "growth"
-	if id in ARSENAL_MEMBERS: return "arsenal"
+	for group: String in SETS:
+		if id in SETS[group]: return group
+	for group: String in PAIRS:
+		if id in PAIRS[group].members: return group
 	return ""
 
+static func completes_set(panel: Node, added: String) -> String:
+	var group := group_for(added)
+	if group.is_empty() or panel.get_level(added) > 0: return ""
+	for member in members_for(group):
+		if member != added and panel.get_level(member) == 0: return ""
+	return group
+
 static func color_for(group: String) -> Color:
+	if PAIRS.has(group): return PAIRS[group].color
+	if group == "fists": return GamePalette.SKILL_THUNDER
 	if group == "dragon": return DRAGON_COLOR
 	if group == "pocket": return POCKET_COLOR
 	if group == "dimension": return DIMENSION_COLOR
@@ -56,7 +89,10 @@ static func color_for(group: String) -> Color:
 	return GROWTH_COLOR if group == "growth" else ARSENAL_COLOR
 
 static func hint_for(id: String) -> String:
-	match group_for(id):
+	var group := group_for(id)
+	if PAIRS.has(group): return L10n.text(PAIRS[group].hint)
+	match group:
+		"fists": return L10n.text(FIST_HINT)
 		"dragon": return L10n.text(DRAGON_HINT)
 		"pocket": return L10n.text(POCKET_HINT)
 		"dimension": return L10n.text(DIMENSION_HINT)

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const REST := preload("res://tools/smoke_rest_selection.gd")
+
 
 var _failures: Array[String] = []
 
@@ -136,6 +138,7 @@ func _run() -> void :
 	game.pause_menu.on_card_selected("speed_up")
 	await process_frame
 	_expect(game.rest_hub != null and game.rest_hub.visible, "rest opens after the level-up card")
+	_expect(REST.deal_containing(game.rest_hub, ["regen_up", "lifesteal_up", "shield_up"]), "rest can offer regen, lifesteal and shield cards together")
 	game.rest_hub.close_hub()
 	paused = false
 	game.pause_menu.visible = false
@@ -149,6 +152,7 @@ func _run() -> void :
 	_expect(game.rest_hub != null and game.rest_hub.visible, "rest hub is open")
 	_expect(is_equal_approx(player.player_health, player.max_player_health), "rest fully heals")
 	_expect(game.rest_hub.next_button.disabled, "next stage starts locked")
+	_expect(REST.deal_containing(game.rest_hub, ["max_hp", "defense"]), "HP and defense can be dealt together")
 	var hp_before: float = player.max_player_health
 	game.rest_hub._on_reward_pressed("max_hp")
 	_expect(player.max_player_health == hp_before, "rest selection previews without applying max HP")
@@ -231,11 +235,7 @@ func _run() -> void :
 	for entry in game.pause_menu.upgrade_pool:
 		pool_ids[str(entry["id"])] = true
 	_expect(pool_ids.has("regen_up") and pool_ids.has("lifesteal_up"), "level-up pool has both cards")
-	var rest_ids: = {}
-	for btn in game.rest_hub._buttons:
-		rest_ids[str(btn.get_meta("reward_id"))] = true
-	_expect(rest_ids.has("regen_up") and rest_ids.has("lifesteal_up"), "rest hub offers regen and lifesteal")
-	_expect(pool_ids.has("shield_up") and rest_ids.has("shield_up"), "shield card is in level-up and rest")
+	_expect(pool_ids.has("shield_up"), "shield card is in level-up")
 	player.hurt_lock = 0.0
 	player.player_health = 100.0
 	player.notify_enemy_killed()
@@ -246,11 +246,11 @@ func _run() -> void :
 	player.notify_enemy_killed()
 	_expect(is_equal_approx(player.shield, 4.0), "kills stack shield with no cap, shield=%s" % player.shield)
 	player._process(player.shield_idle_for(1) - 0.05)
-	_expect(is_equal_approx(player.shield, 4.0), "shield holds while the idle timer is fresh")
+	_expect(is_equal_approx(player.shield, 4.0), "shield holds through its initial grace period")
 	player.notify_enemy_killed()
-	_expect(is_equal_approx(player.shield, 6.0), "a new kill refreshes the shield")
-	player._process(player.shield_idle_for(1) + 0.5)
-	_expect(player.shield < 6.0 and player.shield > 0.0, "shield decays after kills stop, shield=%s" % player.shield)
+	_expect(is_equal_approx(player.shield, 6.0), "a new kill adds to the shield")
+	player._process(0.55)
+	_expect(is_equal_approx(player.shield, 4.0), "extra kills do not restart the grace period, shield=%s" % player.shield)
 	player.shield = 5.0
 	player._sync_shield_visuals()
 	player.damage_reduction = 0.0
@@ -264,7 +264,7 @@ func _run() -> void :
 	var fill: Node = player.health_bar.get_node_or_null("ShieldFill")
 	player.shield = 8.0
 	player._sync_shield_visuals()
-	_expect(fill != null and fill.visible and fill.size.x > 1.0, "health bar shows a yellow shield segment")
+	_expect(fill != null and fill.visible and fill.size.x > 0.0 and is_equal_approx(fill.position.x + fill.size.x, player.health_bar.size.x), "health bar shows a right-aligned yellow shield segment")
 	_expect(player.shield_gem != null and player.shield_gem.visible, "diamond shield is visible")
 	player.add_shield_level()
 	_expect(player.shield_gain_for(2) > 2.0 and player.shield_decay_for(2) < player.shield_decay_for(1), "later shield cards gain more and decay slower")
@@ -274,7 +274,7 @@ func _run() -> void :
 	spawner._on_boss_defeated()
 	await process_frame
 	_expect( not victory["hit"] and game.rest_hub.visible, "second boss opens a third-stage rest gate")
-	game.rest_hub._on_reward_pressed("defense")
+	game.rest_hub._buttons[0].pressed.emit()
 	game.rest_hub._on_next_pressed()
 	await create_timer(1.25).timeout
 	_expect(spawner.stage == 3 and not paused, "third-stage rest gate resumes combat")

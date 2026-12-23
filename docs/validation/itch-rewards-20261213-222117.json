@@ -1,0 +1,59 @@
+{
+  "version": "20261213-222117",
+  "source": "d84d59f29e3b155d39e566e683f951c0e771497e",
+  "build": 2697937,
+  "previous": 2693419,
+  "publish": "https://github.com/wyb969/PixelFishing/actions/runs/49121059086",
+  "verify": "https://github.com/wyb969/PixelFishing/actions/runs/49121502568",
+  "artifact": 16679790287,
+  "packed_suites": 68,
+  "shutdown_warnings_suites": 49,
+  "physical_phone": false,
+  "browser_playthrough": false,
+  "browser_note": "云端浏览器未能连接，未在网页内或实体手机操作。已重新下载公开版 PCK，在 Godot 4.7.2 中复测卡池、结算及双语横竖屏渲染，线上 WASM 编译通过。",
+  "ready": "completed",
+  "pending": {},
+  "channel": "ybwangrogger/rogue-white:html",
+  "upload_id": 20115514,
+  "live_pck_smoke": [
+    "smoke_active_cards",
+    "smoke_rest_selection"
+  ],
+  "live_wasm_compile": true,
+  "offline_wasm_pck_sha256_match": true,
+  "live": {
+    "page": "https://ybwangrogger.itch.io/rogue-white",
+    "embed": "https://html.itch.zone/html/20115514-2697937/index.html?v=1797172062",
+    "build": 2697937,
+    "loader_sizes": {
+      "index.pck": 33939456,
+      "index.wasm": 39514754
+    },
+    "files": {
+      "index.html": {
+        "bytes": 3343,
+        "sha256": "05584029cf76945c51954f23967209d7b2288e8d01d99ff6921ce3226c86dc09"
+      },
+      "index.js": {
+        "bytes": 279815,
+        "sha256": "33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba",
+        "matches_manifest": true
+      },
+      "index.wasm": {
+        "bytes": 39514754,
+        "sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0",
+        "matches_loader": true,
+        "matches_manifest": true
+      },
+      "index.pck": {
+        "bytes": 33939456,
+        "sha256": "3b2463fbc3c90f20250884e5843194e68b25291c5dfb1f16f368cf95a8887a41",
+        "matches_loader": true,
+        "matches_manifest": true
+      }
+    },
+    "checked_utc": "2026-12-13T14:28:00.705339+00:00",
+    "status": "match",
+    "expected_source": "web-manifest.json"
+  }
+}

@@ -107,7 +107,9 @@ func _run() -> void:
 	_expect(not trials.horde.active and trials.horde.alive_count() == 0 and get_nodes_in_group("wooden_trial_enemy").size() == 0, "success clears all surviving horde actors")
 	trials.continue_button.pressed.emit()
 	trials.continue_button.pressed.emit()
-	_expect(trials.results.wooden.passed and game.spawner._endless_trial and game.beast_powers.finish_button.visible, "success records once and opens ordinary free play")
+	await process_frame
+	await process_frame
+	_expect(trials.results.wooden.passed and trials.kind=="shuo" and not game.spawner._endless_trial and not game.beast_powers.finish_button.visible and paused, "success records once and opens the last duel instead of free play")
 
 	await main._launch_run(&"trial_wooden")
 	game = main.game

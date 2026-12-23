@@ -14,8 +14,9 @@ var _game: WeakRef
 var _last_frame: = 0
 var _last_sample: = 0
 var _last_save: = 0
-var _transition_frames: Array = []
-var _transition_left := 0
+# Rain, terrain and a skill may arrive on the same display frame.
+const TRANSITION_LIMIT := 8
+var _transitions: Array[Array] = []
 var _last_stall: = -10000
 var _js: Object
 var _logger: Logger
@@ -44,7 +45,7 @@ func _ready() -> void :
 func begin(game: Node, mode: String) -> void :
 	if report.get("state") == "active":
 		finish("replaced_run")
-	_transition_left = 0
+	_transitions.clear()
 	_unsent_samples = 0
 	_checkpoint_due = false
 	_game = weakref(game)
@@ -83,9 +84,10 @@ func mark(kind: String, details: Dictionary = {}, checkpoint: bool = false) -> v
 func mark_transition(kind: String, details: Dictionary = {}) -> void:
 	if report.get("state") != "active": return
 	mark(kind, details)
-	_transition_frames = []
-	report.events.back().details["display_frame_ms"] = _transition_frames
-	_transition_left = 4
+	var frames := []
+	report.events.back().details["display_frame_ms"] = frames
+	if _transitions.size()>=TRANSITION_LIMIT: _transitions.pop_front()
+	_transitions.append(frames)
 
 func finish(reason: String) -> void :
 	if report.get("state") != "active":
@@ -93,6 +95,7 @@ func finish(reason: String) -> void :
 	mark("run_end", {"reason": reason})
 	_sample(0.0)
 	_checkpoint_due = false
+	_transitions.clear()
 	report.state = "ended"
 	report.end_reason = reason
 	_save()
@@ -103,9 +106,9 @@ func _process(_delta: float) -> void :
 	_last_frame = now
 	if report.get("state") != "active":
 		return
-	if _transition_left > 0:
-		_transition_frames.append(frame_ms)
-		_transition_left -= 1
+	for i in range(_transitions.size()-1,-1,-1):
+		_transitions[i].append(frame_ms)
+		if _transitions[i].size()==4: _transitions.remove_at(i)
 	report.peaks["frame_ms"] = maxf(float(report.peaks.get("frame_ms", 0)), frame_ms)
 	if frame_ms >= 160 and now - _last_stall >= 2000 and not get_tree().paused:
 		_last_stall = now

@@ -1,13 +1,23 @@
-[gd_resource type="Theme" load_steps=5 format=3]
+[gd_resource type="Theme" load_steps=6 format=3]
 
-[ext_resource type="FontFile" path="res://assest/fonts/PixelOperator8.ttf" id="1_pixel"]
+[ext_resource type="FontFile" path="res://assest/fonts/RoggePixel.ttf" id="1_pixel"]
 [ext_resource type="FontFile" path="res://assest/fonts/RoggeSymbols.ttf" id="2_symbols"]
 [ext_resource type="FontFile" path="res://assest/fonts/DroidSansFallback.ttf" id="3_cjk"]
 
-[sub_resource type="FontVariation" id="Font_tooltip"]
+[sub_resource type="FontVariation" id="Font_regular"]
 base_font = ExtResource("1_pixel")
+spacing_glyph = 1
+fallbacks = Array[Font]([ExtResource("2_symbols"), ExtResource("3_cjk")])
+
+[sub_resource type="FontVariation" id="Font_bold"]
+base_font = ExtResource("1_pixel")
+variation_embolden = 0.35
+spacing_glyph = 1
 fallbacks = Array[Font]([ExtResource("2_symbols"), ExtResource("3_cjk")])
 
 [resource]
-TooltipLabel/fonts/font = SubResource("Font_tooltip")
+default_font = SubResource("Font_regular")
+RichTextLabel/fonts/normal_font = SubResource("Font_regular")
+RichTextLabel/fonts/bold_font = SubResource("Font_bold")
+TooltipLabel/fonts/font = SubResource("Font_regular")
 TooltipLabel/font_sizes/font_size = 14

@@ -1,6 +1,6 @@
 extends Node2D
 
-
+const CUES := preload("res://script/enemy_cues.gd")
 
 var velocity: Vector2 = Vector2.ZERO
 var damage: float = 30.0
@@ -25,18 +25,10 @@ func launch(origin: Vector2, dir: Vector2, speed: float, dmg: float, tint: Color
 	live = true
 	queue_redraw()
 
-func _draw() -> void :
-
-	draw_line(Vector2(-17, 0), Vector2(-8, 0), Color(GamePalette.ENEMY_ORANGE, 0.75), 3.0, true)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-10, -7), Vector2(4, -7), Vector2(12, 0), 
-		Vector2(4, 7), Vector2(-10, 7), Vector2(-6, 0), 
-	]), Color(0.025, 0.015, 0.04))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-6, -4), Vector2(3, -4), Vector2(8, 0), 
-		Vector2(3, 4), Vector2(-6, 4), Vector2(-3, 0), 
-	]), GamePalette.ENEMY_RED)
-	draw_line(Vector2(-3, 0), Vector2(4, 0), Color(GamePalette.TELEGRAPH_EDGE, 0.95), 2.0, true)
+func _draw() -> void:
+	if live:
+		# Pivot on the ember, leaving the trailing sparks behind the hit point.
+		draw_texture(CUES.bolt, Vector2(-21, -6))
 
 func _physics_process(delta: float) -> void :
 	if not live:

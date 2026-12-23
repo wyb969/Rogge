@@ -111,7 +111,7 @@ func _run() -> void :
 	audio.play_game_bgm(4)
 	audio.play_boss_bgm(4)
 	await create_timer(1.65, true, false, true).timeout
-	_expect(_normal_playing() == 0 and audio.boss_audio_player.playing and audio.boss_audio_player.stream.resource_path.ends_with("beast_thunder_8bit.wav"), "boss entry cancels every normal voice and stale crossfade")
+	_expect(_normal_playing() == 0 and audio.boss_audio_player.playing and audio.boss_audio_player.stream.resource_path.ends_with("duels/thunder.ogg"), "boss entry cancels every normal voice and stale crossfade")
 	audio.play_game_bgm(4)
 	_settle()
 	_expect(music.stage == 4 and not audio.boss_audio_player.playing, "post-boss/interlude music keeps the current stage context")

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#051629">
+<title>ROGGE</title>
+$GODOT_HEAD_INCLUDE
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#06182a;color:#ffedbc;touch-action:none;overflow:hidden;font:16px monospace}
+canvas{display:block;outline:0}
+#boot{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 70%,#113b49,#051629 70%)}
+b{font:bold clamp(44px,9vw,82px) monospace;letter-spacing:.12em;text-shadow:0 4px #cf793b,0 8px #301c2c}
+progress{appearance:none;background:#12344c;border:2px solid #406479;display:block;width:min(70vw,320px);height:12px;margin:36px auto 18px}
+progress::-webkit-progress-bar{background:#12344c}
+progress::-webkit-progress-value{background:#ffcb62}
+progress::-moz-progress-bar{background:#ffcb62}
+#label{color:#b5e4df;letter-spacing:.08em;max-width:90vw;overflow-wrap:anywhere}
+button{font:inherit;padding:8px 24px;background:#ffbe47;color:#10273b;border:none;margin:20px auto}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">ROGGE requires WebGL 2.</canvas>
+<div id="boot" role="status"><b>ROGGE</b><progress max="100"></progress><span id="label">加载中…</span><button hidden onclick="location.reload()">重试 / Retry</button></div>
+<script src="$GODOT_URL"></script>
+<script>
+const config = $GODOT_CONFIG;
+const boot = document.querySelector('#boot');
+const label = document.querySelector('#label');
+const progress = document.querySelector('progress');
+const zh = navigator.language.startsWith('zh') || new URLSearchParams(location.search).has('zh');
+if (zh) config.args.push('--','--zh');
+else { document.documentElement.lang = 'en'; label.textContent = 'Loading…'; }
+const practice = new URLSearchParams(location.search).get('practice');
+if (['rush-a','rush-b','rush-c','rush-d','crimson','slash','slash-max','ghost-dash','ice-wave','blood-vortex','mines','spikes','grid','jade','shuo','shuo-bolt','wooden','monsters','knight','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
+  if (!config.args.includes('--')) config.args.push('--');
+  config.args.push('--practice-' + practice);
+}
+function failed(error) {
+  label.textContent = String(error);
+  progress.hidden = true;
+  document.querySelector('button').hidden = false;
+}
+try {
+  const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED});
+  if (missing.length) throw new Error((zh?'浏览器缺少支持 ':'Browser requirements missing ') + missing.join(', '));
+  const engine = new Engine(config);
+  engine.startGame({onProgress(current, total) {
+    if (total <= 0) return;
+    const percent = Math.min(100, Math.floor(100*current/total));
+    progress.value = percent;
+    label.textContent = percent >= 100 ? (zh?'准备冒险…':'Preparing…') : (zh?'加载中 ':'Loading ') + percent + '%';
+  }}).then(()=>boot.remove(),failed);
+} catch(error) {failed(error)}
+</script>
+</body>
+</html>

@@ -81,13 +81,13 @@ func cast_pose() -> void:
 var pickup_range: float
 
 
-var left_fist_level: int = 0
-var right_fist_level: int = 0
+var melee_multiplier := 1.0
 var hurt_lock: float = 0.0
 var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
 var movement_locked := false
+var bridge_bounds := Rect2()
 var _movement_lock_position := Vector2.ZERO
 
 var damage_reduction: float = 0.0
@@ -122,12 +122,13 @@ const SHIELD_IDLE_STEP: = 0.2
 const SHIELD_DECAY_BASE: = 4.0
 const SHIELD_DECAY_STEP: = 0.6
 const SHIELD_DECAY_MIN: = 1.5
+const SHIELD_RETENTION_PER_SECOND := 0.95
 var orange_weapons := {}
 var awakened := {}
 var awakened_crits := 0
 var shield_level: int = 0
 var shield: float = 0.0
-var _shield_idle: float = 0.0
+var _shield_grace_left := 0.0
 var shield_gem: Node2D
 const HEAL_TEXT: = preload("res://scenes/damage_text.tscn")
 const SHIELD_GEM_SCRIPT: = preload("res://script/shield_gem.gd")
@@ -136,6 +137,7 @@ var _last_heal_spark_msec: = -10000
 const JUICE: = preload("res://script/combat_feedback.gd")
 var _visual_base_scale: = Vector2.ONE
 var _visual_base_position := Vector2.ZERO
+var _swing_kick := Vector2.ZERO
 var _health_base_position := Vector2.ZERO
 var _hurt_tween: Tween
 var _hurt_punch: = 0.0
@@ -156,8 +158,6 @@ func _ready() -> void :
 	dashing_timer.wait_time = DASH_DURATION
 	can_dasing_timer.wait_time = DASH_COOLDOWN
 	shadow_timer.wait_time = DASH_SHADOW_INTERVAL
-	left_fist_level = 0
-	right_fist_level = 0
 	var circle_shape: = pick_shape.shape as CircleShape2D
 	if circle_shape != null:
 		# Card upgrades must not mutate the PackedScene's shared pickup shape between runs.
@@ -272,24 +272,35 @@ func shield_decay_for(level: int) -> float:
 	return maxf(SHIELD_DECAY_MIN, SHIELD_DECAY_BASE - SHIELD_DECAY_STEP * float(level - 1))
 
 func notify_enemy_killed() -> void :
-	if shield_level <= 0 or player_health <= 0.0:
+	var gain := float(forged_passives.shield_up.shield) if forged_passives.has("shield_up") else shield_gain_for(shield_level)
+	gain_jade_shield(gain)
+
+func gain_jade_shield(amount: float) -> void:
+	if amount <= 0.0 or shield_level <= 0 or player_health <= 0.0:
 		return
-	shield += float(forged_passives.shield_up.shield) if forged_passives.has("shield_up") else shield_gain_for(shield_level)
-	_shield_idle = 0.0
+	# Only an empty shield gets the initial delay. A kill streak cannot freeze decay.
+	if shield <= 0.0:
+		_shield_grace_left = shield_idle_for(shield_level)
+	shield += amount
+	_sync_shield_visuals()
+
+func clear_jade_shield() -> void:
+	shield = 0.0
+	_shield_grace_left = 0.0
 	_sync_shield_visuals()
 
 func _tick_shield(delta: float) -> void :
 	if shield <= 0.0 or shield_level <= 0 or player_health <= 0.0:
 		return
-	var idle_before: = _shield_idle
-	_shield_idle += delta
-	var delay: = shield_idle_for(shield_level)
-	if _shield_idle < delay:
+	var protected_time := minf(delta, _shield_grace_left)
+	_shield_grace_left -= protected_time
+	var decay_dt := delta - protected_time
+	if decay_dt <= 0.0:
 		return
-	var decay_dt: = delta
-	if idle_before < delay:
-		decay_dt = _shield_idle - delay
-	shield = maxf(0.0, shield - shield_decay_for(shield_level) * decay_dt)
+	# Include overflow in the proportional loss. The rank-based floor drains small remnants.
+	var proportional := shield * (1.0 - pow(SHIELD_RETENTION_PER_SECOND, decay_dt))
+	var minimum := shield_decay_for(shield_level) * decay_dt
+	shield = maxf(0.0, shield - maxf(proportional, minimum))
 	_sync_shield_visuals()
 
 func _ensure_shield_gem() -> void :
@@ -306,7 +317,7 @@ func _sync_shield_visuals() -> void :
 	if health_bar and health_bar.has_method("set_shield"):
 		health_bar.set_shield(shield, float(max_player_health))
 	if shield_gem and is_instance_valid(shield_gem):
-		shield_gem.visible = shield > 0.05 and player_health > 0.0
+		shield_gem.visible = shield > 0.0 and player_health > 0.0
 
 func regen_amount() -> float:
 	return float(forged_passives.regen_up.heal) if forged_passives.has("regen_up") else regen_amount_for(regen_level)
@@ -435,51 +446,10 @@ func apply_rest_cooldown(scale: float) -> float:
 		can_dasing_timer.wait_time = dash_base_cooldown() * cooldown_scale
 	return cooldown_scale
 
-func upgrade_left_fist() -> void :
-	left_fist_level += 1
-
-func upgrade_right_fist() -> void :
-	right_fist_level += 1
-
-
-func get_fist_bonus(level: int) -> float:
-
-	return minf(0.1 + 0.1 * float(level), 0.75)
-
-func get_fist_penalty(level: int) -> float:
-
-	return minf(0.06 + 0.06 * float(level), 0.35)
-
-func get_side_damage_multiplier(target_global_pos: Vector2) -> float:
-	if left_fist_level <= 0 and right_fist_level <= 0:
-		return 1.0
-
-	return side_multiplier_for(target_global_pos.x < global_position.x, left_fist_level, right_fist_level)
-
-func _fist_bonus(id: String, rank: int) -> float:
-	return float(forged_passives[id].bonus) if forged_passives.has(id) else get_fist_bonus(rank)
-
-func side_multiplier_for(target_on_left: bool, left_level: int, right_level: int) -> float:
-	var both: = left_level > 0 and right_level > 0
-	var mult: = 1.0
-
-	if left_level > 0:
-		if target_on_left:
-			mult *= 1.0 + _fist_bonus("left_fist",left_level)
-		elif awakened.has("left_fist"):
-			mult *= 1.0 + 0.25 * _fist_bonus("left_fist",left_level)
-		elif not both:
-			mult *= 1.0 - get_fist_penalty(left_level)
-
-	if right_level > 0:
-		if not target_on_left:
-			mult *= 1.0 + _fist_bonus("right_fist",right_level)
-		elif awakened.has("right_fist"):
-			mult *= 1.0 + 0.25 * _fist_bonus("right_fist",right_level)
-		elif not both:
-			mult *= 1.0 - get_fist_penalty(right_level)
-
-	return mult
+# Sample on physical contact, leaving projectiles, status ticks and the
+# weapon's stored base damage untouched across song transitions.
+func melee_damage(base: float) -> float:
+	return base * melee_multiplier
 
 func dash_cooldown_progress() -> float:
 	if can_dash: return 1.0
@@ -528,12 +498,19 @@ func _process(delta: float) -> void :
 	_tick_regen(delta)
 	_tick_shield(delta)
 
+# Short visual follow-through on contact. No movement, dash or collision changes.
+func melee_kick(direction: Vector2, pixels: float) -> void:
+	if dashing or _hurt_punch > 0 or terrain_impulse.is_active(): return
+	if _swing_kick.length_squared() < pixels*pixels: _swing_kick = direction*pixels
+
 func _tick_visuals(delta: float) -> void :
 	if terrain_impulse.advance_visual(delta):
 		var feedback := JUICE.find(self)
 		if feedback != null: feedback.terrain_landing()
 	var lift := terrain_impulse.height()
-	animated_sprite_2d.position = _visual_base_position+Vector2.UP*lift
+	if dashing or terrain_impulse.is_active() or _hurt_punch > 0: _swing_kick = Vector2.ZERO
+	animated_sprite_2d.position = _visual_base_position+Vector2.UP*lift + _swing_kick.round()
+	_swing_kick = _swing_kick.move_toward(Vector2.ZERO, delta*34.0)
 	health_bar.position = _health_base_position+Vector2.UP*lift
 	player_ring.queue_redraw()
 	_hurt_punch = move_toward(_hurt_punch, 0, delta * 8)
@@ -541,6 +518,7 @@ func _tick_visuals(delta: float) -> void :
 	# Deformation is reserved for brief dash/hit feedback, never the collider.
 	var stretch: = Vector2(1.10, 0.92) if dashing else Vector2.ONE
 	stretch += Vector2(0.1, -0.08) * _hurt_punch
+	stretch += Vector2(0.025, -0.024)*_swing_kick.length()
 	stretch += Vector2(-0.05,0.08)*terrain_impulse.height_ratio()
 	stretch += Vector2(0.18,-0.15)*terrain_impulse.landing_strength()
 	animated_sprite_2d.scale = animated_sprite_2d.scale.lerp(_visual_base_scale * stretch, 1.0 - exp( - delta * 25))
@@ -621,6 +599,19 @@ func _physics_process(delta: float) -> void :
 			velocity = velocity.move_toward(drift, lerpf(friction,100.0,ice) * delta)
 
 	var before_move := global_position
+	if bridge_bounds.has_area():
+		# Project only this frame’s displacement. Preserve unprojected acceleration.
+		var planned := velocity
+		var dt := minf(delta,_ghost_dash_left) if _ghost_dash_left>0.0 else delta
+		var next := before_move + Vector2(planned.x,planned.y/3.0)*dt
+		global_position = next.clamp(bridge_bounds.position,bridge_bounds.end)
+		if _ghost_dash_left>0.0:
+			_ghost_dash_left = maxf(0.0,_ghost_dash_left-dt)
+			ghost_dash.sweep(before_move,global_position)
+			if _ghost_dash_left<=0.000001: _on_dashing_timer_timeout()
+		_update_locomotion(global_position-before_move,delta)
+		if dashing: _emit_dash_ghosts(before_move,global_position)
+		return
 	if _ghost_dash_left > 0.0:
 		var step := minf(delta, _ghost_dash_left)
 		var wall := move_and_collide(velocity * step)
@@ -789,12 +780,12 @@ func receive_attack(amount: float, _source: Node = null) -> void :
 	if is_dash_invulnerable() or arsenal_shield_active or amount <= 0.0 or hurt_lock > 0.0 or player_health <= 0.0:
 		return
 	hurt_lock = HURT_INVULNERABILITY
-	AudioManager.play_hit()
 	play_hit_tween()
 	var taken: = amount * (1.0 - clampf(damage_reduction, 0.0, 0.6)) * beast_damage_scale
 	var absorbed: = minf(shield, taken)
 	shield -= absorbed
 	var hp_loss: = taken - absorbed
+	AudioManager.play_hit(hp_loss <= 0.0)
 	if absorbed > 0 and hp_loss <= 0 and awakened.has("shield_up"): can_dash = true
 	var feedback: = JUICE.find(self)
 	if feedback != null:
@@ -859,6 +850,7 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	if feedback != null: feedback.terrain_launch(push.normalized())
 
 func clear_terrain_impulse() -> void:
+	_swing_kick = Vector2.ZERO
 	terrain_impulse.clear()
 	if is_instance_valid(animated_sprite_2d):
 		animated_sprite_2d.position = _visual_base_position

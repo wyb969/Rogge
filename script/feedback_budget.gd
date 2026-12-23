@@ -14,6 +14,20 @@ static var _in_frame: = 0
 static var _impact_frame := -1
 static var _impact_count := 0
 
+# Terrain batches must not consume the four weapon impact slots. Only
+# cosmetic reactions are budgeted, never damage, death, stun or impulse.
+static var _terrain_frame := -1
+static var _terrain_count := 0
+
+static func allow_terrain_impact() -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _terrain_frame:
+		_terrain_frame = frame
+		_terrain_count = 0
+	if _terrain_count >= MAX_PER_FRAME: return false
+	_terrain_count += 1
+	return true
+
 static func allow_skill_impact() -> bool:
 	var frame := Engine.get_process_frames()
 	if frame != _impact_frame:

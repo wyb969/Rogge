@@ -36,7 +36,7 @@ func _run() -> void :
 		main._on_setting_button_pressed()
 		var settings: Node = main.settings_page
 		settings.difficulty_list.get_child(index).pressed.emit()
-		_expect(settings.difficulty_description.text == settings.DIFFICULTY.RULES[index], "settings explains the selected rules")
+		_expect(settings.difficulty_description.text == TranslationServer.translate(settings.DIFFICULTY.RULES[index]), "settings explains the selected rules")
 		settings_store.difficulty = 1
 		settings_store.load_from_disk()
 		_expect(settings_store.difficulty == index, "actual difficulty choice persists on disk")

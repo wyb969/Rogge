@@ -119,10 +119,10 @@ func refill_practice() -> void:
 	for card in PRACTICE_CARDS:
 		add_card(card)
 
-func card_preview(id: String, _tier := -1) -> String:
+func card_preview(id: String, _tier := -1, compact := false) -> String:
 	var level: int = _summary(id,cards).n
 	var after := STATS.describe(game,id,level+1,power_for(level+1),1,COMBOS.completes_crimson(game.equipment_panel,id))
-	return "Lv.%d → Lv.%d   %s" % [level,level+1,after]
+	return ("+%d → +%d\n%s" if compact else "Lv.%d → Lv.%d   %s") % [level,level+1,after]
 
 func _card(uid: int) -> Dictionary:
 	for card in cards:
@@ -182,6 +182,13 @@ func preview(uid: int, subs: Array) -> Dictionary:
 		out.warnings.append(L10n.text("口袋保龄球将失效"))
 	if game.equipment_panel.dimension_active and not _set_active(kept,COMBOS.DIMENSION_MEMBERS):
 		out.warnings.append(L10n.text("跨维度外包将失效"))
+	if _set_active(cards,COMBOS.FIST_MEMBERS) and not _set_active(kept,COMBOS.FIST_MEMBERS):
+		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.FIST_TITLE))
+	if main.id == "dragon_amp" and main.level >= STATS.AMP_MAX_LEVEL:
+		out.warnings.append(L10n.text("战曲间隔已缩至12秒。"))
+	for pair: Dictionary in COMBOS.PAIRS.values():
+		if _set_active(cards,pair.members) and not _set_active(kept,pair.members):
+			out.warnings.append(L10n.text("%s 将失效") % L10n.text(pair.title))
 	if crimson_before and not crimson_after:
 		out.warnings.append(L10n.text("绯刃四式将失效"))
 		for member in COMBOS.CRIMSON_MEMBERS:
@@ -195,7 +202,7 @@ func preview(uid: int, subs: Array) -> Dictionary:
 				var level: int = out.levels[outcome]
 				var after := STATS.describe(game,id,level,power_for(level),1,crimson_after)
 				lines.append("%s  Lv.%d  %s" % [outcome_label(outcome, inherited > 0),level,after])
-				if before.n < 9 and level >= 9: awakens = true
+				if id != "dragon_amp" and before.n < 9 and level >= 9: awakens = true
 		elif net.n == 0:
 			out.warnings.append("%s Lv.%d · %s" % [L10n.text("失去：%s") % _name(id),before.n,STATS.describe(game,id,before.n,before.power,before.peak,crimson_before)])
 		else:

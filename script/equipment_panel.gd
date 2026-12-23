@@ -44,6 +44,18 @@ const EQUIP_DEFS: = {
 	"micro_cell": {"title": "微宇宙电池", "icon": "res://rogge_art/combat-fx/dimension/micro_cell.png", "start_level": 0, "max_level": 5},
 	"blood_vortex": {"title": "嗜魂封魔斩", "icon": "res://rogge_art/combat-fx/blood-vortex/icon.png", "start_level": 0, "max_level": 5},
 	"draw_slash": {"title": "拔刀斩", "icon": "res://rogge_art/combat-fx/draw-slash/icon.png", "start_level": 0, "max_level": 5},
+	"twin_fangs": {
+		"title": "弧月双刃", "icon": "res://rogge_art/melee/twin_fangs-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "双刃很短，要贴着敌群打。连续命中两刀后，第三刀横扫一圈，伤害提高75%，半径增加35%。两刀间隔超过1.5秒就会断招。"
+	},
+	"star_maul": {
+		"title": "星陨重锤", "icon": "res://rogge_art/melee/star_maul-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "锁定前方落点，蓄力0.28秒后砸地，震退范围内的普通敌人。落点不会追踪目标。把敌群引到一处，别让它们跑出锤下。"
+	},
+	"cloud_pike": {
+		"title": "穿云枪", "icon": "res://rogge_art/melee/cloud_pike-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。"
+	},
 	"thorn_whip": {"title": "荆棘鞭", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "start_level": 0, "max_level": 5},
 	"rune_bolt": {"title": "符文飞弹", "icon": "res://rogge_art/icons/skills-equipment/A027.png", "start_level": 0, "max_level": 5},
 	"pulse_aura": {"title": "脉冲法阵", "icon": "res://rogge_art/icons/skills-equipment/A028.png", "start_level": 0, "max_level": 5},
@@ -93,15 +105,17 @@ const EQUIP_DEFS: = {
 		"start_level": 0
 	}, 
 	"left_fist": {
-		"title": "左拳", 
-		"icon": "res://rogge_art/icons/skills-equipment/A046.png", 
-		"start_level": 0
-	}, 
+		"title": "左拳", "icon": "res://rogge_art/dragon/left_fist-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "贴近敌人，青色左拳会自动瞄准最近的目标。出拳快，适合追着敌人打。"
+	},
 	"right_fist": {
-		"title": "右拳", 
-		"icon": "res://rogge_art/icons/skills-equipment/A047.png", 
-		"start_level": 0
-	}, 
+		"title": "右拳", "icon": "res://rogge_art/dragon/right_fist-icon.png", "start_level": 0, "max_level": 5,
+		"tip": "橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。"
+	},
+	"dragon_amp": {
+		"title": "乔峰的音响", "icon": "res://rogge_art/dragon/dragon_amp-icon.png", "start_level": 0, "max_level": 1,
+		"tip": "近战伤害提高30%。每18秒奏响《降龙十八掌》，游龙绕身6秒，近战总加成升至50%。"
+	},
 	"drone_up": {
 		"title": "无人机", 
 		"icon": "res://rogge_art/icons/skills-equipment/A048.png", 
@@ -168,7 +182,7 @@ func _fit_equipment() -> void :
 	var height: = icon_height + status_rows * 20.0 + (4.0 if status_rows > 0 else 0.0)
 	var hud_ui: float=HUD_LAYOUT.display_scale(self)
 	var top := (HUD_LAYOUT.header_top(self)+154)*hud_ui
-	var budget := maxf(1.0, vp.y - top - 12 * hud_ui)
+	var budget := maxf(60 * hud_ui, vp.y - top - maxf(12 * hud_ui, HUD_LAYOUT.bottom_clearance(self, hud_ui)))
 	var factor: = minf(1.0, budget / maxf(height, 1))
 	var grid_width := SLOT_FOOTPRINT.x * slot_list.columns + 8.0 * (slot_list.columns - 1)
 	var width: = maxf(grid_width, 128.0 if status_rows > 0 else 0.0)
@@ -183,7 +197,7 @@ func _fit_quality_equipment() -> void:
 	var vp := get_viewport_rect().size
 	var ui: float = HUD_LAYOUT.display_scale(self)
 	var top: float = HUD_LAYOUT.header_top(self) + HUD_LAYOUT.SIDE_COLUMN_OFFSET
-	var budget := maxf(90, vp.y/ui - top - 18)
+	var budget := maxf(60 if OS.has_feature("web") else 90, vp.y/ui - top - maxf(18,HUD_LAYOUT.bottom_clearance(self, ui)/ui))
 	var status_rows := int(_arsenal_label.visible) + int(_growth_label.visible)
 	var spacing := 3
 	var rows_fit := maxi(1, floori((budget - status_rows*20) / (QUALITY_FOOTPRINT.y + spacing)))
@@ -259,6 +273,14 @@ func set_card_count(id: String, count: int) -> void:
 		_fit_equipment()
 	refresh_combo_borders()
 
+static func _slot_tooltip(id: String, rank_text := "") -> String:
+	var def: Dictionary = EQUIP_DEFS[id]
+	var lines := PackedStringArray([L10n.text(def.title) + rank_text])
+	if def.has("tip"): lines.append(L10n.text(def.tip))
+	var combo := COMBOS.hint_for(id)
+	if not combo.is_empty(): lines.append(combo)
+	return "\n".join(lines)
+
 func refresh_quality(id: String) -> void:
 	if not _slots.has(id): return
 	var inventory: Variant = _quality_inventory()
@@ -292,7 +314,7 @@ func refresh_quality(id: String) -> void:
 		label.scale = Vector2.ONE
 	label.pivot_offset = Vector2(label.size.x * 0.5, label.size.y * 0.75)
 	label.add_theme_color_override("font_color",QUALITY.COLORS[QUALITY.tier_for(level)])
-	slot.icon_wrap.tooltip_text = L10n.text(EQUIP_DEFS[id].title) + "  " + label.text + "\n" + COMBOS.hint_for(id)
+	slot.icon_wrap.tooltip_text = _slot_tooltip(id, "  " + label.text)
 
 # Run after play resumes so the draft or forge overlay cannot swallow the hop.
 func _play_rank_hop(id: String) -> void:
@@ -353,10 +375,15 @@ func refresh_combo_borders() -> void:
 		if not is_instance_valid(border): continue
 		var group := COMBOS.group_for(id)
 		var active := crimson_active if group == "crimson" else (growth if group == "growth" else arsenal)
+		if group == "fists" or COMBOS.PAIRS.has(group):
+			active = true
+			for member in COMBOS.members_for(group):
+				if get_level(member) == 0: active = false
 		if group == "dragon": active = dragon_active
 		if group == "pocket": active = pocket_active
 		if group == "dimension": active = dimension_active
-		border.configure(group, COMBOS.color_for(group), active)
+		var tint := GamePalette.icon_accent(id) if group == "fists" else COMBOS.color_for(group)
+		border.configure(group, tint, active)
 		if active: _active_combo_borders.append(border)
 	_apply_combo_phases()
 	set_process(not _active_combo_borders.is_empty())
@@ -406,8 +433,7 @@ func _add_or_set_level(upgrade_id: String, level: int, juice: bool = false) -> v
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture = load(def["icon"])
-	var combo_hint := COMBOS.hint_for(upgrade_id)
-	icon_wrap.tooltip_text = L10n.text(str(def.title)) + ("\n" + combo_hint if not combo_hint.is_empty() else "")
+	icon_wrap.tooltip_text = _slot_tooltip(upgrade_id)
 	preload("res://script/visual_style.gd").style_icon(icon, upgrade_id)
 	if def.has("modulate"):
 		icon.modulate = def["modulate"]
@@ -556,6 +582,5 @@ func refresh_language() -> void:
 		if _quality_inventory() != null:
 			refresh_quality(id)
 			continue
-		var hint:=COMBOS.hint_for(id)
-		_slots[id].icon_wrap.tooltip_text=L10n.text(EQUIP_DEFS[id].title)+("\n"+hint if not hint.is_empty() else "")
+		_slots[id].icon_wrap.tooltip_text = _slot_tooltip(id)
 	if _quality_inventory() != null: _fit_quality_equipment()

@@ -1,5 +1,8 @@
 extends Node2D
 
+const RUSH_ART := preload("res://script/rush_telegraph.gd")
+
+var preview_style: int = RUSH_ART.Style.RAILS
 var boss: Node2D
 var half_size: = Vector2(53, 73)
 var center_offset: = Vector2.ZERO
@@ -11,7 +14,6 @@ var _title: Label
 var _status: Label
 var _progress: ProgressBar
 var _last_caption: = ""
-var _clock: = 0.0
 var _redraw_left: = 0.0
 var draw_calls_last: = 0
 var _title_stamp: = -1
@@ -19,7 +21,7 @@ var _title_stamp: = -1
 func _ready() -> void :
 	top_level = true
 	global_transform = Transform2D.IDENTITY
-	z_index = 6
+	z_index = 3
 	_corners.resize(8)
 	var hurt: CollisionShape2D = boss._hurt_area.get_node("CollisionShape2D")
 	half_size = boss.collision_shape_2d.shape.get_rect().size * boss.collision_shape_2d.global_scale.abs() * 0.5 + hurt.shape.get_rect().size * hurt.global_scale.abs() * 0.5
@@ -104,7 +106,6 @@ func reset() -> void :
 
 func _process(delta: float) -> void :
 	if boss.is_dying: reset();return
-	_clock += delta
 	var warn: bool = boss.charge_state == boss.ChargeState.WARN
 	var recover: bool = boss.charge_state == boss.ChargeState.RECOVER
 	var locked: bool = boss.warning_locked
@@ -132,20 +133,17 @@ func _draw() -> void :
 	draw_calls_last = 0
 	if boss.is_dying: return
 	if boss.charge_state == boss.ChargeState.WARN and _polygon.size() > 2:
-		var locked: bool = boss.warning_locked
-		var color: = Color(1, 0.25, 0.18) if locked else Color(1, 0.68, 0.26)
-		draw_colored_polygon(_polygon, Color(color, 0.105 if locked else 0.055))
-		draw_polyline(_outline, Color(0.025, 0.035, 0.05, 0.9), 4, false)
-		draw_polyline(_outline, Color(color, 0.9), 1.6, false)
-		var dir: Vector2 = boss.charge_direction
-		var side: = dir.orthogonal()
-		for i in 3:
-			var t: float = (float(i) + 0.4) / 3
-			if not locked: t = fposmod(t + _clock * 0.3, 1)
-			var p: Vector2 = boss.global_position.lerp(boss.target_position, t)
-			draw_line(p - dir * 8 - side * 6, p, Color(color, 0.95), 2, false)
-			draw_line(p - dir * 8 + side * 6, p, Color(color, 0.95), 2, false)
-		draw_calls_last = 9
+		# The charge sweeps axis-aligned hurt boxes rather than a capsule.
+		# Use the actual contact hull, even for short and diagonal charges.
+		var a: Vector2 = boss.global_position + center_offset
+		var b: Vector2 = boss.target_position + center_offset
+
+		draw_calls_last = draw_warning(self, a, b)
 	elif boss.charge_state == boss.ChargeState.RECOVER and boss._combo_left == 0:
 		draw_arc(boss.global_position, 45, 0, TAU, 32, Color(GamePalette.PLAYER_CYAN, 0.4), 2, false)
 		draw_calls_last = 1
+
+func draw_warning(canvas, a: Vector2, b: Vector2) -> int:
+	var side: Vector2 = boss.charge_direction.orthogonal().abs()
+	var half_width := minf(half_size.x / maxf(side.x, 0.001), half_size.y / maxf(side.y, 0.001))
+	return RUSH_ART.paint(canvas, preview_style, _polygon, a, b, half_width, boss.charge_progress(), boss.warning_locked)

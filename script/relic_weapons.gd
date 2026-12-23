@@ -18,7 +18,6 @@ var water_hits: Array[Dictionary] = []
 var _water_hit_slot := 0
 var _water_tick := 0.0
 var _generation := 0
-var _audio: AudioStreamPlayer
 @onready var game: Node = get_parent()
 
 static func stats_for(id: String, rank: int) -> Dictionary:
@@ -35,12 +34,6 @@ func _ready() -> void:
 	for i in MAX_POOLS:
 		pools.append({"active":false,"at":Vector2.ZERO,"age":0.0,"radius":0.0,"dps":0.0,"duration":3.0,"flash":0.0})
 	for i in MAX_WATER_HITS: water_hits.append({"at":Vector2.ZERO,"left":0.0})
-	_audio = AudioStreamPlayer.new()
-	AudioManager.configure_sfx(_audio)
-	_audio.stream = preload("res://assest/sounds/banana_fan.wav")
-	_audio.volume_db = -24
-	_audio.max_polyphony = 1
-	add_child(_audio)
 	reset()
 
 func upgrade(id: String) -> void:
@@ -59,7 +52,6 @@ func clear_combat_effects() -> void:
 	candidates.clear()
 	_water_tick = 0.0
 	for id in IDS: cooldowns[id] = 0.3
-	if _audio: _audio.stop()
 	set_process(false)
 	queue_redraw()
 
@@ -140,9 +132,7 @@ func _finish_cast(id: String, interval: float) -> void:
 	cooldowns[id] = interval
 	casts += 1
 	set_process(true)
-	if not _audio.playing:
-		_audio.pitch_scale = 1.5 if id == "silver_knife" else (0.8 if id == "holy_water" else 1.1)
-		_audio.play()
+	AudioManager.attacks.cast(id)
 
 func _live(actor: Node2D) -> bool:
 	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.has_method("apply_hit") and (not actor.has_method("vulnerable") or actor.vulnerable()) and (not "health" in actor or actor.health > 0) and (not "boss_current_health" in actor or actor.boss_current_health > 0)
@@ -226,7 +216,7 @@ func _sweep(shot: Dictionary, from: Vector2, to: Vector2) -> void:
 		var nearest := Geometry2D.get_closest_point_to_segment(actor.global_position,from,to)
 		if nearest.distance_squared_to(actor.global_position) > 26.0*26.0: continue
 		shot.hit_ids[id] = true
-		actor.apply_hit({"damage":shot.damage,"direction":shot.direction * (-1 if shot.returning else 1),"source":self})
+		actor.apply_hit({"impact_sound":&"steel","damage":shot.damage,"direction":shot.direction * (-1 if shot.returning else 1),"source":self})
 		hits += 1
 		if generation != _generation: return
 

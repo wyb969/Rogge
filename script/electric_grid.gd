@@ -1,5 +1,6 @@
 extends Node2D
-# Four world-fixed zones; recycle only distant offscreen slots while exploring.
+
+const TILES := preload("res://script/terrain_tiles.gd")
 const PERIOD := 0.5
 const WARNING := 0.75
 const LIVE := 0.32
@@ -32,10 +33,14 @@ var _targets: Array[Node2D] = []
 var _zaps: Array[Dictionary] = []
 var _links: Array[Dictionary] = []
 var _overlay: ZapOverlay
-var _arc := PackedVector2Array()
-var _audio: AudioStreamPlayer
-var _audio_ready := 0.0
-var audio_events := 0
+var _had_overlay := false
+var _link_lines := PackedVector2Array()
+var _tiles := PackedInt32Array()
+var _audio := preload("res://script/terrain_audio.gd").new(
+	preload("res://assest/sounds/terrain_electric.wav"),
+	preload("res://assest/sounds/terrain_electric_player.wav"), -11.0)
+var audio_events: int:
+	get: return _audio.events
 var scans := 0
 var last_batch := 0
 @onready var weather: Node = get_parent()
@@ -47,14 +52,10 @@ class ZapOverlay extends Node2D:
 
 func _ready() -> void:
 	z_index = -7
-	_audio = AudioStreamPlayer.new()
-	AudioManager.configure_sfx(_audio)
-	_audio.stream = preload("res://assest/sounds/terrain_electric.wav")
-	_audio.volume_db = -12
-	_audio.max_polyphony = 1
 	add_child(_audio)
 	_rng.randomize()
-	_arc.resize(13)
+	_tiles.resize(ZONE_COUNT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_overlay = ZapOverlay.new()
 	_overlay.grid = self
 	_overlay.z_index = 25
@@ -83,9 +84,10 @@ func stop() -> void:
 	_targets.clear()
 	for zap in _zaps: _restore_zap(zap)
 	_zaps.clear()
-	_audio_ready = 0
-	if _audio!=null: _audio.stop()
+	_audio.reset()
 	_links.clear()
+	_had_overlay = false
+	_tiles.fill(-1)
 	hide()
 	queue_redraw()
 	if _overlay != null: _overlay.queue_redraw()
@@ -130,6 +132,7 @@ func _refresh_exploration() -> void:
 		# Existing visible terrain never slides with the player or disappears under actors.
 		if bounds.get_center().distance_squared_to(at)<420.0*420.0 or view.intersects(bounds): continue
 		zones[i] = _new_zone(at,i,heading)
+		queue_redraw()
 
 func zone_live(zone: Dictionary) -> bool:
 	return energized() and _clock>=float(zone.armed_at)
@@ -157,12 +160,6 @@ func _crosses(before: Vector2, after: Vector2, live_only: bool = true) -> bool:
 		if Geometry2D.segment_intersects_segment(before,after,a,b)!=null or Geometry2D.segment_intersects_segment(before,after,b,c)!=null or Geometry2D.segment_intersects_segment(before,after,c,d)!=null or Geometry2D.segment_intersects_segment(before,after,d,a)!=null: return true
 	return false
 
-func _play_zap_sound() -> void:
-	if _clock>=_audio_ready:
-		_audio.play()
-		audio_events += 1
-		_audio_ready = _clock+0.15 # One voice per batch, never one voice per victim.
-
 func _restore_zap(zap: Dictionary) -> void:
 	for saved in zap.hidden:
 		var item = saved.item.get_ref()
@@ -174,7 +171,6 @@ func _zap(actor: Node2D) -> void:
 	if actor.has_method("apply_electric_stun"):
 		actor.apply_electric_stun(STUN_SECONDS)
 		_stunned[actor.get_instance_id()] = weakref(actor)
-	_play_zap_sound()
 	for zap in _zaps:
 		if zap.actor.get_ref()==actor:
 			zap.until = _clock+STUN_SECONDS
@@ -198,7 +194,7 @@ func _touch_player() -> void:
 	if not _crosses(before,at): return
 	_player_hit = true
 	_player_ready = _clock+STUN_SECONDS+ESCAPE_GRACE # One second paralysis, then half a second escape grace.
-	_play_zap_sound()
+	_audio.impact(_clock,true,0)
 	p.receive_attack(player_damage())
 	if p.player_health>0: _zap(p)
 
@@ -266,11 +262,11 @@ func _scan_enemies() -> void:
 		_ready_ids[id] = _clock+PERIOD
 		batch.append(actor)
 	last_batch = batch.size()
-	if not batch.is_empty(): _play_zap_sound()
+	_audio.impact(_clock,false,last_batch)
 	for actor in batch:
 		if not weather.surface.active(): break
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion(): continue
-		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"source":self})
+		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self})
 		if weather.surface.active() and is_instance_valid(actor): _zap(actor)
 
 func _physics_process(delta: float) -> void:
@@ -313,51 +309,45 @@ func _physics_process(delta: float) -> void:
 		_scan_left = 0.1
 		if energized(): _scan_enemies()
 		else: _previous.clear()
-	queue_redraw()
-	_overlay.queue_redraw()
+	if not _running: return
+	var changed := false
+	for i in zones.size():
+		var frame := _tile(zones[i])
+		if i >= _tiles.size() or _tiles[i] != frame:
+			if i < _tiles.size(): _tiles[i] = frame
+			changed = true
+	if changed: queue_redraw()
+	var has_overlay := not _links.is_empty() or not _zaps.is_empty()
+	if _had_overlay or has_overlay: _overlay.queue_redraw()
+	_had_overlay = has_overlay
+
+func _tile(zone: Dictionary) -> int:
+	var base := 32 if zone.circle else 48
+	var remaining := maxf(WARNING, float(zone.armed_at)) - _clock
+	if remaining > 0.0: return base + TILES.step(remaining, WARNING, 4)
+	var tick := phase()
+	if tick < LIVE: return base + 4 + TILES.step(LIVE - tick, LIVE, 8)
+	return base + 12 + TILES.step(PERIOD - tick, PERIOD - LIVE, 4)
 
 func _draw() -> void:
 	if not _running: return
 	for zone in zones:
 		var rect: Rect2 = zone.bounds
-		var center := rect.get_center()
-		var active := zone_live(zone)
-		var warning := _clock<WARNING or _clock<float(zone.armed_at)
-		var edge := GamePalette.ENEMY_ORANGE if active or warning else GamePalette.UI_GREY_BORDER
-		var alpha := 0.95 if active else 0.5
-		var fill := Color(GamePalette.ENEMY_RED,0.16+0.08*sin(_clock*20)) if warning else Color(GamePalette.INK,0.65)
-		if zone.circle:
-			var radius := rect.size.x*0.5
-			draw_circle(center,radius,fill)
-			draw_arc(center,radius,0,TAU,32,Color(edge,alpha),2)
-			for j in 8: draw_circle(center+Vector2.from_angle(TAU*j/8)*radius,2,edge)
-		else:
-			draw_rect(rect,fill)
-			draw_rect(rect,Color(edge,alpha),false,2)
-			for j in 5:
-				var a := rect.position+Vector2(rect.size.x*j/4,0)
-				var b := a+Vector2(0,rect.size.y)
-				draw_line(a,b,Color(edge,0.16),1)
-				draw_circle(a,2,edge)
-				draw_circle(b,2,edge)
-		if not active: continue
-		for lane in 4:
-			var y := rect.size.y*(lane+1)/5.0
-			var half_width := rect.size.x*0.5-2
-			if zone.circle: half_width = sqrt(maxf(0,pow(rect.size.x*0.5-3,2)-pow(y-rect.size.y*0.5,2)))-3
-			for j in 13:
-				var t := float(j)/12
-				var wave := sin(t*27+floor(_clock*24)*1.7+lane*4)*3*sin(t*PI)
-				_arc[j] = Vector2(center.x+lerpf(-half_width,half_width,t),rect.position.y+y+wave)
-			draw_polyline(_arc,Color(GamePalette.ENEMY_ORANGE,0.28),4)
-			draw_polyline(_arc,GamePalette.HIT_FLASH_WHITE,1.1)
+		TILES.stamp(self, _tile(zone), rect.get_center(), rect.size / TILES.GRID_SPAN)
 
 func draw_zaps(canvas: Node2D) -> void:
-	for link in _links:
-		var mid: Vector2 = (link.a+link.b)*0.5+Vector2(sin(_clock*80)*4,cos(_clock*65)*4)
-		var points := PackedVector2Array([link.a,mid,link.b])
-		canvas.draw_polyline(points,Color(GamePalette.ENEMY_ORANGE,0.75),4)
-		canvas.draw_polyline(points,GamePalette.HIT_FLASH_WHITE,1.2)
+	if not _links.is_empty():
+		var bend := Vector2(sin(_clock*80)*4,cos(_clock*65)*4)
+		_link_lines.resize(_links.size()*4)
+		for i in _links.size():
+			var link := _links[i]
+			var mid: Vector2 = (link.a+link.b)*0.5+bend
+			_link_lines[i*4] = link.a
+			_link_lines[i*4+1] = mid
+			_link_lines[i*4+2] = mid
+			_link_lines[i*4+3] = link.b
+		canvas.draw_multiline(_link_lines, Color("#169fffd4"), 4)
+		canvas.draw_multiline(_link_lines,GamePalette.HIT_FLASH_WHITE,1.2)
 	for zap in _zaps:
 		var actor = zap.actor.get_ref()
 		if not is_instance_valid(actor) or actor.electric_stun_left<=0: continue

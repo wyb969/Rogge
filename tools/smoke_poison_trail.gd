@@ -48,7 +48,7 @@ func _run() -> void :
 	menu.upgrade_pool = [entry]
 	menu.show_upgrade_options()
 	var card: Node = menu.h_box_container.get_child(0)
-	_expect(card.icon.texture != null and card.desc_label.text.contains("5") and card.desc_label.text.contains("4 秒"), "real card shows original art, first-rank DPS, lifetime and final-rank unlock")
+	_expect(card.icon.texture != null and card.stats_label.get_parsed_text().contains("5") and card.tooltip_text.contains(L10n.text("移动留雾 · 持续4 秒\n最高5级减速25% · 重叠不叠伤")), "real card shows original art, first-rank DPS, lifetime and final-rank unlock")
 	card.selected.emit("poison_trail")
 	menu.upgrade_pool = full_pool
 	trail.set_process(false)
@@ -86,7 +86,10 @@ func _run() -> void :
 	actor.apply_burn({"burn_stacks": 2, "burn_dps": 2})
 	actor.apply_freeze({"freeze_duration": 2, "slow_factor": 0.3})
 	actor._update_statuses(0)
-	_expect(actor.sprite_2d.modulate == GamePalette.FRIENDLY_LIGHT and actor._poison_tint != Color.WHITE, "poison indication coexists with the separate freeze/status tint channel")
+	# Compare with a frozen body outside the cloud, independent of UI colors.
+	outside.apply_freeze({"freeze_duration": 2, "slow_factor": 0.3})
+	var frozen: Color = outside.sprite_2d.modulate
+	_expect(frozen.b > frozen.r and actor.sprite_2d.modulate == frozen and actor._poison_tint != Color.WHITE and actor.sprite_2d.self_modulate == actor._poison_tint, "poison indication coexists with the separate freeze/status tint channel")
 	actor.freeze_time = 0
 	actor.burn_stacks = 0
 	actor._hit_flash_left = 0
@@ -116,7 +119,9 @@ func _run() -> void :
 	actor.health = 1000
 	trail._process(1)
 	_expect(actor.health == 975 and actor.poison_slow == 0.75, "rank five deals 25 damage per second and applies exactly 25 percent movement slow")
-	actor._physics_process(0)
+	# Wind adds its own velocity and ice preserves momentum. Isolate steering.
+	game.weather._select(0, true)
+	actor._physics_process(1.0 / 60.0)
 	_expect(is_equal_approx(actor.velocity.length(), actor.speed * 0.75), "slow affects real steering rather than only its label")
 	actor.apply_freeze({"freeze_duration": 2, "slow_factor": 0.3})
 	_expect(actor.status_move_scale() == 0.3, "poison and freeze use the stronger slow without multiplying into an unintended root")

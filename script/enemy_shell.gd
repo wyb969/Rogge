@@ -4,6 +4,12 @@ extends CharacterBody2D
 
 @onready var damage_text = preload("res://scenes/damage_text.tscn")
 @onready var coin = preload("res://scenes/coin.tscn")
+const WARNINGS := preload("res://script/danger_art.gd")
+const CUES := preload("res://script/enemy_cues.gd")
+const SHOT_WINDUP := 0.2
+const TANK_SLAM_WINDUP := 0.36
+const SLAM_CONTACT_RADIUS := 48.0
+const DASH_CONTACT_BONUS := 8.0
 const PROJECTILE_SCENE: = preload("res://scenes/enemy_projectile.tscn")
 const FEEDBACK_BUDGET: = preload("res://script/feedback_budget.gd")
 const JUICE: = preload("res://script/combat_feedback.gd")
@@ -39,6 +45,7 @@ var is_elite: bool = false
 var _death_started: bool = false
 var _hit_flash_left: = 0.0
 var _game_ref: WeakRef
+var _motion_surface: Node
 const DEATH_STAINS := preload("res://script/death_stains.gd")
 const TACTICAL_AI := preload("res://script/tactical_enemy_ai.gd")
 var tactical_ai: RefCounted
@@ -118,41 +125,46 @@ func _ready() -> void :
 		_sprite_base_scale = sprite_2d.scale
 		sprite_2d.modulate = Color.WHITE
 
-func _draw() -> void :
-	if _blast_left > 0.0:
-		var unit := 1.0 / maxf(body_scale, 0.4)
-		draw_set_transform(Vector2(0, 7) * unit, 0.0, Vector2(unit, unit * 0.38))
-		draw_circle(Vector2.ZERO, 7.5, GamePalette.shadow(0.78))
-		draw_set_transform(Vector2.ZERO)
+func _draw() -> void:
+	# Ground locator belongs to the body, not the bouncing/airborne sprite.
+	if is_dashing or _blast_left > 0.0 or terrain_impulse.is_active():
+		var lift := maxf(terrain_impulse.height_ratio(), maxf(blast_jump_height(), dash_jump_height()) / DASH_JUMP_HEIGHT)
+		var half := Vector2(10.5, 3.5) * lerpf(1.0, 0.72, lift)
+		draw_texture_rect(CUES.foot, Rect2(Vector2(0, 10) - half, half * 2.0), false, Color(Color.WHITE, 1.0 - 0.28 * lift))
+	else:
+		draw_texture(CUES.foot, Vector2(-10.5, 6.5))
+	if _death_started: return
+	var unit := 1.0 / maxf(absf(scale.x), 0.01)
 	if archetype == EnemyData.Archetype.DASHER and contact_recovery_left > 0.0:
-		var unit: = 1.0 / maxf(body_scale, 0.4)
-		draw_arc(Vector2(0, 11) * unit, 8 * unit, - PI * 0.5, - PI * 0.5 + TAU * contact_recovery_left / DASHER_CONTACT_RECOVERY, 16, Color(0.85, 0.92, 1, 0.65), 1.2 * unit, false)
-	if archetype == EnemyData.Archetype.DASHER and (dash_windup > 0.0 or is_dashing):
-		var unit: = 1.0 / maxf(body_scale, 0.4)
-		var lift: = dash_jump_height() / DASH_JUMP_HEIGHT
-		draw_set_transform(Vector2(0, 7) * unit, 0.0, Vector2(unit, unit * 0.38))
-		draw_circle(Vector2.ZERO, lerpf(9.0, 6.0, lift), GamePalette.shadow(0.82))
+		var remaining := contact_recovery_left / DASHER_CONTACT_RECOVERY
+		var center := Vector2(0, 11) * unit
+		draw_arc(center, 8 * unit, -PI * 0.5, -PI * 0.5 + TAU * remaining, 16, Color(GamePalette.INK, 0.9), 3.0 * unit)
+		draw_arc(center, 8 * unit, -PI * 0.5, -PI * 0.5 + TAU * remaining, 16, Color(GamePalette.SNOW_FLAKE, 0.8), 1.2 * unit)
+	if dash_windup > 0.0 or shot_windup > 0.0 or slam_windup > 0.0 or slam_time_left > 0.0:
+		# Attack distances are in world units, even for elites and shrunk enemies.
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
+		if dash_windup > 0.0:
+			var progress := 1.0 - dash_windup / DASH_WINDUP_SECONDS
+			var end := dash_dir * dash_speed * _dash_surface_scale * DASH_SECONDS
+			WARNINGS.lane(self, Vector2.ZERO, end, _contact_reach() + DASH_CONTACT_BONUS, progress, dash_warning_locked(), true, status_move_scale())
+		elif slam_windup > 0.0 or slam_time_left > 0.0:
+			# Facing is chosen at release. Show current contact reach, not a locked path.
+			var progress := 1.0 - maxf(0.0, slam_windup) / TANK_SLAM_WINDUP
+			WARNINGS.circle(self, Vector2.ZERO, maxf(_contact_reach(), SLAM_CONTACT_RADIUS), progress)
+		elif is_instance_valid(player_reference):
+			# The ranged shot still tracks. Only show the muzzle charging.
+			var aim := global_position.direction_to(player_reference.global_position)
+			var t := 1.0 - shot_windup / SHOT_WINDUP
+			var muzzle := aim * 16.0
+			var size := 7.0 + t * 8.0
+			draw_texture_rect(CUES.star, Rect2(muzzle - Vector2.ONE * size * 0.5, Vector2.ONE * size), false)
+			for side in [-1.0, 1.0]:
+				var ember := muzzle + (aim.orthogonal() * float(side) - aim * 0.5) * (1.0 - t) * 10.0
+				draw_rect(Rect2(ember - Vector2.ONE, Vector2(2, 2)), WARNINGS.edge(t))
 		draw_set_transform(Vector2.ZERO)
-	draw_circle(Vector2(0, 14), 3.4, GamePalette.ENEMY_RED)
-	if archetype == EnemyData.Archetype.DASHER and dash_windup > 0.0:
 
-
-		var unit: = 1.0 / maxf(body_scale, 0.4)
-		var progress: = clampf((DASH_WINDUP_SECONDS - dash_windup) / DASH_AIM_SECONDS, 0.0, 1.0)
-		var eased: = smoothstep(0.0, 1.0, progress)
-		var length: = dash_speed * _dash_surface_scale * DASH_SECONDS * lerpf(0.82, 1.0, eased)
-		var arrow: = PackedVector2Array([
-			Vector2(7, -3.5), Vector2(length - 15, -3.5), Vector2(length - 15, -9), 
-			Vector2(length, 0), Vector2(length - 15, 9), Vector2(length - 15, 3.5), Vector2(7, 3.5), 
-		])
-		draw_set_transform(Vector2.ZERO, dash_dir.angle(), Vector2.ONE * unit)
-		draw_colored_polygon(arrow, Color(0.78, 0.035, 0.07, 0.65).lerp(Color(1.0, 0.24, 0.3, 0.95), eased))
-		var border: = arrow.duplicate()
-		border.append(arrow[0])
-		draw_polyline(border, Color(0.13, 0.01, 0.025, 0.9), 2.0, true)
-		var tip: = lerpf(10.0, length - 17.0, eased)
-		draw_line(Vector2(maxf(8.0, tip - 10.0), 0), Vector2(tip, 0), Color(1.0, 0.7, 0.72, 0.8), 2.0, true)
-		draw_set_transform(Vector2.ZERO)
+func _contact_reach() -> float:
+	return contact_radius * (0.5 if pocket_small_left > 0 else 1.0)
 
 func dash_warning_locked() -> bool:
 	return dash_windup > 0.0 and dash_windup <= DASH_LOCK_SECONDS + 1e-05
@@ -235,7 +247,7 @@ func _sync_elite_frame(sprite: Sprite2D) -> void:
 func set_elite_status() -> void :
 	is_elite = true
 	var sprite: Sprite2D = $Sprite2D
-	var mat: ShaderMaterial = load("res://shaders/rainbow_outline.tres").duplicate()
+	var mat: ShaderMaterial = preload("res://shaders/rainbow_outline.tres").duplicate()
 	mat.set_shader_parameter("outline_color", preload("res://script/visual_style.gd").ELITE)
 	sprite.material = mat
 	_sync_elite_frame(sprite)
@@ -258,6 +270,7 @@ func scale_offense(mult: float) -> void :
 
 func set_player_ref(player_ref: CharacterBody2D) -> void :
 	player_reference = player_ref
+	_motion_surface = null
 	if player_ref != null and player_ref.get_parent() != null and player_ref.get_parent().has_method("spawn_xp_coin"):
 		_game_ref = weakref(player_ref.get_parent())
 
@@ -426,16 +439,16 @@ func _physics_process(delta: float) -> void :
 		knockback = knockback.move_toward(Vector2.ZERO, knockback_decay * delta)
 	_apply_crowd_motion(delta)
 	var start := global_position
-	var collision = move_and_collide(velocity * delta)
-	var travel := global_position - start
+	var collision := move_and_collide(velocity * delta)
+	var end := global_position
+	var travel := end - start
 	if collision:
-		if collision.get_collider() is CharacterBody2D:
-			var other = collision.get_collider()
-			var away = (global_position - other.global_position).normalized()
-			knockback = away * 10.0
+		var other := collision.get_collider() as CharacterBody2D
+		if other != null:
+			knockback = (end - other.global_position).normalized() * 10.0
 
 	if is_instance_valid(player_reference):
-		_try_contact(global_position.distance_to(player_reference.global_position))
+		_try_contact(end.distance_to(player_reference.global_position))
 	if tactical_ai != null and tactical_ai.committed:
 		_face(tactical_ai.facing, false)
 	elif dash_windup > 0.0 or is_dashing:
@@ -457,7 +470,7 @@ func _steer_chaser(dir: Vector2, move_speed: float) -> void :
 	velocity = dir * move_speed
 
 func _steer_dasher(delta: float, dir: Vector2, dist: float, move_speed: float) -> void :
-	queue_redraw()
+	if contact_recovery_left > 0.0 or is_dashing or dash_windup > 0.0: queue_redraw()
 	if contact_recovery_left > 0.0:
 		contact_recovery_left = maxf(0.0, contact_recovery_left - delta)
 		velocity = Vector2.ZERO
@@ -500,6 +513,7 @@ func _steer_dasher(delta: float, dir: Vector2, dist: float, move_speed: float) -
 		if _dash_slot_available():
 			_dash_surface_scale = 1.0 + 0.25 * _surface_ice()
 			dash_windup = DASH_WINDUP_SECONDS
+			queue_redraw()
 			dash_dir = dir
 			velocity = Vector2.ZERO
 		else:
@@ -540,6 +554,7 @@ func _begin_contact_recovery() -> void :
 
 func _steer_tank(delta: float, dir: Vector2, dist: float, move_speed: float) -> void :
 	if slam_time_left > 0.0:
+		queue_redraw()
 		slam_time_left -= delta
 		if slam_time_left <= 0:
 			_show_strike(slam_dir, 2)
@@ -551,6 +566,7 @@ func _steer_tank(delta: float, dir: Vector2, dist: float, move_speed: float) -> 
 		return
 
 	if slam_windup > 0.0:
+		queue_redraw()
 		slam_windup -= delta
 		velocity = Vector2.ZERO
 		if sprite_2d:
@@ -565,11 +581,13 @@ func _steer_tank(delta: float, dir: Vector2, dist: float, move_speed: float) -> 
 	attack_timer -= delta
 	velocity = dir * move_speed
 	if attack_timer <= 0.0 and dist < 120.0 and not is_frozen():
-		slam_windup = 0.36
+		slam_windup = TANK_SLAM_WINDUP
+		queue_redraw()
 		attack_timer = maxf(attack_cooldown, 1.35)
 
 func _steer_ranged(delta: float, dir: Vector2, dist: float, move_speed: float) -> void :
 	if shot_windup > 0.0:
+		queue_redraw()
 		shot_windup -= delta
 		velocity = - dir * move_speed * 0.35
 		if sprite_2d:
@@ -596,7 +614,8 @@ func _steer_ranged(delta: float, dir: Vector2, dist: float, move_speed: float) -
 		velocity = strafe * move_speed * 0.85 + dir * correct * move_speed * 0.35
 
 	if attack_timer <= 0.0 and dist < preferred_range + 150.0 and dist > 70.0 and not is_frozen():
-		shot_windup = 0.2
+		shot_windup = SHOT_WINDUP
+		queue_redraw()
 		attack_timer = attack_cooldown
 
 func _fire_projectile(dir: Vector2) -> void :
@@ -621,14 +640,14 @@ func _try_contact(dist: float) -> void :
 		return
 	if contact_timer > 0.0 or not is_instance_valid(player_reference):
 		return
-	var radius: = contact_radius * (0.5 if pocket_small_left>0 else 1.0)
+	var radius: = _contact_reach()
 	var dmg: = contact_damage * (0.5 if pocket_small_left>0 else 1.0)
 	var cd: = contact_cooldown
 	if archetype == EnemyData.Archetype.DASHER and is_dashing:
-		radius += 8.0
+		radius += DASH_CONTACT_BONUS
 		dmg *= DASH_DAMAGE_MULTIPLIER
 	if archetype == EnemyData.Archetype.TANK and slam_time_left > 0.0:
-		radius = maxf(radius, 48.0)
+		radius = maxf(radius, SLAM_CONTACT_RADIUS)
 		dmg *= 1.8
 		cd = 0.4
 	if dist > radius:
@@ -694,9 +713,8 @@ func _apply_move_juice(delta: float, ground_travel: float = 0.0) -> void :
 	var cruise: = maxf(speed, 8.0)
 
 	var walk_sheet := _has_action_art
-	var target := clampf(velocity.length() / cruise, 0.0, 1.0)
-	if walk_sheet and delta > 0.0:
-		target = clampf(ground_travel / (delta * cruise), 0.0, 1.0)
+	var target := ground_travel / (delta * cruise) if walk_sheet and delta > 0.0 else velocity.length() / cruise
+	target = clampf(target, 0.0, 1.0)
 	_move_effort = move_toward(_move_effort, target, delta * 6.0)
 	_hit_squash = maxf(0.0, _hit_squash - delta * 5.0)
 	var effort: = _move_effort
@@ -707,8 +725,9 @@ func _apply_move_juice(delta: float, ground_travel: float = 0.0) -> void :
 			var stride := maxf(14.0 * body_scale, speed / 5.5)
 			_wobble = fposmod(_wobble + TAU * ground_travel / stride, TAU)
 			var pose := _action_column(delta, ground_travel)
-			if sprite_2d.frame_coords.x != pose:
-				sprite_2d.frame_coords = Vector2i(pose, sprite_2d.frame_coords.y)
+			var frame := sprite_2d.frame_coords
+			if frame.x != pose:
+				sprite_2d.frame_coords = Vector2i(pose, frame.y)
 				if is_elite:
 					_sync_elite_frame(sprite_2d)
 		if _hit_squash == 0 and _hit_recoil.length_squared() < 0.01 and not is_dashing and dash_windup <= 0 and shot_windup <= 0 and slam_windup <= 0 and _blast_left <= 0 and contact_recovery_left <= 0 and not terrain_impulse.is_active():
@@ -805,16 +824,13 @@ func get_status_echo_kind(poison_tick: float) -> int:
 func get_status_echo_damage(poison_tick: float) -> float:
 	var total := _mitigate(float(burn_stacks) * burn_dps * 0.45) if burn_stacks > 0 else 0.0
 	if poison_tick > 0.0:
-		var player_node := _player_owner()
-		if player_node != null and player_node.has_method("get_side_damage_multiplier"):
-			poison_tick *= player_node.get_side_damage_multiplier(global_position)
 		var game := _game_owner()
 		if is_frozen() and game != null and game.get("freeze_controller") != null and game.freeze_controller.level > 0:
 			poison_tick *= 1.0 + game.freeze_controller.get_frozen_bonus()
 		total += _mitigate(poison_tick)
 	return total
 
-func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true) -> float:
+func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true, impact_sound: StringName = &"body") -> float:
 	if _death_started or damage_value <= 0: return 0.0
 	var dealt: float = damage_value if damage_is_final else _mitigate(damage_value)
 	if not quiet_feedback:
@@ -824,7 +840,7 @@ func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = 
 		if impact and not status_damage: _hurt_pose_left = 4.0 / 12.0
 		play_hit_tween(direction)
 		show_damage_text(dealt, status_damage, critical, visual_effect)
-		AudioManager.play_enemy_hurt()
+		if impact and dealt > 0: AudioManager.play_enemy_hurt(impact_sound)
 	_apply_health_loss(dealt,direction)
 	return dealt
 
@@ -835,10 +851,6 @@ func apply_hit(hit_data: Dictionary) -> void :
 	var damage_value = float(hit_data.get("damage", 0))
 	var damage_dir: Vector2 = hit_data.get("direction", Vector2.ZERO)
 	var player_node: = _player_owner()
-	if not damage_is_final and player_node != null and player_node.has_method("get_side_damage_multiplier"):
-		damage_value *= player_node.get_side_damage_multiplier(global_position)
-
-
 	var game: = _game_owner()
 	if not damage_is_final and is_frozen() and game != null and game.get("freeze_controller") != null:
 		var fc = game.freeze_controller
@@ -859,7 +871,9 @@ func apply_hit(hit_data: Dictionary) -> void :
 		if crowded: stop = false
 		if not quiet and (crowded or hit_data.get("budget_impact", false)):
 			quiet = not FEEDBACK_BUDGET.allow_skill_impact()
-	var dealt: float = receive_hit(damage_dir, impact_damage, status_damage, crit_multiplier > 1.0, damage_is_final, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))), impact, quiet, stop)
+	elif not impact and not quiet and hit_data.get("terrain_feedback",false) and _ordinary_theme_target():
+		quiet = not FEEDBACK_BUDGET.allow_terrain_impact()
+	var dealt: float = receive_hit(damage_dir, impact_damage, status_damage, crit_multiplier > 1.0, damage_is_final, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))), impact, quiet, stop, hit_data.get("impact_sound", &"body"))
 	if not hit_data.get("from_status", false) and not damage_is_final:
 		_report_lifesteal(dealt)
 
@@ -970,10 +984,11 @@ func play_hit_tween(direction: Vector2):
 	# The pooled silhouette now supplies white; keep status tint underneath intact.
 	sprite_2d.self_modulate = _poison_tint
 	_hit_flash_left = 0.0
-	set_process(false)
+	# Hits end the flash, but airborne motion still owns the render clock.
+	set_process(terrain_impulse.is_active())
 
 func take_damage(damage_value: float) -> void :
-	AudioManager.play_enemy_hurt()
+	if damage_value > 0 and not _death_started: AudioManager.play_enemy_hurt()
 	_apply_health_loss(_mitigate(damage_value))
 
 func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -> void :
@@ -1021,11 +1036,17 @@ func _apply_environment_motion(delta: float, previous_velocity: Vector2) -> void
 	# Never drift a committed attack away from its telegraph or break contact recovery.
 	if is_dashing or dash_windup>0 or slam_windup>0 or slam_time_left>0 or shot_windup>0 or contact_recovery_left>0 or is_frozen(): return
 	if tactical_ai != null and tactical_ai.committed: return
-	var owner := _game_owner()
-	if owner == null or owner.get("weather") == null: return
-	var surface: Node = owner.weather.surface
-	var ice: float = surface.ice_amount()
-	var desired: Vector2 = velocity + surface.wind_velocity(0.75 * crowd_control_scale())
+	# Cache the run-owned node, never its forces. Weather can change mid-step.
+	if not is_instance_valid(_motion_surface):
+		var owner := _game_owner()
+		if owner == null or owner.get("weather") == null: return
+		_motion_surface = owner.weather.surface
+	var ice: float = _motion_surface.ice_amount()
+	var desired := velocity
+	if _motion_surface.wind != Vector2.ZERO:
+		desired += _motion_surface.wind_velocity(0.75 * crowd_control_scale())
+	elif ice <= 0:
+		return
 	if ice > 0 and _airflow_left<=0 and _blast_left<=0 and _gravity_left<=0:
 		velocity = previous_velocity.move_toward(desired,lerpf(900.0,180.0,ice)*delta)
 	else:
@@ -1093,7 +1114,7 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	set_process(true)
 
 func _tick_environment_control(delta: float) -> bool:
-	var stunned := _tick_electric_stun(delta)
+	var stunned := electric_stun_left > 0 and _tick_electric_stun(delta)
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
 		velocity = Vector2.ZERO
@@ -1101,7 +1122,7 @@ func _tick_environment_control(delta: float) -> bool:
 	if ghost_bound:
 		velocity = Vector2.ZERO
 		return true
-	if terrain_impulse.tick(self,delta): return true
+	if terrain_impulse.left > 0 and terrain_impulse.tick(self,delta): return true
 	if not stunned and is_instance_valid(blood_vortex_source):
 		blood_vortex_source.pull_body(self, delta, crowd_control_scale())
 		return true

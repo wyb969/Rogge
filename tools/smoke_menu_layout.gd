@@ -13,6 +13,7 @@ func _run() -> void :
 	_check_keys(failures)
 	await _check_menu(main, Vector2i(390, 844), "portrait", failures)
 	await _check_menu(main, Vector2i(900, 500), "landscape", failures)
+	await _check_practice(main, failures)
 	await _check_debug_page(main, Vector2i(390, 844), "portrait", failures)
 	await _check_debug_page(main, Vector2i(900, 500), "landscape", failures)
 	var end_ui: Node = main.get_node("GameEndUI")
@@ -22,6 +23,10 @@ func _run() -> void :
 	await _check_result(end_ui, Vector2i(900, 500), "landscape", failures)
 	await _check_settings(main, failures)
 	_reset_settings()
+	main.game.end_game()
+	root.get_node("AudioManager").stop_bgm()
+	main.queue_free()
+	await create_timer(0.3,true,false,true).timeout
 	if failures.is_empty():
 		print("MENU LAYOUT OK")
 		quit(0)
@@ -83,14 +88,141 @@ func _check_menu(main: Node, size: Vector2i, label: String, failures: Array[Stri
 	_expect_inside(debug, vp, "debug entry %s" % label, failures)
 	_expect_inside(title, vp, "title %s" % label, failures)
 	_expect_inside(hint, vp, "controls hint %s" % label, failures)
-	if not (hint.text.contains("↑ ↓ ← →") or hint.text.contains("Arrow keys")) or not hint.text.contains("Shift") or hint.text.contains("WASD"):
-		failures.append("controls hint %s missing keyboard keys" % label)
-	if not (hint.text.contains("方向键") and hint.text.contains("摇杆")) and not (hint.text.contains("Arrow keys") and hint.text.contains("stick")):
-		failures.append("controls hint %s missing touch or arrow text" % label)
+	var practice: Button = main.menu_page.practice_button
+	_expect_inside(practice,vp,"practice %s"%label,failures)
+	if hint.get_global_rect().intersects(debug.get_global_rect()) or hint.get_global_rect().intersects(settings.get_global_rect()):
+		failures.append("control tips overlap menu actions")
+	if vp.y > vp.x or DisplayServer.is_touchscreen_available():
+		if not hint.text.contains("摇杆") and not hint.text.contains("stick"): failures.append("touch move hint missing")
+	elif not (hint.text.contains("↑ ↓ ← →") or hint.text.contains("Arrow keys")) or not hint.text.contains("Shift"):
+		failures.append("keyboard movement hint missing")
 	if start.custom_minimum_size.y < 48.0:
 		failures.append("start %s button is too short (%s)" % [label, start.custom_minimum_size])
 	if start.custom_minimum_size.x > vp.x - 16.0:
 		failures.append("start %s wider than viewport" % label)
+
+func _key(code: Key) -> void:
+	for down in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
+
+func _tap(button: Control, touch: bool) -> void:
+	var center := button.get_global_rect().get_center()
+	for down in [true,false]:
+		if touch:
+			var press := InputEventScreenTouch.new()
+			press.position = root.get_final_transform()*center
+			press.pressed = down
+			Input.parse_input_event(press)
+		else:
+			var click := InputEventMouseButton.new()
+			click.position = center
+			click.global_position = center
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			root.push_input(click,true)
+		await process_frame
+		await process_frame
+
+func _check_practice(main: Node, failures: Array[String]) -> void:
+	var page: Variant = main.practice
+	var entry: Button = main.menu_page.practice_button
+	var language := TranslationServer.get_locale()
+	await _key(KEY_DOWN)
+	if not entry.has_focus():
+		failures.append("practice must follow Start")
+		return
+	await _key(KEY_ENTER)
+	if not page.melee_tab.button_pressed or not page.enter.has_focus():
+		failures.append("practice must open with melee ready to play")
+	await _key(KEY_UP)
+	await _key(KEY_RIGHT)
+	await _key(KEY_ENTER)
+	if not page.weapons[1].button_pressed or not page.enter.has_focus():
+		failures.append("keyboard must select the maul and return focus to Play")
+	await _key(KEY_UP)
+	await _key(KEY_UP)
+	await _key(KEY_ENTER)
+	if not page.dragon_tab.button_pressed or not page.enter.has_focus():
+		failures.append("keyboard must reach Twin Fists and return focus to Play")
+	await _key(KEY_UP)
+	if not page.dragon_tab.has_focus(): failures.append("Up must restore the active tab")
+	await _key(KEY_ESCAPE)
+	if page.visible or not entry.has_focus(): failures.append("Escape must restore practice focus")
+
+	# Include a very short English canvas where two-line tips must still fit.
+	for sample in [
+		["en",Vector2i(320,568),true,0,"twin_fangs"],
+		["en",Vector2i(732,320),true,1,"star_maul"],
+		["zh_CN",Vector2i(390,844),true,2,"cloud_pike"],
+		["zh_CN",Vector2i(900,600),false,0,"pairs"],
+		["en",Vector2i(568,320),true,1,"dragon"],
+		["zh_CN",Vector2i(390,844),true,0,"dragon"]
+	]:
+		var locale: String = sample[0]
+		var viewport: Vector2i = sample[1]
+		var touch: bool = sample[2]
+		var index: int = sample[3]
+		var expected: String = sample[4]
+		TranslationServer.set_locale(locale)
+		await _set_viewport(viewport)
+		await _tap(entry,touch)
+		var vp := root.get_visible_rect().size
+		var fullscreen: Rect2 = main.fullscreen_toggle.button.get_global_rect()
+		for control in [page.melee_tab,page.dragon_tab,page.pair_tab,page.note,page.back,page.enter]+page.weapons:
+			_expect_inside(control,vp,"practice "+locale,failures)
+			if not control.is_visible_in_tree() or control.get_global_rect().intersects(fullscreen):
+				failures.append("practice control obscured in "+locale)
+		_check_practice_cards(page.weapons,locale,failures)
+		await _tap(page.weapons[index],touch)
+		await _tap(page.dragon_tab,touch)
+		if page.weapons[0].visible or not page.rhythm.is_visible_in_tree() or not page.rhythm.is_processing():
+			failures.append("Twin Fists must replace the choices and start the rhythm strip")
+		_check_practice_cards(page.dragon_cards,locale,failures)
+		for control in page.dragon_cards + [page.rhythm]:
+			_expect_inside(control,vp,"Twin Fists "+locale,failures)
+			if not control.visible or control.get_global_rect().intersects(fullscreen):
+				failures.append("Twin Fists obscured in "+locale)
+		if not page.rhythm.get_global_rect().grow(1).encloses(page.rhythm.caption.get_global_rect()):
+			failures.append("rhythm caption overflows in "+locale)
+		await _tap(page.dragon_cards[2],touch)
+		for card in page.dragon_cards:
+			if not card.button_pressed: failures.append("Twin Fists must equip the full kit together")
+		await _tap(page.pair_tab,touch)
+		if not page.rows[0].visible or page.weapons[0].visible or page.dragon_cards[0].visible or page.rhythm.is_processing():
+			failures.append("combo tab must replace weapon choices and stop the rhythm strip")
+		var pairs := expected == "pairs"
+		if expected == "dragon":
+			await _tap(page.dragon_tab,touch)
+		elif not pairs:
+			await _tap(page.melee_tab,touch)
+			if not page.weapons[index].button_pressed: failures.append("lost melee selection changing tabs")
+		await _tap(page.enter,touch)
+		if paused or main._test_mode != expected or main.game.forge.enabled:
+			failures.append("practice failed to start "+expected)
+		if page.rhythm.is_processing(): failures.append("hidden rhythm must stop during play")
+		for id in ["left_fist","right_fist","dragon_amp"]:
+			var rank := 1 if id == "dragon_amp" else 3
+			if main.game.equipment_panel.get_level(id) != (rank if expected=="dragon" else 0):
+				failures.append("unexpected "+id+" rank during "+expected)
+		if pairs and main.game.equipment_panel._active_combo_borders.size() != 6:
+			failures.append("combo practice needs all three pairs")
+		for card in page.weapons:
+			if (main.game.equipment_panel.get_level(card.id)>0) != (card.id == expected):
+				failures.append("unexpected practice loadout for "+expected)
+		await main._on_game_end_ui_main_menu_pressed()
+	TranslationServer.set_locale(language)
+
+func _check_practice_cards(cards: Array, locale: String, failures: Array[String]) -> void:
+	for card in cards:
+		if not card.sprite.texture: failures.append("missing practice art "+card.id)
+		for label in [card.title,card.perk,card.risk]:
+			if label.get_visible_line_count() != label.get_line_count() or not card.get_global_rect().grow(1).encloses(label.get_global_rect()):
+				failures.append("practice copy clipped in "+locale+" "+card.id)
 
 func _check_result(end_ui: Node, size: Vector2i, label: String, failures: Array[String]) -> void :
 	await _set_viewport(size)

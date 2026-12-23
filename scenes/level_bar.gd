@@ -32,7 +32,6 @@ func _fit_hud() -> void:
 	var row: HBoxContainer=$UI/HBoxContainer
 	var top: float=HUD_LAYOUT.header_top(self)
 	row.position=Vector2(HUD_LAYOUT.SIDE_MARGIN*ui,(top+40)*ui)
-	row.size=Vector2(276*ui,30*ui)
 	row.add_theme_constant_override("separation",int(8*ui))
 	label.custom_minimum_size=Vector2(68*ui,30*ui)
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -41,6 +40,8 @@ func _fit_hud() -> void:
 	UiFonts.apply_to_label(label,int(16*ui))
 	progress_bar.custom_minimum_size=Vector2(200*ui,30*ui)
 	progress_bar.add_theme_font_size_override("font_size",int(16*ui))
+	# The portrait font minimum may still be cached during size_changed.
+	row.set_deferred("size",Vector2(276,30)*ui)
 
 func _on_pickup_tone(pitch: float) -> void :
 	var game: = get_parent()

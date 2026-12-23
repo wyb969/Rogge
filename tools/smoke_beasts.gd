@@ -45,7 +45,7 @@ func _run() -> void :
 			_expect( not paused and spawner._boss_fight_active, "wind partner remains active after ranged member defeat")
 		beast.set_physics_process(false)
 		var music: AudioStreamPlayer = root.get_node("AudioManager/BossAudioPlayer")
-		_expect(music.stream.resource_path.contains("beast_" + beast.IDS[stage_num - 3]) and music.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "guardian uses its own original looping chiptune")
+		_expect(music.stream.resource_path.ends_with("duels/" + beast.IDS[stage_num - 3] + ".ogg") and music.stream.loop, "guardian uses its own original looping score")
 		_expect(beast.element == stage_num - 3 and beast.health_max_value == (2600.0 if stage_num == 5 else beast.HP[stage_num - 3]), "correct unique art/stats for stage %d" % stage_num)
 		_expect(powers.unlocked.size() == stage_num - 3, "debug grants only prior blessings")
 		player.max_player_health = 10000
@@ -132,7 +132,7 @@ func _run() -> void :
 			await process_frame
 		if stage_num < latest:
 			_expect(game.rest_hub.visible and paused, "blessing leads into rest before next stage")
-			game.rest_hub._on_reward_pressed("max_hp")
+			game.rest_hub._buttons[0].pressed.emit()
 			game.rest_hub.next_button.pressed.emit()
 			await create_timer(1.25).timeout
 			_expect(spawner.stage == stage_num + 1 and not paused, "normal route advances to the next guardian stage")
@@ -144,7 +144,17 @@ func _run() -> void :
 			game.trials.start_button.pressed.emit()
 			game.trials._process(60.0)
 			game.trials.continue_button.pressed.emit()
-			_expect(spawner._endless_trial and powers.finish_button.visible and not paused, "last reward allows a free trial with earned powers")
+			await process_frame
+			await process_frame
+			_expect(game.trials.kind=="shuo" and game.trials.flow==game.trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
+			game.trials.start_button.pressed.emit()
+			var duelist_3: Node = game.trials.enemy
+			duelist_3.set_physics_process(false)
+			duelist_3.apply_hit({"damage":1000000.0})
+			for frame in 44: duelist_3._physics_process(1.0/60.0)
+			_expect(game.trials._passed and game.trials.flow==game.trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
+			game.trials.continue_button.pressed.emit()
+			_expect(spawner._endless_trial and powers.finish_button.visible and not paused, "duel leads to free trial with earned powers")
 		spawner.timer.stop()
 		spawner.get_node("Elite").stop()
 

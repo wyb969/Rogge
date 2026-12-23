@@ -1,240 +1,238 @@
 extends CanvasLayer
 
-
-
-
 signal reward_picked(reward_id: String)
 signal next_stage_pressed
 
-const QUALITY := preload("res://script/card_quality_style.gd")
-const MAX_HP_BONUS: = 120.0
-const DEFENSE_BONUS: = 0.15
-const MOVE_SPEED_BONUS: = 35.0
-const COOLDOWN_SCALE: = 0.8
+const CARD := preload("res://script/rest_card.gd")
+const PREVIEW := preload("res://script/card_preview.gd")
+const FORGE := preload("res://script/forge_inventory.gd")
+const MAX_HP_BONUS := 120.0
+const DEFENSE_BONUS := 0.15
+const MOVE_SPEED_BONUS := 35.0
+const COOLDOWN_SCALE := 0.8
+const COUNT := 4
+const REWARDS := {
+	"max_hp": ["最大生命", "增加生命上限并回满", Color("ff8899")],
+	"defense": ["减伤", "减少受到的伤害", Color("84caff")],
+	"move_speed": ["移速", "提高基础移动速度", Color("70ecc7")],
+	"cooldown": ["冲刺冷却", "枪械冷却同步缩短", Color("d2a6ff")],
+	"regen_up": ["回复", "定时恢复生命", Color("83ec9d")],
+	"lifesteal_up": ["吸血", "直接命中时吸血", Color("ff8eab")],
+	"shield_up": ["玉佩", "每次击杀获得护盾", Color("7de6ea")],
+	"monster_necklace": ["怪物项链", "每颗回血球的回复量", Color("ffcb7c")],
+}
 
-var _picked: bool = false
-var _committed: = false
-var _selected_id: = ""
-var _subtitle: Label
-var _idle_style: StyleBoxFlat
-var _hover_style: StyleBoxFlat
-var _selected_style: StyleBoxFlat
-var _panel_style: StyleBoxFlat
-var _built: bool = false
+var _rng := RandomNumberGenerator.new()
+var _picked := false
+var _committed := false
+var _selected_id := ""
 var _buttons: Array[Button] = []
-var next_button: Button
-var _panel: PanelContainer
-var _scroll: ScrollContainer
-var _box: VBoxContainer
+var next_button := Button.new()
+var _title := Label.new()
+var _subtitle := Label.new()
+var _panel := Control.new()
 
-func _ready() -> void :
+func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 125
 	visible = false
-	_build_ui()
-	if not get_viewport().size_changed.is_connected(_fit_to_viewport):
-		get_viewport().size_changed.connect(_fit_to_viewport)
-	call_deferred("_fit_to_viewport")
+	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color("051120dc")
+	add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_panel)
+	_panel.draw.connect(_draw_header)
+	for label in [_title,_subtitle]:
+		_panel.add_child(label)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.modulate = CARD.GOLD
+	_subtitle.modulate = Color("d3e6f4")
+	for i in COUNT:
+		var card := CARD.new()
+		card.slot = i
+		card.name = "Reward%d" % (i+1)
+		card.pressed.connect(func(): _on_reward_pressed(card.get_meta("reward_id")))
+		_panel.add_child(card)
+		_buttons.append(card)
+	next_button.name = "NextStage"
+	next_button.disabled = true
+	next_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	next_button.pressed.connect(_on_next_pressed)
+	_panel.add_child(next_button)
+	for state in ["disabled","normal","hover","pressed","focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = {"disabled":Color("182c40"),"normal":CARD.GOLD,"hover":Color("ffedab"),"pressed":Color("e9b452"),"focus":Color.TRANSPARENT}[state]
+		style.border_color = Color("476078") if state == "disabled" else Color("fff1bc")
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(4)
+		if state == "focus": style.set_expand_margin_all(4)
+		next_button.add_theme_stylebox_override(state,style)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		next_button.add_theme_color_override(state,CARD.INK)
+	next_button.add_theme_color_override("font_disabled_color",Color("9bb0c4"))
+	get_viewport().size_changed.connect(_fit_to_viewport)
 
-func open_hub() -> void :
+func _draw_ids() -> Array[String]:
+	var player: Node = get_parent().player
+	var pool: Array[String] = []
+	for id: String in REWARDS:
+		if id == "defense" and player.rest_defense_for(DEFENSE_BONUS) <= player.damage_reduction: continue
+		if id == "cooldown" and player.rest_cooldown_for(COOLDOWN_SCALE) >= player.cooldown_scale: continue
+		if id == "regen_up" and not get_parent().forge.enabled:
+			var rank: int = player.regen_level
+			if player.regen_amount_for(rank+1) <= player.regen_amount_for(rank) and player.regen_interval_for(rank+1) >= player.regen_interval_for(rank): continue
+		pool.append(id)
+	# Sample without replacement. Layout, translation and nested menus never
+	# consume this RNG or alter the current four rewards.
+	var hand: Array[String] = []
+	for i in COUNT:
+		hand.append(pool.pop_at(_rng.randi_range(0,pool.size()-1)))
+	return hand
+
+func open_hub() -> void:
+	if visible: return
 	_picked = false
 	_committed = false
 	_selected_id = ""
+	var hand := _draw_ids()
+	for i in COUNT:
+		_buttons[i].disabled = false
+		_buttons[i].set_meta("reward_id",hand[i])
 	visible = true
-	for btn in _buttons:
-		btn.disabled = false
-		btn.modulate = Color.WHITE
 	_refresh_reward_numbers()
 	_refresh_selection()
-	if next_button:
-		next_button.disabled = true
+	_fit_to_viewport()
+	_buttons[0].grab_focus()
+	for card in _buttons: card.reveal()
 
-func close_hub() -> void :
+func close_hub() -> void:
 	visible = false
 
-func _refresh_reward_numbers() -> void:
+func _reward_row(id: String) -> Dictionary:
 	var game := get_parent()
-	var player: Node = game.player
-	for button in _buttons:
-		var id: String = button.get_meta("reward_id")
-		var text := ""
-		match id:
-			"max_hp": text = CardNumbers.change(L10n.text("最大生命"),player.max_player_health,player.max_player_health+MAX_HP_BONUS,"",false).text
-			"defense": text = CardNumbers.change(L10n.text("减伤"),player.damage_reduction*100,player.rest_defense_for(DEFENSE_BONUS)*100,"%",false).text
-			"move_speed": text = CardNumbers.change(L10n.text("移速"),player.effective_move_speed(),player.move_speed_for(player.SPEED+MOVE_SPEED_BONUS,player.growth_move_multiplier)).text
-			"cooldown": text = CardNumbers.change(L10n.text("冲刺冷却"),player.dash_base_cooldown()*player.cooldown_scale,player.dash_base_cooldown()*player.rest_cooldown_for(COOLDOWN_SCALE),"s").text + L10n.text("\n枪支使用相同冷却倍率")
-			_:
-				text = L10n.text(str(game.equipment_panel.EQUIP_DEFS[id].title))
-				if game.forge.enabled:
-					text += " · " + "+1" + "\n" + game.forge.card_preview(id,0)
-				else:
-					text += "\n" + str(preload("res://script/card_preview.gd").build(game,id).rows[0].text)
-		button.set_meta("reward_label",text)
+	var p: Node = game.player
+	match id:
+		"max_hp": return CardNumbers.change("最大生命",p.max_player_health,p.max_player_health+MAX_HP_BONUS,"",false)
+		"defense": return CardNumbers.change("减伤",p.damage_reduction*100,p.rest_defense_for(DEFENSE_BONUS)*100,"%",false)
+		"move_speed": return CardNumbers.change("移速",p.effective_move_speed(),p.move_speed_for(p.SPEED+MOVE_SPEED_BONUS,p.growth_move_multiplier))
+		"cooldown": return CardNumbers.change("冲刺冷却",p.dash_base_cooldown()*p.cooldown_scale,p.dash_base_cooldown()*p.rest_cooldown_for(COOLDOWN_SCALE),"s")
+	if not game.forge.enabled:
+		var rows: Array = PREVIEW.build(game,id).rows
+		if id == "regen_up" and rows[0].before == rows[0].after: return rows[1]
+		return rows[0]
+	# Use the forge's actual power breakpoints, including the third-rank bonus.
+	var rank := PREVIEW.rank_for(game,id)
+	var before := FORGE.STATS.profile(game,id,rank,FORGE.power_for(rank),1.0)
+	var after := FORGE.STATS.profile(game,id,rank+1,FORGE.power_for(rank+1),1.0)
+	if id == "shield_up": return CardNumbers.change("每杀护盾",before.get("shield",0.0),after.shield,"",false)
+	var scale: float = p.total_healing_multiplier()
+	if id == "lifesteal_up": return CardNumbers.change("命中回复比例",before.get("percent",0.0)*scale*100,after.percent*scale*100,"%",false)
+	var next_scale := scale
+	if id == "regen_up" and game.equipment_panel.get_level("pickup_up") and game.equipment_panel.get_level("speed_up"):
+		next_scale = p.healing_multiplier * FORGE.COMBOS.HEAL_MULTIPLIER
+	return CardNumbers.change("每次回复" if id == "regen_up" else "每球回复",before.get("heal",0.0)*scale,after.heal*next_scale,"",false)
 
-func _build_ui() -> void :
-	if _built:
-		return
-	_built = true
-	_idle_style = _button_style(GamePalette.UI_GREY_COOLDOWN, GamePalette.UI_GREY_BASE)
-	_hover_style = _button_style(GamePalette.UI_GREY_COOLDOWN, GamePalette.UI_GREY_BORDER)
-	_selected_style = _button_style(GamePalette.UI_GREY_BORDER, GamePalette.UI_GREY_ACTIVE)
-
-	var dim: = ColorRect.new()
-	dim.name = "Dim"
-	dim.color = GamePalette.alpha(GamePalette.UI_GREY_COOLDOWN, 0.8)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(dim)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var center: = CenterContainer.new()
-	center.name = "Center"
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var panel: = PanelContainer.new()
-	panel.name = "Panel"
-	center.add_child(panel)
-	_panel = panel
-	_panel_style = _button_style(GamePalette.UI_GREY_COOLDOWN, GamePalette.UI_GREY_BASE)
-	panel.add_theme_stylebox_override("panel", _panel_style)
-
-	var scroll: = ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_child(scroll)
-	_scroll = scroll
-
-	var box: = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
-	_box = box
-
-	var title: = Label.new()
-	title.text = L10n.text("休整  Rest")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiFonts.apply_to_label(title, 28, true)
-	box.add_child(title)
-
-	var sub: = Label.new()
-	_subtitle = sub
-	sub.text = L10n.text("预选一项奖励，可改选；进入下一关时领取")
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiFonts.apply_to_label(sub, 16)
-	box.add_child(sub)
-
-	_add_reward_button(box, "max_hp", L10n.text("生命 +120"))
-	_add_reward_button(box, "defense", L10n.text("减伤 15%"))
-	_add_reward_button(box, "move_speed", L10n.text("移速 +35"))
-	_add_reward_button(box, "cooldown", L10n.text("冷却 -20%  Dash+Gun"))
-	_add_reward_button(box, "regen_up", L10n.text("回复  Regen"))
-	_add_reward_button(box, "lifesteal_up", L10n.text("吸血  Lifesteal"))
-	_add_reward_button(box, "shield_up", L10n.text("玉佩  Shield"))
-	_add_reward_button(box, "monster_necklace", L10n.text("怪物项链  击杀回血球"))
-
-	next_button = Button.new()
-	next_button.name = "NextStage"
+func _refresh_reward_numbers() -> void:
+	if not visible: return
+	_title.text = L10n.text("第 %d 关 · 通关奖励") % get_parent().spawner.stage
 	next_button.text = L10n.text("确认奖励并进入下一关")
-	next_button.disabled = true
-	next_button.custom_minimum_size = Vector2(460, 52)
-	UiFonts.apply_to_button(next_button, 18)
-	next_button.pressed.connect(_on_next_pressed)
-	box.add_child(next_button)
-	_fit_to_viewport()
+	for card in _buttons:
+		var id: String = card.get_meta("reward_id")
+		var data: Array = REWARDS[id]
+		var row := _reward_row(id)
+		var gear: Dictionary = get_parent().equipment_panel.EQUIP_DEFS
+		var path: String = gear[id].icon if gear.has(id) else "res://rogge_art/rest/%s.png" % id
+		var hint := L10n.text(data[1])
+		if id == "regen_up" and row.unit == "s": hint = L10n.text("回复间隔")
+		card.present(load(path),data[2],L10n.text(data[0]),row,hint)
+	_panel.queue_redraw()
 
-func _fit_to_viewport() -> void :
-	if _panel == null or _scroll == null or _box == null:
-		return
-	var vp: = get_viewport().get_visible_rect().size
-	if vp.x < 8.0 or vp.y < 8.0:
-		return
-	var ui_scale: = clampf(vp.x / 450.0, 1, 2) if vp.y > vp.x else 1.0
-	var margin: = 20.0 * ui_scale
-	var padding: = 12.0 * ui_scale
-	var stack_w: = minf(vp.x - margin * 2, 520.0 * ui_scale)
-	var inner_w: = stack_w - padding * 2
-	var button_h: = clampf(vp.y * 0.06, 40.0 * ui_scale, 56.0 * ui_scale)
-	var title_size: = int(clampf(minf(vp.x, vp.y) * 0.055, 22.0 * ui_scale, 32.0 * ui_scale))
-	_panel_style.content_margin_left = padding
-	_panel_style.content_margin_right = padding
-	_panel_style.content_margin_top = padding
-	_panel_style.content_margin_bottom = padding
-	_box.add_theme_constant_override("separation", int(10 * ui_scale))
-	for style in [_idle_style, _hover_style, _selected_style]:
-		style.set_border_width_all(int(2 * ui_scale))
-	for child in _box.get_children():
-		if child is Button:
-			child.custom_minimum_size = Vector2(inner_w - 18 * ui_scale, button_h)
-			UiFonts.apply_to_button(child, int((18 if child == next_button else 16) * ui_scale))
-		elif child is Label:
-			child.custom_minimum_size.x = inner_w - 18 * ui_scale
-			child.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			var bold: = child == _box.get_child(0)
-			UiFonts.apply_to_label(child, title_size if bold else int(15 * ui_scale), bold)
-	var content_h: = 0.0
-	for child in _box.get_children():
-		content_h += child.get_combined_minimum_size().y
-	content_h += float(maxi(_box.get_child_count() - 1, 0)) * 10.0 * ui_scale + padding * 2
-	var stack_h: = minf(content_h, vp.y - margin * 2.0)
-	_panel.custom_minimum_size = Vector2(stack_w, stack_h)
-	_scroll.custom_minimum_size = Vector2(inner_w, maxf(40.0, stack_h - padding * 2))
+func _draw_header() -> void:
+	var unit := _title.size.y/56.0
+	var mid := _title.get_rect().get_center().round()
+	var gap := _title.get_minimum_size().x/2 + unit*24
+	var length := minf(unit*100,mid.x-gap-20*unit)
+	var p := maxi(2,roundi(unit*3))
+	for direction in [-1,1]:
+		var edge := (mid+Vector2(direction*gap,0)).round()
+		_panel.draw_rect(Rect2(edge+Vector2(0 if direction>0 else -length,0),Vector2(length,p)),Color("a88249"))
+		for k in 3:
+			var w := (3-absi(k-1)*2)*p
+			_panel.draw_rect(Rect2(edge+Vector2(-w*0.5,(k-1)*p),Vector2(w,p)),CARD.GOLD)
 
-func _add_reward_button(parent: Node, id: String, label_text: String) -> void :
-	var btn: = Button.new()
-	btn.text = label_text
-	btn.set_meta("reward_id", id)
-	btn.set_meta("reward_label", label_text)
-	btn.custom_minimum_size = Vector2(460, 46)
-	UiFonts.apply_to_button(btn, 16)
-	btn.pressed.connect(_on_reward_pressed.bind(id))
-	parent.add_child(btn)
-	_buttons.append(btn)
+func _fit_to_viewport() -> void:
+	if not visible: return
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x < 8 or vp.y < 8: return
+	var wide := vp.x >= vp.y*1.13
+	var columns := 4 if wide else 2
+	var ui := preload("res://script/boss_hud_layout.gd").display_scale(self)
+	var u := minf(vp.x/900.0,vp.y/563.0) if wide else minf(vp.x/462.0,vp.y/837.0)
+	u = minf(u,(vp.y-60*ui)/(484.0 if wide else 778.0))
+	var gap := roundf(16*u)
+	var w := floorf(minf((vp.x-48*u-(columns-1)*gap)/columns,(250 if wide else 272)*u))
+	var h := roundf(278*u)
+	var grid_h := h if wide else h*2+gap
+	var span := Vector2(w*columns+gap*(columns-1),grid_h+206*u).round()
+	_panel.size = span
+	_panel.position = ((vp-span)/2+Vector2(0,16*u)).round()
+	_panel.position.y = maxf(_panel.position.y,ceilf(50*ui))
+	for i in COUNT:
+		var card := _buttons[i]
+		card.display_unit = ui
+		card.position = Vector2((i%columns)*(w+gap),110*u+floori(float(i)/columns)*(h+gap)).round()
+		card.size = Vector2(w,h)
+		card._layout()
+		card.focus_neighbor_left = _buttons[posmod(i-1,COUNT)].get_path()
+		card.focus_neighbor_right = _buttons[(i+1)%COUNT].get_path()
+		card.focus_neighbor_bottom = (_buttons[i+columns] if i+columns<COUNT else next_button).get_path()
+		card.focus_neighbor_top = (_buttons[i-columns] if i>=columns else card).get_path()
+	_title.size = Vector2(span.x,roundf(56*u))
+	_subtitle.position = Vector2(0,roundf(55*u))
+	_subtitle.size = Vector2(span.x,roundf(32*u))
+	next_button.size = (Vector2(340,58)*u).round()
+	next_button.size.y = maxf(next_button.size.y,minf(floorf(84*u),ceilf(40*ui)))
+	next_button.position = Vector2((span.x-next_button.size.x)/2,span.y-next_button.size.y).round()
+	UiFonts.apply_to_label(_title,roundi(34*u),true)
+	UiFonts.apply_to_label(_subtitle,roundi(maxf(18*u,12*ui)))
+	UiFonts.apply_to_button(next_button,roundi(maxf(21*u,14*ui)),true)
+	_panel.queue_redraw()
 
-func _on_reward_pressed(id: String) -> void :
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not visible or _committed or not event.pressed or event.echo: return
+	if event.keycode < KEY_1 or event.keycode > KEY_4: return
+	var focus := get_viewport().gui_get_focus_owner()
+	if not focus or not _panel.is_ancestor_of(focus): return
+	var card := _buttons[event.keycode - KEY_1]
+	card.grab_focus()
+	_on_reward_pressed(card.get_meta("reward_id"))
+	get_viewport().set_input_as_handled()
+
+func _on_reward_pressed(id: String) -> void:
 	if _committed or not visible: return
-	var valid: = false
-	for button in _buttons:
-		if str(button.get_meta("reward_id")) == id: valid = true
-	if not valid: return
-	_picked = true
-	_selected_id = id
-	_refresh_selection()
-	if next_button:
-		next_button.disabled = false
+	for card in _buttons:
+		if card.get_meta("reward_id") != id: continue
+		if _selected_id != id: AudioManager.play_juice("ready")
+		_selected_id = id
+		_picked = true
+		_refresh_selection()
+		return
 
-func _button_style(fill: Color, border: Color) -> StyleBoxFlat:
-	var style: = StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	return style
+func _refresh_selection() -> void:
+	for card in _buttons:
+		var selected: bool = card.get_meta("reward_id") == _selected_id
+		card.set_pressed_no_signal(selected)
+		if selected: next_button.focus_neighbor_top = card.get_path()
+	next_button.disabled = not _picked or _committed
+	_subtitle.text = L10n.text("已选中一张 · 确认后领取") if _picked else L10n.text("四选一 · 确认前可改选")
 
-func _refresh_selection() -> void :
-	for button in _buttons:
-		var chosen: = str(button.get_meta("reward_id")) == _selected_id
-		button.text = (L10n.text("已选  /  ") if chosen else "") + str(button.get_meta("reward_label"))
-		button.add_theme_stylebox_override("normal", _selected_style if chosen else _idle_style)
-		button.add_theme_stylebox_override("hover", _selected_style if chosen else _hover_style)
-		button.add_theme_stylebox_override("pressed", _selected_style)
-		button.add_theme_stylebox_override("disabled", _selected_style if chosen else _idle_style)
-		button.add_theme_color_override("font_color", GamePalette.UI_GREY_COOLDOWN if chosen else GamePalette.UI_GREY_BORDER)
-		button.add_theme_color_override("font_hover_color", GamePalette.UI_GREY_COOLDOWN if chosen else Color.WHITE)
-		button.add_theme_color_override("font_pressed_color", GamePalette.UI_GREY_COOLDOWN)
-		button.add_theme_color_override("font_focus_color", GamePalette.UI_GREY_COOLDOWN if chosen else Color.WHITE)
-	if _subtitle != null:
-		_subtitle.text = L10n.text("已预选，可继续改选；确认后领取") if _picked else L10n.text("预选一项奖励，可改选；进入下一关时领取")
-
-func _on_next_pressed() -> void :
+func _on_next_pressed() -> void:
 	if not _picked or _committed or not visible: return
 	_committed = true
-	for button in _buttons: button.disabled = true
+	for card in _buttons: card.disabled = true
 	next_button.disabled = true
 	AudioManager.play_upgrade()
 	reward_picked.emit(_selected_id)

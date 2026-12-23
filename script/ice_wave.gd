@@ -3,10 +3,8 @@ extends Node2D
 const COMBOS := preload("res://script/equipment_combos.gd")
 
 const ICE := preload("res://script/blade_ice.gd")
-const ERUPTION := preload("res://rogge_art/combat-fx/ice-wave/eruption.png")
-const SHELL := preload("res://rogge_art/combat-fx/ice-wave/shell.png")
-const SHATTER := preload("res://rogge_art/combat-fx/ice-wave/shatter.png")
-# The two slabs in a pair meet before pressure passes on to the next pair.
+const PRISM := preload("res://rogge_art/combat-fx/ice-wave/prism.png")
+
 const PAIR_STEP := 0.136
 const FRONT_DELAY := 0.036
 const CONTACT_STEP := 0.038
@@ -94,6 +92,7 @@ func cast() -> bool:
 	_chance = stats.freeze_chance
 	_shape.radius = _radius
 	_count = ceili((_reach - 2 * _radius) / (1.40 * _radius)) + 1
+	AudioManager.attacks.cast("ice_wave")
 	_cast_index += 1
 	_contact_steps.resize(_count)
 	_contact_steps.fill(0)
@@ -152,7 +151,7 @@ func _erupt(start: Vector2, finish: Vector2, finisher := false) -> void:
 			var had_shell := _shells.has(id)
 			if finisher: _finish_hits[id] = true
 			var point := actor.global_position
-			actor.apply_hit({"hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
+			actor.apply_hit({"impact_sound": &"arcane", "hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
 			if _count == 0: return # A lethal hit can synchronously end the encounter.
 			if finisher and had_shell and level >= 12 and not _splash_used:
 				_splash_used = true
@@ -216,9 +215,9 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if not _shells.is_empty(): queue_redraw()
 
-func _stamp(atlas: Texture2D, frame: int, size: Vector2, at: Vector2, anchor: Vector2, cell: int, row := 0, tilt := 0.0, flip := false) -> void:
+func _stamp(frame: int, size: Vector2, at: Vector2, anchor: Vector2, cell: int, top := 0, tilt := 0.0, flip := false) -> void:
 	draw_set_transform(to_local(at), tilt, Vector2(-1, 1) if flip else Vector2.ONE)
-	draw_texture_rect_region(atlas, Rect2(-anchor * size, size), Rect2(frame * cell, row * cell, cell, cell))
+	draw_texture_rect_region(PRISM, Rect2(-anchor * size, size), Rect2(frame * cell, top, cell, cell))
 
 func _shell_frame(age: float, offset: float) -> int:
 	if age < 0.22: return mini(3, floori(age / 0.055))
@@ -243,20 +242,20 @@ func _draw() -> void:
 		var width := _radius * (1.94 - 0.12 * pressure) * (1.0 - 0.20 * recede)
 		var height := crown * _radius * (2.12 + 0.22 * row + lift) * (1.0 - 0.50 * recede)
 		# A tall point reacts slightly after its foot slips. This screen-space
-		# lean also reads when casting straight up or down the arena.
-		var tilt := 0.37 * _sway(i, maxf(age - 0.040, 0.0))
-		tilt += _heading.x * (0.09 + (-0.10 if front else 0.10) * pressure)
+
+		var tilt := 0.16 * _sway(i, maxf(age - 0.04, 0.0))
+		tilt += _heading.x * (0.18 + (-0.08 if front else 0.08) * pressure)
 		var frame := floori(age / RISE_TIME * 2)
 		if age >= 0.16:
 			frame = mini(7, 5 + floori((age - 0.16) / 0.115))
 		elif age >= RISE_TIME:
 			frame = 2 + mini(2, floori((age - RISE_TIME) / (0.16 - RISE_TIME) * 3))
-		_stamp(ERUPTION, frame, Vector2(width, height), _plate_center(i, age), Vector2(0.5, 39.0/48.0), 48, row, tilt, _heading.x < 0)
+		_stamp(frame, Vector2(width, height), _plate_center(i, age), Vector2(0.5, 78.0 / 96.0), 96, row * 96, tilt, _heading.x < 0)
 	for id in _shells:
 		var entry: Dictionary = _shells[id]
 		var actor = entry.actor
 		if is_instance_valid(actor):
-			_stamp(SHELL, _shell_frame(_clock - entry.start, float(id % 7) * 0.035), entry.size, actor.sprite_2d.global_position, Vector2(0.5,0.5), 40)
+			_stamp(_shell_frame(_clock - entry.start, float(id % 7) * 0.035), entry.size, actor.sprite_2d.global_position, Vector2(0.5, 0.5), 80, 288)
 	for burst in _bursts:
-		_stamp(SHATTER, clampi(int((_clock-burst.start)/BURST_LIFE*6),0,5), burst.size, burst.at, Vector2(0.5,0.5), 48)
+		_stamp(clampi(int((_clock - burst.start) / BURST_LIFE * 6), 0, 5), burst.size, burst.at, Vector2(0.5, 0.5), 96, 368)
 	draw_set_transform(Vector2.ZERO)

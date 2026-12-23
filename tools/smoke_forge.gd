@@ -194,8 +194,13 @@ func _run() -> void:
 	var earned: int = forge.materials
 	forge.settle_stage()
 	expect(forge.materials == earned, "repeated settlement cannot pay twice")
-	game.rest_hub._on_reward_pressed("max_hp")
+	expect(paused and game.rest_hub._buttons.size() == 4, "normal forge settlement opens four reward cards")
+	expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(game.rest_hub, ["shield_up"]), "a forged shield can be offered in rest")
+	var shield_level: int = find_card("shield_up").level
+	game.rest_hub._on_reward_pressed("shield_up")
+	expect(find_card("shield_up").level == shield_level, "preview preserves the shield rank")
 	game.rest_hub.next_button.pressed.emit()
+	expect(find_card("shield_up").level == shield_level + 1 and game.equipment_panel.get_level("shield_up") == shield_level + 1, "confirmation grants exactly one rank to the existing forged shield")
 	await create_timer(1.25).timeout
 	expect(game.spawner.stage == 2 and not paused, "real rest choice continues the run")
 	var previous_level: int = game.current_level
@@ -268,7 +273,7 @@ func complete_stage_modals() -> void:
 			game.beast_powers.reward_claim.pressed.emit()
 			await frames()
 		elif is_instance_valid(game.rest_hub) and game.rest_hub.visible:
-			game.rest_hub._on_reward_pressed("max_hp")
+			game.rest_hub._buttons[0].pressed.emit()
 			game.rest_hub.next_button.pressed.emit()
 			await create_timer(1.25).timeout
 			return

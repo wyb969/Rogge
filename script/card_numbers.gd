@@ -7,9 +7,11 @@ static func number(value: float, decimals: int = 2) -> String:
 	return text
 
 static func value_pair(before: float, after: float, unit: String = "") -> String:
+	# Show sub-centisecond steps, e.g. Cloudpiercer's 0.085 s cooldown upgrade.
+	var decimals := 3 if unit == "s" else 2
 	if unit == "s" and before <= 0 and after > 0:
-		return L10n.text("未装备 → ") + number(after) + unit
-	return "%s%s → %s%s" % [number(before), unit, number(after), unit]
+		return L10n.text("未装备 → ") + number(after, decimals) + unit
+	return "%s%s → %s%s" % [number(before, decimals), unit, number(after, decimals), unit]
 
 static func change(label: String, before: float, after: float, unit: String = "", relative: bool = true, cost: bool = false) -> Dictionary:
 	var delta := after - before

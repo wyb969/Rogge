@@ -40,18 +40,31 @@ func _run() -> void :
 	_expect(spawner.spawn_treasure_guardian() == null, "cannot spawn twice")
 	guardian.global_position = Vector2.ZERO
 	player.global_position = Vector2(50, 0)
+	game.weather.set_preview(4)
 	guardian.attack_left = 0.0
 	guardian.contact_timer = 10.0
 	guardian._physics_process(0.01)
 	var hp: float = player.player_health
 	guardian._physics_process(0.4)
 	_expect(player.player_health == hp and guardian.warning_left > 0.0, "red slam warning is harmless")
+	var strike: Vector2 = guardian.global_position
+	_expect(not strike.is_zero_approx(), "wind still moves both the guardian and pending strike")
 	player.hurt_lock = 0.0
 	guardian._physics_process(0.5)
 	_expect(player.player_health < hp and guardian.impact_left > 0.0, "warned circle deals actual damage")
+	_expect(guardian._impact_center == strike and guardian.global_position != strike, "wind cannot drag a spent impact away from its hit position")
 	hp = player.player_health
+	game.weather.set_preview(5)
+	guardian.velocity = Vector2.LEFT * 50
+	var before_slide: Vector2 = guardian.global_position
 	guardian._physics_process(0.05)
+	_expect(guardian._impact_center == strike and guardian.global_position != before_slide, "ice momentum leaves the impact anchored to the hit position")
 	_expect(player.player_health == hp, "slam cannot hit twice")
+	guardian.attack_left = 0
+	guardian._physics_process(0.25)
+	_expect(is_equal_approx(guardian.warning_left, guardian.GUARDIAN_WINDUP), "guardian starts a complete second warning")
+	guardian._cancel_controlled_attack()
+	_expect(guardian.warning_left == 0 and guardian.impact_left == 0, "control clears the slam and its warning in the same tick")
 
 	guardian.global_position = Vector2(5000, 5000)
 	spawner.remove_far_enemy()
@@ -63,7 +76,7 @@ func _run() -> void :
 	guardian.take_damage(1000000)
 	await process_frame
 	_expect(spawner._mini_cleared and game._lottery_pending and not is_instance_valid(game.treasure_lottery), "death awards one queued chest without overlapping level-up")
-	game.pause_menu.on_card_selected("monster_necklace")
+	game.pause_menu.on_card_selected(game.pause_menu._offered[0])
 	await process_frame
 	await process_frame
 	var lottery: Node = game.treasure_lottery
@@ -115,7 +128,7 @@ func _run() -> void :
 	lottery._button.pressed.emit()
 	await process_frame
 	_expect(game.pause_menu.visible and paused, "queued level-up opens after claim")
-	game.pause_menu.on_card_selected("monster_necklace")
+	game.pause_menu.on_card_selected(game.pause_menu._offered[0])
 	await process_frame
 
 	spawner.stage = 2
@@ -124,8 +137,8 @@ func _run() -> void :
 	spawner._on_boss_defeated()
 	await process_frame
 	_expect(game.rest_hub.visible and paused, "second-stage clear now opens rest instead of victory")
-	game.rest_hub._on_reward_pressed("max_hp")
-	game.rest_hub._on_next_pressed()
+	game.rest_hub._buttons[0].pressed.emit()
+	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(spawner.stage == 3 and not paused and spawner.stage_boss_countdown > 0, "rest Next enters stage three with normal pressure and a final timer")
 

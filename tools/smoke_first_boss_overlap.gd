@@ -12,6 +12,7 @@ func _run() -> void :
 	await main._launch_run(&"")
 	var game: Node = main.game
 	game.diagnostic_mode = "boss_overlap_test"
+	game.weather.stop() # Isolate the stationary target from wind and shock cancellation.
 	game.spawner.set_process(false)
 	game.spawner.timer.stop()
 	game.spawner.get_node("Elite").stop()

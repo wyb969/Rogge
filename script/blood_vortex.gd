@@ -120,7 +120,10 @@ func cast() -> bool:
 	_age = 0.0
 	_scan_left = 0.0
 	_active = true
-	_fx.begin(global_position, _heading, stats.range, stats.radius)
+
+
+	var factor := COMBOS.CRIMSON_SIZE if _query.shape == _large_funnel else 1.0
+	_fx.begin(global_position, _heading, LENGTH * factor, MOUTH_RADIUS * factor)
 	RunDiagnostics.mark_transition("blood_vortex_start")
 	return true
 

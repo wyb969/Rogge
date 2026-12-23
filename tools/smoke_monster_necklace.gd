@@ -9,6 +9,8 @@ func _init() -> void :
 	call_deferred("_run")
 
 func _run() -> void :
+	# Give the headless viewport room to lay out the card before simulating a click.
+	root.size = Vector2i(900, 600)
 	game = load("res://scenes/game.tscn").instantiate()
 	game.add_to_group("game")
 	root.add_child(game)
@@ -64,6 +66,9 @@ func _run() -> void :
 	_expect(player.player_health == 105.0 and orb.collected, "actual pickup grants 5 healing")
 	var audio: AudioStreamPlayer = root.get_node("AudioManager/HealingPickupAudioPlayer")
 	_expect(audio.playing and audio.stream.resource_path.ends_with("healing_pickup.wav"), "successful pickup plays dedicated healing sound")
+	var first_voice := audio.get_stream_playback()
+	for i in 40: root.get_node("AudioManager").play_healing_pickup()
+	_expect(audio.get_stream_playback() == first_voice, "simultaneous healing drops cannot stack or restart the pickup sound")
 	_expect(orb.collect() == 0.0 and player.player_health == 105.0, "duplicate collection cannot heal twice")
 
 	_select_card(10)
@@ -112,11 +117,7 @@ func _run() -> void :
 			push_error(failure)
 		quit(1)
 		return
-	var offered: = false
-	for button in game.rest_hub._buttons:
-		if button.get_meta("reward_id") == "monster_necklace":
-			offered = true
-	_expect(offered, "rest hub offers the same item")
+	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(game.rest_hub, ["monster_necklace"]), "rest can offer a fourth necklace rank")
 	game.rest_hub._on_reward_pressed("monster_necklace")
 	game.rest_hub._on_reward_pressed("monster_necklace")
 	_expect(player.monster_necklace_level == 3 and game.equipment_panel.get_level("monster_necklace") == 3, "repeated rest selections do not grant rewards early")
@@ -153,9 +154,10 @@ func _select_card(amount: int) -> void :
 	menu.show_upgrade_options()
 	var card: Node = menu.h_box_container.get_child(0)
 	_expect(card.icon.texture != null, "card icon loads")
-	_expect(card.desc_label.text.contains(CardNumbers.number(amount)), "card description previews next healing value")
+	_expect(card.stats_label.text.contains(CardNumbers.number(amount)), "card stats preview next healing value")
 	var event: = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = card.size * 0.5
 	event.pressed = true
 	card._gui_input(event)
 	event.pressed = false

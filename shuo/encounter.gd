@@ -1,0 +1,386 @@
+extends "res://script/boss.gd"
+## One live ROGGE target. The rig owns per-swing marks and art, never a second health pool.
+const Rig := preload("res://shuo/actor.gd")
+const Bridge := preload("res://shuo/bridge.gd")
+const BoltZap := preload("res://script/electric_zap_visual.gd")
+const STUN_SECONDS := 1.0
+const DamageText := preload("res://script/demage_text.gd")
+const SFX := [preload("res://shuo/sound/tide.wav"),preload("res://shuo/sound/bolt.wav"),
+	preload("res://shuo/sound/scar.wav"),null,preload("res://shuo/sound/twins.wav"),
+	preload("res://shuo/sound/rift.wav"),preload("res://shuo/sound/tempest.wav"),
+	preload("res://shuo/sound/awaken.wav"),preload("res://shuo/sound/bolt.wav")]
+const ROUTE := [[0,2,0,1,2,0,2],[4,5,6,4,8,5,4,6]]
+const PURSUIT := [6.20,7.80]
+const MELEE_SCALE := [5.25,6.0]
+const REACH := [45.0,103.0,96.0,0.0,51.0,113.0,46.0,0.0,103.0]
+const CLEARANCE := [-45.0,37.0,-68.0,0.0,-39.0,-95.0,-45.0,0.0,37.0]
+const ACTIONS := ["浮舟飞度","雷箭","不死斩","追击","雷刀二连","不死斩","浮舟飞度","卸甲引雷","雷箭"]
+const BREAK_HITS := 24
+const COMBO_GRACE := 96
+const FALL := 12
+const EXPOSED := 120
+const RECOVER := 18
+const STEADY := 300
+const NORMAL_RATE := 0.36
+const RANGED_RATE := 0.17
+const WEAK_RATE := 1.25
+const WEAK_RANGED_RATE := 0.72
+enum Stance {FIGHT, BUCKLE, WEAK, RISE, DEFEAT}
+var stance := Stance.FIGHT
+var stance_tick := 0
+var streak := 0
+var decay_in := 0
+var stable_left := 0
+var phase := 0
+var sequence := 0
+var breaks := 0
+var rest := 9
+var intent := -1
+var last_cast := -1
+var _spent_cue := -1
+var side := -1
+var origin := Vector2(232,0)
+var feet := origin
+var director: Node
+var rig := Rig.new()
+var board := Bridge.new()
+var voice := AudioStreamPlayer.new()
+var _elapsed_ticks := 0.0
+var _active := false
+var _last_target := Vector2.INF
+var _shock := Node2D.new()
+var _zap := BoltZap.new()
+var _zap_profile: Dictionary
+var _sprite_was_visible := true
+
+func configure_trial(_value: String, host: Node) -> void:
+	director = host
+	if host.game.diagnostic_mode=="trial_shuo_bolt": intent = Rig.MOVE_BOLT
+	configure_stage(6)
+
+func _ready() -> void:
+	animation_player.stop()
+	animation_player.active = false
+	rush_timer.stop()
+	sprite_2d.hide()
+	health_bar.hide()
+	add_to_group("trial_enemy")
+	health_max_value = 5800.0
+	boss_current_health = health_max_value
+	health_bar.init_health(health_max_value)
+	add_child(board)
+	board.attach(director.game,self)
+	add_child(rig)
+	rig.begin(Rig.IDLE)
+	voice.volume_db = -6
+	AudioManager.configure_sfx(voice)
+	add_child(voice)
+	# The terrain renderer is suspended on this bridge. Reuse its electric
+	# skeleton in world space without re-enabling terrain or its hazards.
+	_shock.top_level = true
+	_shock.z_index = 11
+	_shock.hide()
+	add_child(_shock)
+	_shock.global_transform = Transform2D.IDENTITY
+	_zap_profile = _zap.profile(player)
+	_shock.draw.connect(_draw_shock)
+	_active = true
+	_layout_pose()
+	reset_physics_interpolation()
+
+func close_arena(restore_world := true) -> void:
+	if not _active: return
+	_active = false
+	set_physics_process(false)
+	voice.stop()
+	_clear_shock()
+	board.detach(restore_world)
+	rig.hide()
+	remove_from_group("EnemyGroup")
+	remove_from_group("trial_enemy")
+	collision_shape_2d.set_deferred("disabled",true)
+
+func _exit_tree() -> void:
+	if _active and is_instance_valid(board) and board.is_inside_tree(): close_arena(false)
+	super._exit_tree()
+
+func _process(_delta: float) -> void:
+	# All animation advances on the same clock as strike tests.
+	pass
+
+func _apply_phase2_outline() -> void:
+	# The 50% threshold changes the entire costume, with its own animation.
+	pass
+
+func _on_rush_timer_timeout() -> void:
+	pass
+
+func is_control_immune() -> bool:
+	# The bridge cannot be displaced by the standard terrain and bind effects.
+	return true
+
+func exposed() -> bool:
+	return stance == Stance.WEAK
+
+func vulnerable() -> bool:
+	return _active and not is_dying and director.active_fight()
+
+func meter() -> float:
+	if exposed(): return float(EXPOSED-stance_tick)/EXPOSED
+	if stance==Stance.BUCKLE: return 1.0
+	return float(streak)/BREAK_HITS
+
+func meter_text() -> String:
+	match stance:
+		Stance.BUCKLE: return L10n.text("破防")
+		Stance.WEAK: return L10n.text("虚弱 %.1f 秒") % (ceilf((EXPOSED-stance_tick)/6.0)*.1)
+		Stance.RISE: return L10n.text("起身")
+		Stance.DEFEAT: return L10n.text("击破")
+	if stable_left>0: return L10n.text("稳身 %.1f 秒") % (ceilf(stable_left/6.0)*.1)
+	return L10n.text("连击 %d/%d") % [streak,BREAK_HITS]
+
+func action_name() -> String:
+	if stance!=Stance.FIGHT: return ""
+	if rig.has_opening(): return L10n.text("收招")
+	return L10n.text(ACTIONS[rig.ability])
+
+func apply_hit(data: Dictionary) -> void:
+	if not vulnerable() or float(data.get("damage",0))<=0.0: return
+	var direct: bool = not DamageText.is_status_hit(data) and not data.get("damage_is_final",false)
+	var ranged := String(data.get("effect","")) in ["aws","gun","drone"] or feet.distance_to(board.player_on_bridge())>86.0
+	var rate := (WEAK_RANGED_RATE if ranged else WEAK_RATE) if exposed() else (RANGED_RATE if ranged else NORMAL_RATE)
+	var hit := data.duplicate()
+	hit.damage = float(data.damage)*rate
+	# Base Boss handles crits, life steal and death once. Never mutate a shared attack.
+	super.apply_hit(hit)
+	if is_dying: return
+	health_bar.hide()
+	if not direct or stable_left>0 or stance!=Stance.FIGHT: return
+	streak = mini(streak+1,BREAK_HITS)
+	decay_in = COMBO_GRACE
+	if streak==BREAK_HITS and rig.ability!=Rig.AWAKEN: _fall()
+
+func play_hit_feedback(dir: Vector2, impact: bool=true, _hitstop: bool=true) -> void:
+	if not impact: return
+	rig.damage_flash = 3
+	rig.queue_redraw()
+	var now := Time.get_ticks_msec()
+	if now-_last_particle_msec<66: return
+	_last_particle_msec = now
+	var fx := preload("res://script/combat_feedback.gd").find(self)
+	if fx: fx.hit(global_position,dir,exposed())
+
+func _fall() -> void:
+	intent = -1
+	breaks += 1
+	streak = 0
+	decay_in = 0
+	stance = Stance.BUCKLE
+	stance_tick = 0
+	origin = feet
+	rig.break_stance()
+	voice.stop()
+	board.impact(2.2)
+	if DisplayServer.get_name()!="headless": AudioManager.play_enemy_hurt(&"steel")
+	_layout_pose()
+
+func start_defeat_sequence() -> void:
+	if is_dying: return
+	is_dying = true
+	remove_from_group("EnemyGroup")
+	collision_shape_2d.set_deferred("disabled",true)
+	voice.stop()
+	stance = Stance.DEFEAT
+	stance_tick = 0
+	origin = feet
+	if rig.stagger_frame<0: rig.break_stance()
+	rig.damage_flash = 5
+	board.impact(2.5)
+	_layout_pose()
+
+func _layout_pose() -> void:
+	global_position = board.to_world(feet)
+	rig.position = Bridge.FOOT - Vector2(side*rig.root_x()*Bridge.UNIT,0)
+	rig.scale = Vector2(side,1)*Bridge.UNIT
+	rig.z_index = 3 if feet.y<=board.player_on_bridge().y+6 else 5
+	rig.queue_redraw()
+
+func _cast(move: int) -> void:
+	rig.stride = 0
+	rig.begin(move)
+	_spent_cue = -1
+	_last_target = Vector2.INF
+	last_cast = move
+	intent = -1
+	if DisplayServer.get_name()!="headless":
+		voice.stream = SFX[move]
+		voice.pitch_scale = 1.0 if rig.is_bolt() else rig.tempo() # Bolt audio was time-compressed offline.
+		voice.play()
+
+func _choose(p: Vector2) -> int:
+	var order: Array = ROUTE[phase]
+	var move: int = order[sequence%order.size()]
+	var far_cut := Rig.RIFT if phase else Rig.MOVE_SCAR
+	# Punish long retreats with a lunging cut. Commit to the choice for the
+	# whole approach. No rerolling or flickering between tells on the boundary.
+	if sequence>0 and absf(p.x-feet.x)>116 and move in Rig.SWEEPS and last_cast!=far_cut:
+		return far_cut
+	if move==last_cast and move==far_cut:
+		return Rig.TWINS if phase else Rig.MOVE_TIDE
+	return move
+
+func _approach(p: Vector2) -> void:
+	if not phase and boss_current_health<=health_max_value*.5:
+		phase = 1
+		sequence = 0
+		rest = 0
+		rig.storm = true
+		origin = feet
+		side = -1 if p.x<feet.x else 1
+		_cast(Rig.AWAKEN)
+		return
+	if rest>0:
+		rest -= 1
+		rig.stride = 0
+		return
+	if intent<0: intent = _choose(p)
+	var move := intent
+	if absf(p.x-feet.x)>1.0: side = -1 if p.x<feet.x else 1
+	var room: float = side*CLEARANCE[move]
+	var gap: float = REACH[move]
+	if move in Rig.CUTS:
+		# A point-blank draw cut should not first retreat a hundred pixels.
+		gap = clampf(absf(p.x-feet.x),20.0,gap)
+	elif move in Rig.SWEEPS:
+		gap = clampf(absf(p.x-feet.x),32.0,gap)
+	var target := Vector2(clampf(p.x-side*gap,16+maxf(0,room),304+minf(0,room)),p.y)
+	var speed: float = PURSUIT[phase]
+	if feet.distance_to(target)>speed+1.0:
+		rig.stride += 1
+		feet = feet.move_toward(target,speed)
+		origin = feet
+		return
+	feet = target
+	origin = target
+	sequence += 1
+	_cast(move)
+
+func _pursue_between_cuts(p: Vector2, arrow: bool) -> void:
+	# Turn from the planted foot, not the original start of the animation.
+	# Keep space for the rest of the root motion before choosing a direction.
+	var root := rig.root_x()
+	var planted := origin+Vector2(side*root,0)
+	var travel: float = -CLEARANCE[rig.ability]-root
+	if not arrow and (p.x-planted.x)*side < -3.0:
+		var destination := planted.x-side*travel
+		if destination>=16.0 and destination<=304.0:
+			side = -side
+	var offset := side*travel
+	var step := 5.2 if phase else 4.1
+	planted.y = move_toward(planted.y,p.y,step)
+	var gap := (p.x-planted.x)*side
+	var desired := 103.0 if arrow else (91.0 if rig.ability in Rig.CUTS else 40.0)
+	if arrow or gap>desired:
+		planted.x = move_toward(planted.x,p.x-side*desired,1.9 if arrow else step)
+	planted.x = clampf(planted.x,16-minf(0,offset),304-maxf(0,offset))
+	origin = planted-Vector2(side*root,0)
+
+func _attack(p: Vector2) -> void:
+	if rig.ended:
+		origin = feet
+		rig.begin(Rig.IDLE)
+		rest = 0 if phase else 2
+		if streak>=BREAK_HITS: _fall()
+		return
+	if rig.ability==Rig.AWAKEN: return
+	var arrow := rig.is_bolt()
+	if rig.tracking_group()>=0: _pursue_between_cuts(p,arrow)
+	feet = origin+Vector2(side*rig.root_x(),0)
+	var swing := rig._active_group()
+	if swing>=0 and swing!=_spent_cue:
+		_spent_cue = swing
+		if not arrow: board.impact(1.1 if rig.ability in Rig.CUTS else .55)
+	var blocked: bool = player.is_dash_invulnerable() or player.arsenal_shield_active
+	# A direct arrow can leave 0.45s of hurt immunity. Do not let it suppress
+	# the later control pulse, or use that pulse to bypass the damage timer.
+	if player.hurt_lock>0.0 and not rig.follows_arrow(swing): blocked = true
+	var target := (p-origin)*Vector2(side,1)
+	var raw := rig.try_hit(target,blocked,_last_target)
+	_last_target = target
+	if raw<=0: return
+	var discharge := arrow and swing==1
+	board.impact(1.65 if discharge else (.9 if arrow else 2.2))
+	if player.hurt_lock<=0.0:
+		player.receive_attack(raw if arrow else roundi(raw*MELEE_SCALE[phase]),self)
+	if discharge and _active and player.player_health>0:
+		player.apply_electric_stun(STUN_SECONDS)
+		if player.electric_stun_left>0 and not _shock.visible:
+			_sprite_was_visible = player.animated_sprite_2d.visible
+			player.animated_sprite_2d.hide()
+			_shock.show()
+			_shock.queue_redraw()
+
+func _draw_shock() -> void:
+	if _active and is_instance_valid(player) and player.electric_stun_left>0:
+		_zap.draw(_shock,player,_zap_profile,board.clock/60.0)
+
+func _clear_shock() -> void:
+	if not _shock.visible: return
+	_shock.hide()
+	if is_instance_valid(player):
+		player.electric_stun_left = 0
+		if is_instance_valid(player.animated_sprite_2d):
+			player.animated_sprite_2d.visible = _sprite_was_visible
+
+func _posture_tick() -> void:
+	stance_tick += 1
+	match stance:
+		Stance.BUCKLE:
+			rig.stagger_frame = stance_tick
+			if stance_tick==FALL:
+				stance = Stance.WEAK
+				stance_tick = 0
+		Stance.WEAK:
+			rig.stagger_frame = FALL+stance_tick
+			if stance_tick==EXPOSED:
+				stance = Stance.RISE
+				stance_tick = 0
+		Stance.RISE:
+			rig.stagger_frame = FALL+EXPOSED+stance_tick
+			if stance_tick==RECOVER:
+				stance = Stance.FIGHT
+				stable_left = STEADY
+				stance_tick = 0
+				rest = 3
+				rig.regain_stance()
+		Stance.DEFEAT:
+			rig.stagger_frame = mini(26,rig.stagger_frame+1)
+			rig.modulate.a = 1.0-smoothstep(18.0,43.0,float(stance_tick))
+			if stance_tick==44: boss_defeated.emit()
+
+func _tick() -> void:
+	rig.advance_one()
+	if stance!=Stance.FIGHT:
+		_posture_tick()
+	else:
+		if stable_left>0: stable_left -= 1
+		if decay_in>0: decay_in -= 1
+		elif streak>0 and rig.ability!=Rig.AWAKEN:
+			streak -= 1
+			decay_in = 10
+		var p := board.player_on_bridge()
+		if rig.ability==Rig.IDLE: _approach(p)
+		else: _attack(p)
+	if not _active: return # A lethal hit can close this arena synchronously.
+	if _shock.visible:
+		if player.electric_stun_left<=0: _clear_shock()
+		else: _shock.queue_redraw()
+	_layout_pose()
+	board.advance()
+
+func _physics_process(delta: float) -> void:
+	if not _active or not director.active_fight() or get_tree().paused: return
+	_elapsed_ticks += minf(.1,delta)*60.0
+	while _elapsed_ticks>=.99999 and _active:
+		_elapsed_ticks -= 1.0
+		_tick()

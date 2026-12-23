@@ -14,7 +14,8 @@ var _base_rotation: = 1.0
 
 func _ready() -> void :
 	_base_count = clampi(num_weapons, 1, MAX_WEAPONS)
-	_base_rotation = rotation_speed
+	_base_rotation = rotation_speed * 1.18
+	rotation_speed = rotation_for(card_level)
 	spawn_weapons()
 
 func spawn_weapons() -> void :
@@ -29,6 +30,16 @@ func spawn_weapons() -> void :
 		var book: = get_child(i) as Node2D
 		book.position = Vector2.RIGHT.rotated(TAU * i / num_weapons) * radius
 		book.setLevel(current_level, card_level)
+	queue_redraw()
+
+func _draw() -> void:
+	# These trails rotate with the ring. Only rebuild when the book count changes.
+	for i in num_weapons:
+		var end := TAU * i / num_weapons - 0.13
+		var start := end - minf(0.65, TAU * 0.58 / num_weapons)
+		draw_arc(Vector2.ZERO, radius, start, end, 8, Color(GamePalette.BOOK_TAN, 0.24), 4.0)
+		draw_arc(Vector2.ZERO, radius, lerpf(start, end, 0.3), end, 6, Color(GamePalette.WEATHER_SUN, 0.8), 1.6)
+		draw_arc(Vector2.ZERO, radius + 5.0, start - 0.05, lerpf(start, end, 0.36), 4, Color(GamePalette.BOOK_TAN, 0.56), 1.2)
 
 func _process(delta: float) -> void :
 	if not is_instance_valid(player):
@@ -39,6 +50,7 @@ func _process(delta: float) -> void :
 func start_unequipped() -> void:
 	card_level = 0
 	num_weapons = 0
+	queue_redraw()
 	set_process(false)
 	for book in get_children():
 		remove_child(book)

@@ -5,9 +5,10 @@ const HUD_LAYOUT := preload("res://script/boss_hud_layout.gd")
 signal completed(kind: String, passed: bool, settle: bool)
 const ENEMY: = preload("res://scenes/trial_enemy.tscn")
 const HORDE := preload("res://script/wooden_trial.gd")
-const TITLES := {"power": "力量试炼", "speed": "速度试炼", "wooden": "木头人挑战"}
+const TITLES := {"power": "力量试炼", "speed": "速度试炼", "wooden": "木头人挑战", "shuo": "月桥决斗"}
 enum TrialFlow{IDLE, INTRO, ACTIVE, RESULT, DONE}
 const RULES: = {
+	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n横扫会回身追击。红区锁定后再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n连续命中 24 次，趁虚弱的 2 秒近身猛攻。\n远射伤害较低，持续伤害不计连击。",
 	"wooden": "目标：原地抵挡 60 秒怪潮，活下来即通过。\n移动和冲刺锁定，自动攻击与装备效果保留。\n可点击左侧神兽技能治疗、清场或防御。\n每 20 秒增强一波，击杀仍会掉落补给。\n开始与重试都会补满生命，说明页不计时。",
 	"power": "目标：60 秒内击败重甲机械章鱼。\n它移动较慢、血量很高，会用激光锁定你。\n听到锁定音，留意红色瞄准线和准星。\n最后一段预警方向固定：横移或冲刺躲激光。\n说明页不计时，准备好后点击开始。\n卡片和已获得的神兽技能均可使用。", 
 	"speed": "目标：击败近身瞬移的巫刃术士。\n它瞬移到你身边后，0.5 秒内发起扇形斩击。\n红色预警期间按 Shift / DASH 冲刺避开。\n成功冲刺躲斩后，才有 1.5 秒反击窗口。\n屏障关闭时攻击无效，耐心等下一轮。\n本关不限总时间，卡片与神兽技能均可使用。"
@@ -37,6 +38,7 @@ var retry_button: Button
 var continue_button: Button
 var settle_button: Button
 var horde: Node2D
+var _duel_scene: PackedScene
 
 func _ready() -> void :
 	game = get_parent()
@@ -57,12 +59,16 @@ func begin(value: String) -> void :
 	if blocks_rewards() or not RULES.has(value):
 		return
 	kind = value
+	# Keep the large duel atlases off the title screen and early waves.
+	if kind == "shuo" and _duel_scene == null:
+		_duel_scene = load("res://shuo/encounter.tscn")
 	flow = TrialFlow.INTRO
 	elapsed = 0
 	game.spawner._rest_open = true
 	game.spawner.timer.stop()
 	game.spawner.get_node("Elite").stop()
 	game.spawner._clear_minions()
+	player.clear_jade_shield()
 	game.spawner_ui.hide()
 	_set_controls(false)
 	get_node("/root/AudioManager").play_game_bgm(game.spawner.stage)
@@ -85,8 +91,7 @@ func start_attempt() -> void :
 	game.clear_run_objects()
 	game.variety.clear_combat_effects()
 	player.player_health = player.max_player_health
-	player.health_bar.set_health(player.player_health)
-	player.hurt_lock = 0
+	player.full_heal()
 	player.reset_dash()
 	game.damage_flash.reset()
 	var mobile: = get_node("/root/MobileInput")
@@ -98,18 +103,19 @@ func start_attempt() -> void :
 		player.set_movement_locked(true)
 		horde.begin(game)
 	else:
-		enemy = ENEMY.instantiate()
+		enemy = _duel_scene.instantiate() if kind=="shuo" else ENEMY.instantiate()
 		enemy.configure_trial(kind, self)
 		enemy.set_player(player)
 		enemy.add_to_group("EnemyGroup")
 		enemy.boss_defeated.connect(_on_enemy_defeated.bind(_token))
 		game.add_child(enemy)
 		enemy.apply_difficulty_health(game.run_difficulty.health_scale)
-		var view: Rect2 = player.get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
-		var body: Sprite2D = enemy.sprite_2d
-		var margin: Vector2 = (body.get_rect().size * body.global_scale.abs() * 0.5 + Vector2(8, 8)).min(view.size * 0.49)
-		enemy.global_position = (player.global_position + Vector2(-115, -40)).clamp(view.position + margin, view.end - margin)
-		enemy.reset_physics_interpolation()
+		if kind != "shuo":
+			var view: Rect2 = player.get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
+			var body: Sprite2D = enemy.sprite_2d
+			var margin: Vector2 = (body.get_rect().size * body.global_scale.abs() * 0.5 + Vector2(8, 8)).min(view.size * 0.49)
+			enemy.global_position = (player.global_position + Vector2(-115, -40)).clamp(view.position + margin, view.end - margin)
+			enemy.reset_physics_interpolation()
 	get_node("/root/AudioManager").play_boss_bgm(4 if kind == "power" else 5)
 	get_tree().paused = false
 	_set_controls(kind != "wooden")
@@ -157,6 +163,7 @@ func _finish(passed: bool, reason: String) -> void :
 	_passed = passed
 	_token += 1
 	_cleanup_enemy()
+	player.clear_jade_shield()
 	_hud.hide()
 	_set_controls(false)
 	get_node("/root/AudioManager").play_game_bgm(game.spawner.stage)
@@ -165,7 +172,9 @@ func _finish(passed: bool, reason: String) -> void :
 	if passed and kind == "speed":
 		body = L10n.text("成功抓住冲刺反击的时机，击败巫刃术士！\n接下来是木头人挑战：原地抵挡 60 秒怪潮。\n保留全部装备与神兽技能，准备好后继续。")
 	if passed and kind == "wooden":
-		body = L10n.text("成功抵挡 60 秒怪潮！\n移动与冲刺已恢复，木头人挑战通过。\n可通关结算，或进入自由试炼。")
+		body = L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n连续命中 24 次，让朔陷入 2 秒虚弱。")
+	if passed and kind=="shuo":
+		body = L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。") % elapsed
 	_show_modal(name_text + (L10n.text(" · 通过") if passed else L10n.text(" · 未通过")), body)
 	if not passed:
 		retry_button = _button(L10n.text("重试试炼"), start_attempt)
@@ -173,6 +182,8 @@ func _finish(passed: bool, reason: String) -> void :
 		continue_button = _button(L10n.text("继续休整") if passed else L10n.text("放弃本次试炼 · 继续主线"), _continue.bind(false))
 	elif kind == "speed":
 		continue_button = _button(L10n.text("进入木头人挑战") if passed else L10n.text("放弃本次试炼 · 进入木头人挑战"), _continue.bind(false))
+	elif kind=="wooden" and passed:
+		continue_button = _button(L10n.text("进入月桥决斗"), _continue.bind(false))
 	else:
 		continue_button = _button(L10n.text("进入自由试炼") if passed else L10n.text("放弃本次试炼 · 进入自由试炼"), _continue.bind(false))
 		settle_button = _button(L10n.text("通关结算") if passed else L10n.text("放弃本次试炼 · 通关结算"), _continue.bind(true))
@@ -194,10 +205,11 @@ func _continue(settle: bool) -> void :
 	_set_controls(true)
 	completed.emit(kind, _passed, settle)
 
-func _cleanup_enemy() -> void :
+func _cleanup_enemy(restore_world := true) -> void :
 	player.set_movement_locked(false)
 	if is_instance_valid(horde): horde.stop()
 	if is_instance_valid(enemy):
+		if enemy.has_method("close_arena"): enemy.close_arena(restore_world)
 		enemy.remove_from_group("EnemyGroup")
 		enemy.remove_from_group("trial_enemy")
 		enemy.set_physics_process(false)
@@ -210,7 +222,7 @@ func _cleanup_enemy() -> void :
 func reset() -> void :
 	flow = TrialFlow.IDLE
 	_token += 1
-	_cleanup_enemy()
+	_cleanup_enemy(false)
 	_modal.hide()
 	_hud.hide()
 
@@ -293,8 +305,13 @@ func _show_modal(title: String, body: String) -> void :
 		child.queue_free()
 	_title.text = title
 	_body.text = body
-	var icons := {"power": "clockwork_octopus", "speed": "blink_wizard", "wooden": "wooden_dummy"}
-	_icon.texture = load("res://assest/sprites/trials/%s.svg" % icons[kind])
+	var icons := {
+		"power": "res://rogge_art/pixel-bosses/trials/clockwork_octopus.png",
+		"speed": "res://rogge_art/pixel-bosses/trials/blink_wizard.png",
+		"wooden": "res://assest/sprites/trials/wooden_dummy.svg",
+		"shuo": "res://shuo/art/crest.png",
+	}
+	_icon.texture = load(icons[kind])
 	_modal.show()
 
 func _button(text_value: String, callback: Callable) -> Button:
@@ -339,6 +356,7 @@ func refresh_language() -> void:
 		_title.text=L10n.text(TITLES[kind])+(L10n.text(" · 通过") if _passed else L10n.text(" · 未通过"))
 		if _passed:
 			if kind=="speed": _body.text=L10n.text("成功抓住冲刺反击的时机，击败巫刃术士！\n接下来是木头人挑战：原地抵挡 60 秒怪潮。\n保留全部装备与神兽技能，准备好后继续。")
-			elif kind=="wooden": _body.text=L10n.text("成功抵挡 60 秒怪潮！\n移动与冲刺已恢复，木头人挑战通过。\n可通关结算，或进入自由试炼。")
+			elif kind=="wooden": _body.text=L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n连续命中 24 次，让朔陷入 2 秒虚弱。")
+			elif kind=="shuo": _body.text=L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。")%elapsed
 			else: _body.text=L10n.text("成功击败试炼敌人！\n用时 %.1f 秒。\n继续后进入休整区，保留当前全部构筑。")%elapsed
 		else: _body.text=L10n.text(_result_reason)+L10n.text("\n卡片与神兽技能会保留。\n重试会回复生命，并重置冲刺。\n也可以放弃本次试炼，按下方选项继续。")

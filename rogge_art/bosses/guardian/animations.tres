@@ -1,85 +1,85 @@
 [gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" path="res://rogge_art/bosses/guardian/poses.png" id="T0"]
+[ext_resource type="Texture2D" path="res://rogge_art/pixel-bosses/guardian/poses.png" id="T0"]
 
 [sub_resource type="AtlasTexture" id="f0_0"]
 atlas = ExtResource("T0")
-region = Rect2(0, 0, 144, 144)
+region = Rect2(0, 0, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_1"]
 atlas = ExtResource("T0")
-region = Rect2(144, 0, 144, 144)
+region = Rect2(46, 0, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_2"]
 atlas = ExtResource("T0")
-region = Rect2(288, 0, 144, 144)
+region = Rect2(92, 0, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_3"]
 atlas = ExtResource("T0")
-region = Rect2(432, 0, 144, 144)
+region = Rect2(138, 0, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_4"]
 atlas = ExtResource("T0")
-region = Rect2(0, 144, 144, 144)
+region = Rect2(0, 46, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_5"]
 atlas = ExtResource("T0")
-region = Rect2(144, 144, 144, 144)
+region = Rect2(46, 46, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_6"]
 atlas = ExtResource("T0")
-region = Rect2(288, 144, 144, 144)
+region = Rect2(92, 46, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_7"]
 atlas = ExtResource("T0")
-region = Rect2(432, 144, 144, 144)
+region = Rect2(138, 46, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_8"]
 atlas = ExtResource("T0")
-region = Rect2(0, 288, 144, 144)
+region = Rect2(0, 92, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_9"]
 atlas = ExtResource("T0")
-region = Rect2(144, 288, 144, 144)
+region = Rect2(46, 92, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_10"]
 atlas = ExtResource("T0")
-region = Rect2(288, 288, 144, 144)
+region = Rect2(92, 92, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_11"]
 atlas = ExtResource("T0")
-region = Rect2(432, 288, 144, 144)
+region = Rect2(138, 92, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_12"]
 atlas = ExtResource("T0")
-region = Rect2(0, 432, 144, 144)
+region = Rect2(0, 138, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_13"]
 atlas = ExtResource("T0")
-region = Rect2(144, 432, 144, 144)
+region = Rect2(46, 138, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_14"]
 atlas = ExtResource("T0")
-region = Rect2(288, 432, 144, 144)
+region = Rect2(92, 138, 46, 46)
 filter_clip = true
 
 [sub_resource type="AtlasTexture" id="f0_15"]
 atlas = ExtResource("T0")
-region = Rect2(432, 432, 144, 144)
+region = Rect2(138, 138, 46, 46)
 filter_clip = true
 
 [resource]

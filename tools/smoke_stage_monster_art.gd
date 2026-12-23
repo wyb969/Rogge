@@ -59,7 +59,23 @@ func _run() -> void:
 			ids[id] = true
 		expect(ids.size() == 10 and series.min() == 1 and series.max() == 10, "all ten species mapped")
 	expect(art.SHEETS.size() == 8, "eight playable families including vegetables")
-	for sheet in art.SHEETS: expect(sheet.get_size() == Vector2(640,320), "200 cells per family")
+	for sheet in art.SHEETS:
+		expect(sheet.get_size() == Vector2(640,320), "200 cells per family")
+		expect(sheet.resource_path.begins_with("res://rogge_art/pixel-monsters/"), "use finished art")
+		var pixels: Image = sheet.get_image()
+		if pixels == null and DisplayServer.get_name() == "headless": continue
+		var swatches := {}
+		for row in 10:
+			for pose in 20:
+				var tile := pixels.get_region(Rect2i(pose*32,row*32,32,32))
+				expect(tile.get_used_rect().size != Vector2i.ZERO, "empty animation cell")
+		for y in pixels.get_height():
+			for x in pixels.get_width():
+				var value := pixels.get_pixel(x,y)
+				if value.a > 0: swatches[value] = true
+		expect(swatches.size() <= 24 and swatches.size() > 1, "unintended intermediate colors")
+		for color: Color in swatches:
+			expect(color.a == 1.0, "softened pixel edge")
 	var floor_art := preload("res://script/painted_ui.gd")
 	var floor_node: Node = game.get_node("InfiniteBackground")
 	for stage in [1,2,3,4,5,6]:
@@ -90,6 +106,7 @@ func _run() -> void:
 	expect(not corpse.visible, "defeat image returned to pool")
 	game.queue_free()
 	await process_frame
+	Input.set_custom_mouse_cursor(null)
 	if failures.is_empty():
 		print("PASS stage monster art: 80 species, two painted floors, attack/hurt/defeat, six stages, elite UVs, four walk poses, dinosaur and zoo facing, slowed and blocked travel")
 	else:

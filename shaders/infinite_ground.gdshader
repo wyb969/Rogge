@@ -1,8 +1,10 @@
 shader_type canvas_item;
 
 uniform sampler2D painted_ground : source_color, filter_nearest, repeat_disable;
+uniform bool moss_floor = true;
 // First and last texel centers within the tileable interior of the painting.
 uniform vec4 painted_region_px = vec4(38.0, 60.0, 860.0, 530.0);
+uniform vec3 paint_mean = vec3(0.253, 0.324, 0.253);
 uniform sampler2D ground_tex : source_color, filter_nearest, repeat_disable;
 uniform vec2 atlas_tex_size = vec2(128.0, 240.0);
 uniform vec2 tile_pixel_size = vec2(16.0, 16.0);
@@ -69,19 +71,30 @@ void fragment() {
 	// Narrow value range: scenery keeps texture without competing with actors.
 	vec3 placed = tint.rgb * (ground_values.x + luma * ground_values.y);
 	vec3 graded = mix(multiplied, placed, clamp(grade, 0.0, 1.0));
-	// Reflect each axis at the center of its edge texel. Both sides of a join
-	// sample the same pixel, including at four-way corners and negative world positions.
 	vec2 span = painted_region_px.zw - painted_region_px.xy;
 	vec2 phase = v_world * 1.8 / span + 0.5; // Original art density: 900 texels / 500 world units.
-	vec2 mirrored = 1.0 - abs(mod(phase, 2.0) - 1.0);
-	vec2 pixel = painted_region_px.xy + mirrored * span + 0.5;
+	vec2 local_px;
+	float detail = 1.0;
+	if (moss_floor) {
+		// Keep grass upright. Fade only the paint at each join so mirrored
+		// plants and four-way rosettes never appear in the undergrowth.
+		local_px = fract(phase) * span;
+		vec2 edge = min(local_px, span - local_px);
+		detail = smoothstep(0.0, 72.0, min(edge.x, edge.y));
+	} else {
+		// Stone joints meet at the center of the same texel on either side.
+		local_px = (1.0 - abs(mod(phase, 2.0) - 1.0)) * span;
+	}
+	vec2 pixel = painted_region_px.xy + local_px + 0.5;
 	vec3 painted = texture(painted_ground, pixel / vec2(textureSize(painted_ground, 0))).rgb;
-	graded = mix(graded, painted * 0.76 + tint.rgb * 0.24, 0.88);
+	// Bring out the brushwork around the measured mean of each crop.
+	// Keep the original stage pigment visible through both paintings.
+	graded = mix(graded, paint_mean, 0.48) + detail * clamp((painted - paint_mean) * 1.55, vec3(-0.072), vec3(0.075));
 	if (snow_cover > 0.0) {
 		float grain = hash21(floor(v_world / 3.0));
 		float drift = 0.5 + 0.5 * sin(v_world.x * 0.013 + sin(v_world.y * 0.017));
 		vec3 snow = snow_tint.rgb * (0.93 + grain * 0.04 + luma * 0.03);
-		graded = mix(graded, snow, snow_cover * (0.85 + drift * 0.12));
+		graded = mix(graded, snow, snow_cover * (0.79 + drift * 0.16));
 	}
 	if (ice_cover > 0.0) {
 		float grain = hash21(floor(v_world / 4.0));
@@ -95,7 +108,7 @@ void fragment() {
 		float sky_glint = 1.0-smoothstep(0.1,1.2,dot(sky,sky));
 		vec3 ice = ice_tint.rgb*(0.76+grain*0.018);
 		ice += ice_reflection_tint.rgb*0.28*(specular+sky_glint*0.28)*ice_gloss_strength;
-		graded = mix(graded, ice, ice_cover*0.94);
+		graded = mix(graded, ice, ice_cover*0.88);
 	}
 	vec3 light = clamp(ambient_light, vec3(0.0), vec3(1.0));
 	if (sun_strength > 0.0) {
@@ -104,8 +117,10 @@ void fragment() {
 		light = clamp(light + vec3(0.9, 0.8, 0.55) * sun_strength * rays, vec3(0.0), vec3(1.0));
 	}
 	if (cloud_strength > 0.0) {
-		float cloud = 0.5 + 0.5 * sin(dot(v_world, vec2(0.004, 0.002)) + environment_time * 0.06);
-		light *= 1.0 - cloud_strength * cloud * 0.08;
+		// Two crossed, slow swells break up broad patches of shade.
+		float wave = sin(dot(v_world, vec2(0.013, 0.008)) + environment_time * 0.13);
+		float cloud = smoothstep(-1.0, 1.15, wave + sin(dot(v_world, vec2(-0.017, 0.019)) - environment_time * 0.16));
+		light *= 1.0 - cloud_strength * cloud * 0.22;
 	}
 	if (vignette > 0.0) {
 		vec2 centered = (SCREEN_UV - vec2(0.5)) * vec2(1.15, 1.0);

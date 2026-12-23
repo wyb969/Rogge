@@ -117,7 +117,7 @@ func begin_attack() -> void :
 		_prepare_dive(player.global_position)
 	pattern_index += 1
 	_attack_hit = false
-	state = State.WARN
+	_start_warning()
 	state_left = warning_seconds()
 	velocity = Vector2.ZERO
 	_update_attack_visual(true)

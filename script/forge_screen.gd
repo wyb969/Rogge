@@ -278,7 +278,9 @@ func _build() -> void:
 	inventory_scroll.add_child(deck)
 	board.move_child(feedback,-1)
 	_refresh(true)
-	if result_visible: feedback.move_target(_result_rect())
+	if working: feedback.move_target(_effect_rect(hearth))
+	elif result_visible: feedback.move_target(_effect_rect(result_plate))
+	else: feedback.cancel_fx()
 
 func _build_slot(parent: Control, rect: Rect2, index: int) -> void:
 	var button := _btn(parent, rect, "", _select_slot.bind(index))
@@ -325,7 +327,7 @@ func _selection_changed(index: int) -> void:
 	if result_visible:
 		result_visible = false
 		result_tween.kill()
-		feedback.cancel_fx()
+	feedback.cancel_fx()
 	active_slot = index
 	message = ""
 	_refresh(false)
@@ -350,7 +352,7 @@ func _exchange(source: int, target: int) -> void:
 	_assign(source,_slot_uid(target))
 	_assign(target,moving)
 	_selection_changed(target)
-	feedback.card_cue(feedback.SEAT)
+	feedback.card_cue(feedback.SEAT,_effect_rect(slot_icons[target]))
 
 func _drop_group(group: Dictionary, target: int) -> void:
 	if working: return
@@ -359,7 +361,7 @@ func _drop_group(group: Dictionary, target: int) -> void:
 		if uid == current or (uid != main_uid and uid not in sub_uids):
 			_assign(target,uid)
 			_selection_changed(target)
-			if uid != current: feedback.card_cue(feedback.SEAT)
+			if uid != current: feedback.card_cue(feedback.SEAT,_effect_rect(slot_icons[target]))
 			return
 	# Every copy is already in a slot. Move the first one and swap any displaced card.
 	for index in 3:
@@ -374,7 +376,7 @@ func _pick(group: Dictionary) -> void:
 		if uid == current or (uid != main_uid and uid not in sub_uids):
 			_assign(active_slot,uid)
 			_selection_changed(active_slot)
-			if uid != current: feedback.card_cue(feedback.TAP)
+			if uid != current: feedback.card_cue(feedback.TAP,_effect_rect(slot_icons[active_slot]))
 			return
 	message = L10n.text("这张卡已在炉中。")
 	_refresh(false)
@@ -393,15 +395,16 @@ func _attempt() -> void:
 	working = true
 	message = ""
 	_refresh(false)
-	feedback.start_work()
+	feedback.start_work(_effect_rect(hearth))
 	work_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true)
-	work_tween.tween_method(_shake_hearth,0.0,1.5,1.5)
+	work_tween.tween_method(_shake_hearth,0.0,feedback.WORK_SECONDS,feedback.WORK_SECONDS)
 	work_tween.tween_callback(_resolve.bind(main_uid,offerings))
 
 func _shake_hearth(seconds: float) -> void:
 	# Three fast impacts with a damped tail. Only the furnace art moves.
-	var phase := fposmod(seconds-0.10,0.50)
-	var force := exp(-phase*13.0) if seconds >= 0.10 else 0.0
+	feedback.work_step(seconds)
+	var phase := fposmod(seconds-feedback.CONTACT,feedback.PERIOD)
+	var force := exp(-phase*13.0) if seconds >= feedback.CONTACT else 0.0
 	hearth.position = Vector2(2,2) + Vector2(roundf(sin(phase*78.0)*5.0*force),-roundf(4.0*force))
 	hearth.rotation = sin(phase*62.0)*0.035*force
 
@@ -412,6 +415,7 @@ func _resolve(uid: int, offerings: Array) -> void:
 	hearth.rotation = 0.0
 	var result: Dictionary = game.forge.attempt(uid,offerings)
 	if not result.get("ok",false):
+		feedback.cancel_fx()
 		message = L10n.text(str(result.get("reason","")))
 		_refresh(false)
 		return
@@ -421,7 +425,7 @@ func _resolve(uid: int, offerings: Array) -> void:
 	active_slot = 0
 	result_visible = true
 	_refresh(true)
-	feedback.reveal(result.outcome,_result_rect(),result.tier)
+	feedback.reveal(result.outcome,_effect_rect(result_plate),result.tier)
 	result_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true)
 	if result.outcome == "up":
 		var peak := 1.20 if int(result.tier) >= 3 else 1.12
@@ -430,18 +434,22 @@ func _resolve(uid: int, offerings: Array) -> void:
 		result_tween.tween_method(_scale_result_icon,peak,1.0,0.19).set_trans(Tween.TRANS_SINE)
 		result_tween.tween_interval(maxf(1.15,feedback.reveal_seconds(result.tier)+0.12)-0.32)
 	else:
-		result_tween.tween_interval(1.15)
+		var recoil := 0.80 if result.outcome == "down" else 1.07
+		result_tween.tween_method(_scale_result_icon,1.0,recoil,0.09)
+		result_tween.tween_method(_scale_result_icon,recoil,1.0,0.22).set_trans(Tween.TRANS_SINE)
+		result_tween.tween_interval(1.15-0.31)
 	result_tween.tween_callback(_end_reveal)
 
 func _scale_result_icon(factor: float) -> void:
 	result_icon.pivot_offset = result_icon.size * 0.5
 	result_icon.scale = Vector2.ONE * factor
 
-func _result_rect() -> Rect2:
-	var local_pos := feedback.get_global_transform().affine_inverse() * result_plate.global_position
-	return Rect2(local_pos,result_plate.size)
+func _effect_rect(target: Control) -> Rect2:
+	var local_pos := feedback.get_global_transform().affine_inverse() * target.global_position
+	return Rect2(local_pos,target.size)
 
 func _end_reveal() -> void:
+	feedback.cancel_fx()
 	result_visible = false
 	_refresh(false)
 
@@ -597,6 +605,7 @@ func _build_deck() -> void:
 		button.pivot_offset = Vector2(card_w*0.5,card_h)
 		button.rotation = deg_to_rad(t*4.5)
 		button.tooltip_text = ("Lv.%d" % group.level)+" "+_title(group.id)
+		if EQUIP[group.id].has("tip"): button.tooltip_text += "\n" + CodexData.summary(group.id)
 		# Keep the hit rectangle still while its visible face lifts toward the light.
 		var face := _panel(button,Rect2(Vector2.ZERO,button.size))
 		face.name = "CardFace"

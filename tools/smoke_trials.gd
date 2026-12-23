@@ -74,6 +74,13 @@ func _run() -> void :
 	player.dashing = true
 	actor._physics_process(0.16)
 	_expect(actor.trial_state == actor.TrialState.ACTIVE and player.player_health == hp, "dash immunity works against the laser")
+	var axis := Vector2.from_angle(angle)
+	var tip: Vector2 = actor._beam_origin + axis * actor.LASER_LENGTH
+	var outline: PackedVector2Array = actor.DANGER_ART.capsule_points(actor._beam_origin, tip, actor.LASER_HALF_WIDTH)
+	for point: Vector2 in [actor._beam_origin - axis * 13, tip + axis * 13]:
+		_expect(actor.attack_contains(point) and Geometry2D.is_point_in_polygon(point, outline), "laser art and damage both include the rounded caps")
+	for point: Vector2 in [actor._beam_origin - axis * 15, tip + axis * 15]:
+		_expect(not actor.attack_contains(point) and not Geometry2D.is_point_in_polygon(point, outline), "laser art and damage both stop at radius 14")
 	player.dashing = false
 	player.hurt_lock = 0
 	actor._physics_process(0.01)
@@ -92,7 +99,7 @@ func _run() -> void :
 	trials.continue_button.pressed.emit()
 	await process_frame
 	_expect(trials.results.power.passed and game.rest_hub.visible, "success records the result and continues through normal rest")
-	game.rest_hub._on_reward_pressed("max_hp")
+	game.rest_hub._buttons[0].pressed.emit()
 	game.rest_hub.next_button.pressed.emit()
 	await create_timer(1.25).timeout
 	_expect(game.spawner.stage == 5 and not paused, "strength interlude resumes stage five")
@@ -156,8 +163,18 @@ func _run() -> void :
 	trials.set_process(false)
 	trials.start_button.pressed.emit()
 	trials._process(60)
+	trials.continue_button.pressed.emit()
+	await process_frame
+	await process_frame
+	_expect(trials.kind=="shuo" and trials.flow==trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
+	trials.start_button.pressed.emit()
+	var duelist_1: Node = trials.enemy
+	duelist_1.set_physics_process(false)
+	duelist_1.apply_hit({"damage":1000000.0})
+	for frame in 44: duelist_1._physics_process(1.0/60.0)
+	_expect(trials._passed and trials.flow==trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
 	trials.settle_button.pressed.emit()
-	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed, "wooden survival can settle the real stage-six victory")
+	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed and result.trials.shuo.passed, "duel victory can settle the real stage-six victory")
 
 	await main._launch_run(&"beast_4")
 	game = main.game
@@ -214,7 +231,17 @@ func _run() -> void :
 		trials.start_button.pressed.emit()
 		trials._process(60)
 		trials.continue_button.pressed.emit()
-		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed, "wooden completion resumes the real free-trial arena with its settlement button")
+		await process_frame
+		await process_frame
+		_expect(trials.kind=="shuo" and trials.flow==trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
+		trials.start_button.pressed.emit()
+		var duelist_2: Node = trials.enemy
+		duelist_2.set_physics_process(false)
+		duelist_2.apply_hit({"damage":1000000.0})
+		for frame in 44: duelist_2._physics_process(1.0/60.0)
+		_expect(trials._passed and trials.flow==trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
+		trials.continue_button.pressed.emit()
+		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed and trials.results.shuo.passed, "duel completion resumes the real free-trial arena with its settlement button")
 	if failures.is_empty(): print("TRIALS OK: intro/viewport, real laser/audio, 60s deadline, retry/death/skip, 0.5s teleport slash, dash-only opening, retained powers, real progression and reset")
 	else:
 		for failure in failures: push_error(failure)

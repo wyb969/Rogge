@@ -33,6 +33,9 @@ func observed(id: String) -> Dictionary:
 	var p: Node = game.player
 	var level: int = game.equipment_panel.get_level(id)
 	match id:
+		"twin_fangs", "star_maul", "cloud_pike":
+			var stats: Dictionary = game.melee_weapons.stats_for(id,level)
+			return {"单次伤害":stats.damage,"攻击距离":stats.get("range",0),"作用半径":stats.get("radius",0),"触发间隔":stats.interval}
 		"thorn_whip", "rune_bolt", "pulse_aura":
 			var stats: Dictionary = game.arcane_weapons.stats_for(id,level)
 			var values := {}
@@ -74,7 +77,12 @@ func observed(id: String) -> Dictionary:
 		"lifesteal_up": return {"命中回复比例":p.lifesteal_percent_for(level)*p.total_healing_multiplier()*100,"固定回复":p.LIFESTEAL_FLAT*p.total_healing_multiplier(),"每次回复上限":p.effective_heal_amount(p.lifesteal_cap_for(level))}
 		"shield_up": return {"每杀护盾":p.shield_gain_for(level),"衰减等待":p.shield_idle_for(level),"每秒衰减":p.shield_decay_for(level)}
 		"critical_glasses": return {"暴击率":p.CRITICAL_GLASSES.chance_for(level)*100,"暴击伤害":p.CRITICAL_GLASSES.damage_multiplier_for(level)*100}
-		"left_fist", "right_fist": return {"左侧伤害":p.get_side_damage_multiplier(p.global_position+Vector2.LEFT)*100,"右侧伤害":p.get_side_damage_multiplier(p.global_position+Vector2.RIGHT)*100}
+		"left_fist", "right_fist":
+			var stats: Dictionary = game.dragon_fists.stats_for(id,game.dragon_fists.levels[id])
+			return {"单次伤害":stats.damage,"攻击距离":stats.range,"触发间隔":stats.interval}
+		"dragon_amp":
+			var stats: Dictionary = game.dragon_fists.stats_for(id,game.dragon_fists.levels[id])
+			return {"近战增伤":(p.melee_multiplier - 1.0) * 100,"触发间隔":stats.interval,"持续时间":stats.duration}
 		_:
 			var stats: Dictionary
 			if id == "wind_emblem": stats = game.variety.wind_stats(game.variety.wind_level)
@@ -119,11 +127,20 @@ func _run() -> void:
 	var regen: Dictionary = PREVIEW.build(game,"regen_up")
 	game._on_upgrade_selected("regen_up")
 	for row in regen.rows: expect(is_equal_approx(float(observed("regen_up")[row.label]),float(row.after)),"first growth combo and easy healing are reflected immediately")
+	var menu: Node = game.pause_menu
+	var panel: Node = game.equipment_panel
 	game._on_upgrade_selected("left_fist")
+	expect(not panel._slots.left_fist.combo_border.visible,"one fist has no combo border")
+	expect(menu._discovery_weight(panel,"right_fist") == 4, "missing fist is favored in a draft")
+	var right: Dictionary = menu.upgrade_pool.filter(func(e):return e.id=="right_fist")[0]
+	expect(menu._build_card_data(right).combo == "fists", "the second fist advertises the chain")
 	var fist: Dictionary = PREVIEW.build(game,"right_fist")
 	game._on_upgrade_selected("right_fist")
-	for row in fist.rows: expect(is_equal_approx(float(observed("right_fist")[row.label]),float(row.after)),"dual fists remove the real opposite-side penalty")
-	var menu: Node = game.pause_menu
+	for row in fist.rows: expect(is_equal_approx(float(observed("right_fist")[row.label]),float(row.after)),"paired damage and reach match the right glove")
+	var lhs: Control = panel._slots.left_fist.combo_border
+	var rhs: Control = panel._slots.right_fist.combo_border
+	expect(lhs.visible and rhs.visible and lhs.tint != rhs.tint and lhs.phase == rhs.phase, "paired glove borders share a phase but keep distinct colors")
+	expect(menu._build_card_data(right).combo == "", "upgrading the pair does not trigger it twice")
 	var chosen: Array = []
 	for entry in menu.upgrade_pool:
 		if entry.id in ["drone_up","bomb","freeze_up"]: chosen.append(entry)

@@ -1,0 +1,72 @@
+{
+  "version": "20261213-234146",
+  "source": "5ee0bcc8ac5441ad5f0bb3ae8fb4657702861ffb",
+  "build": 2698740,
+  "previous": 2698014,
+  "publish": "https://github.com/wyb969/PixelFishing/actions/runs/49129529383",
+  "verify": "https://github.com/wyb969/PixelFishing/actions/runs/49130113548",
+  "artifact": 16682847204,
+  "packed_suites": 75,
+  "shutdown_warnings_suites": 52,
+  "physical_phone": false,
+  "browser_playthrough": false,
+  "browser_note": "已下载公开版 PCK，在 Godot 4.7.2 中复测攻击、配乐、环境命中、锻造与游龙音频。线上 WASM 编译通过，本次未在浏览器或实体手机试玩。",
+  "ready": "completed",
+  "pending": {},
+  "channel": "ybwangrogger/rogue-white:html",
+  "upload_id": 20115514,
+  "live_pck_smoke": [
+    "smoke_attack_audio",
+    "smoke_adventure_music",
+    "smoke_terrain_audio",
+    "smoke_forge_juice",
+    "smoke_dragon_audio"
+  ],
+  "live_wasm_compile": true,
+  "offline_wasm_pck_sha256_match": true,
+  "live": {
+    "page": "https://ybwangrogger.itch.io/rogue-white",
+    "embed": "https://html.itch.zone/html/20115514-2698740/index.html?v=1797177007",
+    "build": 2698740,
+    "loader_sizes": {
+      "index.pck": 29089932,
+      "index.wasm": 39514754
+    },
+    "files": {
+      "index.html": {
+        "bytes": 3343,
+        "sha256": "83c74c878d412e42132111b63568d25b5f876ebfa6b5ba4895cc947fab0655ce"
+      },
+      "index.js": {
+        "bytes": 279815,
+        "sha256": "33c94cb3175f3333b82e2a3be5e8e86f77986f0aa2042b1631f6367a4e5bb6ba",
+        "matches_manifest": true
+      },
+      "index.wasm": {
+        "bytes": 39514754,
+        "sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0",
+        "matches_loader": true,
+        "matches_manifest": true
+      },
+      "index.pck": {
+        "bytes": 29089932,
+        "sha256": "3cd34b474bb9d1212d61ec4eb2f95c5617ae057948cb44781e1166a4ab6297f4",
+        "matches_loader": true,
+        "matches_manifest": true
+      },
+      "index.audio.worklet.js": {
+        "bytes": 7298,
+        "sha256": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
+        "matches_manifest": true
+      },
+      "index.audio.position.worklet.js": {
+        "bytes": 2973,
+        "sha256": "be33985bc7160d6bf9646f259cd86b259cd67b02ccb297ee5c44f8ac84327bc8",
+        "matches_manifest": true
+      }
+    },
+    "checked_utc": "2026-12-13T15:50:18.643352+00:00",
+    "status": "match",
+    "expected_source": "web-manifest.json"
+  }
+}

@@ -104,6 +104,8 @@ func _physics_process(delta: float) -> void:
 func _deal_damage(actor: Node2D, amount: float) -> void:
 	if is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_in_group("EnemyGroup"):
 		if not actor.has_method("vulnerable") or actor.vulnerable():
+			_fx.sever(actor.global_position)
+			AudioManager.attacks.cast("ghost_dash")
 			actor.apply_hit({"damage": amount, "from_status": true, "source": self})
 
 func _release(mark: Dictionary) -> void:

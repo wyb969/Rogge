@@ -2,6 +2,8 @@ class_name CodexData
 extends RefCounted
 
 const QUALITY := preload("res://script/card_quality_style.gd")
+const AVAILABILITY := preload("res://script/card_availability.gd")
+const FORGE := preload("res://script/forge_stats.gd")
 const EQUIPMENT = preload("res://script/equipment_panel.gd")
 const PREVIEW = preload("res://script/card_preview.gd")
 const POWERS = preload("res://script/beast_powers.gd")
@@ -29,12 +31,16 @@ const CARDS = {
 		"detail": "每次升级增加二十点基础移动速度，并受当前移速倍率影响。它不改变冲刺方向规则。与拾取、回复组成生机组合。"
 	},
 	"left_fist": {
-		"summary": "强化左侧攻击；双拳一起装备更强。",
-		"detail": "强化玩家左侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。"
+		"summary": "青拳快打，配右拳打出十二连击。",
+		"detail": EQUIPMENT.EQUIP_DEFS.left_fist.tip
 	},
 	"right_fist": {
-		"summary": "强化右侧攻击；双拳一起装备更强。",
-		"detail": "强化玩家右侧的直接伤害。只装备单侧时另一侧有伤害惩罚；左右拳同时装备后取消该惩罚。升级对比会体现当前双持状态。"
+		"summary": "橙拳震退，配左拳打出十二连击。",
+		"detail": EQUIPMENT.EQUIP_DEFS.right_fist.tip
+	},
+	"dragon_amp": {
+		"summary": "战曲响起，游龙绕身时增伤升至50%。",
+		"detail": EQUIPMENT.EQUIP_DEFS.dragon_amp.tip
 	},
 	"drone_up": {
 		"summary": "无人机自动发射激光支援。",
@@ -57,8 +63,8 @@ const CARDS = {
 		"detail": "符合条件的直接命中会回复生命，包含比例、固定回复和单次上限。持续伤害不触发吸血，低于门槛的伤害也不触发。"
 	},
 	"shield_up": {
-		"summary": "击杀积累护盾，停手后逐渐衰减。",
-		"detail": "每次击杀增加护盾，停止积累一段时间后逐渐衰减。升级增加每杀护盾并改善衰减等待和速度。它与神兽减伤、军械无敌护盾是不同效果。"
+		"summary": "击杀叠盾，逐渐衰减，换关清零。",
+		"detail": "击杀叠加护盾，受伤时先扣盾。护盾从零开始时有短暂保护，连杀不会延长。之后每秒损失当前护盾的 5%，最低衰减量随等级降低。黄条从右向左填满。满条时发光，超出的护盾仍能抵挡伤害。换关或重试时清空护盾，保留玉佩。"
 	},
 	"monster_necklace": {
 		"summary": "击杀掉落回血球，拾取后治疗。",
@@ -145,6 +151,18 @@ const CARDS = {
 	"light_thorn": {
 		"summary": "甩出红色光鞭，鞭身扫到敌人时造成伤害。",
 		"detail": "光鞭朝附近敌人挥动。鞭梢滞后于握柄，每次出手的弧度和节奏都会变化。一次挥击可击中多个敌人，同一敌人只受一次伤害。升级增加伤害和鞭长，挥鞭更快，两鞭之间的间隔也更短。"
+	},
+	"twin_fangs": {
+		"summary": "贴身连中两刀，第三刀旋斩四周。",
+		"detail": EQUIPMENT.EQUIP_DEFS.twin_fangs.tip
+	},
+	"star_maul": {
+		"summary": "蓄力砸向固定落点，震退敌群。",
+		"detail": EQUIPMENT.EQUIP_DEFS.star_maul.tip
+	},
+	"cloud_pike": {
+		"summary": "直线贯穿，枪尖伤害翻倍。",
+		"detail": EQUIPMENT.EQUIP_DEFS.cloud_pike.tip
 	},
 	"thorn_whip": {
 		"summary": "自动瞄准，以近身鞭击横扫敌群。",
@@ -236,7 +254,7 @@ const EXTRA = [
 		"id": "dino",
 		"category": 2,
 		"title": "狂奔巨蜥",
-		"icon": "res://rogge_art/bosses/lizard/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/lizard/poses.png",
 		"detail": "第一关首领以追踪蓄力和冲锋压迫玩家。预警锁定后横向闪避，在冲锋后的硬直反击；二阶段要注意连续冲锋。",
 		"frames": 4
 	},
@@ -244,7 +262,7 @@ const EXTRA = [
 		"id": "knight",
 		"category": 2,
 		"title": "钢铁骑士",
-		"icon": "res://rogge_art/bosses/knight/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/knight/poses.png",
 		"detail": "第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。",
 		"frames": 4
 	},
@@ -252,7 +270,7 @@ const EXTRA = [
 		"id": "tide",
 		"category": 2,
 		"title": "潮汐巨象",
-		"icon": "res://rogge_art/bosses/tide/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/tide/poses.png",
 		"detail": "水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。",
 		"frames": 4
 	},
@@ -260,7 +278,7 @@ const EXTRA = [
 		"id": "thunder",
 		"category": 2,
 		"title": "雷鬃狮王",
-		"icon": "res://rogge_art/bosses/thunder/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/thunder/poses.png",
 		"detail": "雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。",
 		"frames": 4
 	},
@@ -268,7 +286,7 @@ const EXTRA = [
 		"id": "gale",
 		"category": 2,
 		"title": "苍风双隼",
-		"icon": "res://rogge_art/bosses/wind-ranged/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/wind-ranged/poses.png",
 		"detail": "风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。",
 		"frames": 4
 	},
@@ -276,7 +294,7 @@ const EXTRA = [
 		"id": "aegis",
 		"category": 2,
 		"title": "熔岩玄龟",
-		"icon": "res://rogge_art/bosses/aegis/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/aegis/poses.png",
 		"detail": "防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。",
 		"frames": 4
 	},
@@ -284,7 +302,7 @@ const EXTRA = [
 		"id": "treasure",
 		"category": 2,
 		"title": "宝藏守卫",
-		"icon": "res://rogge_art/bosses/guardian/poses.png",
+		"icon": "res://rogge_art/pixel-bosses/guardian/poses.png",
 		"detail": "中途出现的精英奖励敌人，生命较多，会预警后重击周围。击败后获得老虎机奖励：随机一张卡通常升两级，少量情况升三级或一级。",
 		"frames": 4
 	},
@@ -292,14 +310,14 @@ const EXTRA = [
 		"id": "trial_power",
 		"category": 3,
 		"title": "力量试炼",
-		"icon": "res://assest/sprites/trials/clockwork_octopus.svg",
+		"icon": "res://rogge_art/pixel-bosses/trials/clockwork_octopus.png",
 		"trial": "power"
 	},
 	{
 		"id": "trial_speed",
 		"category": 3,
 		"title": "速度试炼",
-		"icon": "res://assest/sprites/trials/blink_wizard.svg",
+		"icon": "res://rogge_art/pixel-bosses/trials/blink_wizard.png",
 		"trial": "speed"
 	},
 	{
@@ -308,6 +326,13 @@ const EXTRA = [
 		"title": "木头人挑战",
 		"icon": "res://rogge_art/icons/skills-equipment/A057.png",
 		"trial": "wooden"
+	},
+	{
+		"id": "trial_shuo",
+		"category": 3,
+		"title": "月桥决斗",
+		"icon": "res://shuo/art/crest.png",
+		"trial": "shuo"
 	},
 	{
 		"id": "power_tide",
@@ -386,9 +411,17 @@ const EXTRA = [
 static func entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id in EQUIPMENT.EQUIP_DEFS:
+		if not AVAILABILITY.is_active(id): continue
 		var def: Dictionary = EQUIPMENT.EQUIP_DEFS[id]
 		result.append({"id":id,"category":0,"title":def.title,"icon":def.icon,"detail":CARDS[id].detail})
+	for group: String in EQUIPMENT.COMBOS.PAIRS:
+		var pair: Dictionary = EQUIPMENT.COMBOS.PAIRS[group]
+		if not pair.members.all(AVAILABILITY.is_active): continue
+		result.append({"id":"combo_"+group,"category":4,"title":pair.title,"icon":"equipment:"+pair.members[0],"detail":pair.hint})
 	for source in EXTRA:
+		if source.id.begins_with("combo_"):
+			var members := EQUIPMENT.COMBOS.members_for(source.id.trim_prefix("combo_"))
+			if not members.all(AVAILABILITY.is_active): continue
 		var entry: Dictionary = source.duplicate()
 		if entry.has("power"): entry.title = POWERS.TITLES[entry.power]
 		result.append(entry)
@@ -416,19 +449,34 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 		var inventory: Variant = game.get("forge") if is_instance_valid(game) else null
 		if not is_instance_valid(game) or (inventory != null and inventory.enabled):
 			body = quality_summary(entry.id)
-			if not is_instance_valid(game): return body
-			body += "\n\n" + inventory.card_preview(entry.id)
+			if not is_instance_valid(game):
+				var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
+				return body + ("\n\n" + combo if not combo.is_empty() else "")
+			if entry.id == "dragon_amp" and PREVIEW.rank_for(game,entry.id) >= FORGE.AMP_MAX_LEVEL:
+				return body + "\n" + L10n.text("战曲间隔已缩至12秒。")
+			if entry.id in FORGE.MELEE or entry.id == "dragon_amp":
+				body += "\n\n" + L10n.text("当前构筑 · 下一次升级") + "\n" + str(PREVIEW.build(game,entry.id).desc)
+			else:
+				var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
+				if not combo.is_empty(): body += "\n\n" + combo
+				body += "\n\n" + inventory.card_preview(entry.id)
 			return body
 		body += "\n\n" + (L10n.text("最高等级：%d") % cap if cap>0 else L10n.text("可继续升级，具体数值随当前构筑变化。"))
-		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap: body += "\n"+L10n.text("已达到最高等级")
+		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap:
+			body += "\n"+L10n.text("已达到最高等级")
+			if entry.id in FORGE.FISTS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
 		else: body += "\n\n"+L10n.text("当前构筑 · 下一次升级")+"\n"+str(PREVIEW.build(game,entry.id).desc)
 	return body
 
 static func quality_summary(id: String) -> String:
-	return summary(id) + "\nLv.9 · " + L10n.text(preload("res://script/forge_stats.gd").orange_text(id))
+	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") else summary(id)
+	if id == "dragon_amp": return info + "\n" + L10n.text(FORGE.AMP_FORGE_TIP)
+	return info + "\nLv.9 · " + L10n.text(FORGE.orange_text(id))
 
 static func summary(id: String) -> String:
-	return L10n.text(CARDS.get(id,{}).get("summary",""))
+	var line := L10n.text(CARDS.get(id,{}).get("summary",""))
+	# Keep the setup and payoff on separate lines in the short Chinese melee descriptions.
+	return line.replace("，", "，\n") if id in FORGE.MELEE else line
 
 static func compact_stats(rows: Array) -> String:
 	var lines := PackedStringArray()
@@ -438,9 +486,14 @@ static func compact_stats(rows: Array) -> String:
 		lines.append(L10n.text(row.label)+"\n[b]"+CardNumbers.value_pair(row.before,row.after,row.unit)+"[/b]")
 	return "\n".join(lines)
 
-const DRAFT_LINES = {"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "left_fist": "左侧 %s%%", "right_fist": "右侧 %s%%", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "横扫 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
+const DRAFT_LINES = {
+	"left_fist":"快拳 %s伤", "right_fist":"重拳 %s伤", "dragon_amp":"近战 +%s%%",
+	"twin_fangs":"挥斩 %s伤",
+	"star_maul":"重砸 %s伤",
+	"cloud_pike":"突刺 %s伤",
+	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "横扫 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
 
 static func draft_line(id: String, rows: Array) -> String:
 	if rows.is_empty(): return ""
-	var row: Dictionary=rows[1] if id=="right_fist" else rows[0]
+	var row: Dictionary=rows[0]
 	return L10n.text(DRAFT_LINES[id]) % CardNumbers.number(row.after)

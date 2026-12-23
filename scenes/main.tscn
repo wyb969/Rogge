@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://bpq08oe76nkfc" path="res://script/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/fullscreen_toggle.tscn" id="2"]
 [ext_resource type="PackedScene" uid="uid://dt017iy8db7ce" path="res://scenes/color_rect.tscn" id="3"]
-[ext_resource type="Script" uid="uid://cghxpg5qufeya" path="res://script/responsive_stack.gd" id="4"]
-[ext_resource type="Script" uid="uid://rfhvrtdcoc71" path="res://script/start_button.gd" id="5"]
+[ext_resource type="Script" path="res://script/summit_menu.gd" id="4"]
+[ext_resource type="Script" path="res://script/summit_art.gd" id="5"]
 [ext_resource type="Script" uid="uid://d2jxpjaoi6laj" path="res://script/debug_menu_layout.gd" id="6"]
 [ext_resource type="PackedScene" uid="uid://blijgmqawg5pt" path="res://scenes/game_end_ui.tscn" id="7"]
 
@@ -31,7 +31,10 @@ size_flags_vertical = 4
 [node name="ColorRect" parent="mainUI/Control" unique_id=116583636 instance=ExtResource("3")]
 layout_mode = 1
 
-[node name="MenuCenter" type="CenterContainer" parent="mainUI/Control" unique_id=1530981207]
+[node name="SummitArt" type="Control" parent="mainUI/Control"]
+script = ExtResource("5")
+
+[node name="MenuCenter" type="Control" parent="mainUI/Control" unique_id=1530981207]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -41,35 +44,31 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("4")
 
-[node name="VBoxContainer" type="VBoxContainer" parent="mainUI/Control/MenuCenter" unique_id=1309560024]
+[node name="VBoxContainer" type="Control" parent="mainUI/Control/MenuCenter" unique_id=1309560024]
 layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
+
 
 [node name="TitleLabel" type="Label" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=1256842799]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
-text = "Game Rogge"
+text = ""
 
 [node name="StartButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=669121202]
 layout_mode = 2
 offset_transform_enabled = true
 theme_override_font_sizes/font_size = 30
 text = "Start"
-script = ExtResource("5")
 
 [node name="SettingButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=1703502888]
 layout_mode = 2
 offset_transform_enabled = true
 theme_override_font_sizes/font_size = 30
 text = "Settings"
-script = ExtResource("5")
 
 [node name="DebugButton" type="Button" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=750096881]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Debug"
-script = ExtResource("5")
 
 [node name="ControlsHint" type="Label" parent="mainUI/Control/MenuCenter/VBoxContainer" unique_id=2092761605]
 layout_mode = 2
@@ -111,18 +110,6 @@ horizontal_alignment = 1
 [node name="DebugGhostDashButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "鬼影步 · 穿阵"
-
-[node name="DebugDragonButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "龟仙流反击 · 套装试抽"
-
-[node name="DebugPocketButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "口袋保龄球 · 套装试抽"
-
-[node name="DebugDimensionButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "跨维度外包 · 套装试抽"
 
 [node name="DebugCrimsonSetButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -191,6 +178,10 @@ text = "命中顿帧 · 白色 / 淡红"
 [node name="DebugMotionVfxButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "动态表现 · 彩墨 / 残影 / 投弹"
+
+[node name="DebugShuoTrialButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
+layout_mode = 2
+text = "月桥决斗 · 鸣雷将"
 
 [node name="DebugWoodenTrialButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -275,6 +266,7 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/MenuCenter/VBoxContainer/StartButton" to="." method="_on_start_button_pressed"]
 [connection signal="pressed" from="mainUI/Control/MenuCenter/VBoxContainer/SettingButton" to="." method="_on_setting_button_pressed"]
 [connection signal="pressed" from="mainUI/Control/MenuCenter/VBoxContainer/DebugButton" to="." method="_on_debug_button_pressed"]
+[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugShuoTrialButton" to="." method="_launch_run" binds= [&"trial_shuo"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWoodenTrialButton" to="." method="_launch_run" binds= [&"trial_wooden"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugHitstopButton" to="." method="_launch_run" binds= [&"hitstop"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugMotionVfxButton" to="." method="_launch_run" binds= [&"motion_vfx"]]
@@ -317,9 +309,6 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugMinefieldButton" to="." method="_launch_run" binds= [&"minefield"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugLightThornButton" to="." method="_launch_run" binds= [&"light_thorn"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugGhostDashButton" to="." method="_launch_run" binds= [&"ghost_dash"]]
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugDragonButton" to="." method="_on_theme_practice" binds=[10]]
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugPocketButton" to="." method="_on_theme_practice" binds=[15]]
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugDimensionButton" to="." method="_on_dimension_practice"]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugCrimsonSetButton" to="." method="_on_crimson_practice"]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugBloodVortexButton" to="." method="_launch_run" binds= [&"blood_vortex"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugDrawSlashButton" to="." method="_launch_run" binds= [&"draw_slash"]]

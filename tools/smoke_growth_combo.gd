@@ -34,12 +34,16 @@ func _run() -> void:
 	await process_frame
 	var settings: Node = root.get_node("SettingsStore")
 	settings.difficulty = 1
+	# Normal runs start with the first hero's pickup card. Debug runs skip the
+	# hero card and instead grant one copy from their preset.
+	var bare_radius: float = main.game.player.pickup_range
 	await main._launch_run(&"")
 	game = main.game
 	_isolate()
 	var player: Node = game.player
 	var panel: Node = game.equipment_panel
 	var base_pickup_radius: float = player.pickup_range
+	_expect(panel.get_level("pickup_up") == 1 and is_equal_approx(base_pickup_radius, bare_radius*1.2), "starter grants exactly one pickup card")
 	_expect(not game.growth_combo_active and player.growth_move_multiplier == 1 and player.growth_heal_multiplier == 1, "normal starts have no growth multipliers")
 	game.on_coin_collected(2)
 	_expect(game.level_manager.coin_number == 2, "ordinary XP is unchanged before the set")
@@ -59,7 +63,7 @@ func _run() -> void:
 	_isolate()
 	_expect(game.growth_combo_active and is_equal_approx(player.SPEED, 120) and is_equal_approx(player.effective_move_speed(), 144), "the third card multiplies final walking speed without overwriting its base")
 	_expect(is_equal_approx(player.effective_heal_amount(5), 6) and player.healing_multiplier == 1, "recovery gains twenty percent independently of difficulty")
-	_expect(panel._growth_label.text.contains("已激活") and game.beast_powers._buttons[0].tooltip_text.contains("54%"), "activation updates set status and the existing healing-power tooltip")
+	_expect(panel._growth_label.text == preload("res://script/l10n.gd").text("生机组合 已激活") and game.beast_powers._buttons[0].tooltip_text.contains("54%"), "activation updates set status and the existing healing-power tooltip")
 	var xp: int = game.level_manager.coin_number
 	old_coin.collect_coin()
 	old_coin.collect_coin()
@@ -128,6 +132,7 @@ func _run() -> void:
 	game.spawner._on_boss_defeated()
 	await process_frame
 	var hub: Node = game.rest_hub
+	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(hub, ["regen_up"]), "rest can offer the missing regeneration card")
 	hub._on_reward_pressed("regen_up")
 	_expect(not game.growth_combo_active and game.player.regen_level == 0, "selecting an unconfirmed rest reward cannot activate a set")
 	hub._on_next_pressed()
@@ -191,7 +196,7 @@ func _run() -> void:
 	await main._on_game_end_ui_retry_pressed()
 	game = main.game
 	_expect(game.growth_combo_active and is_equal_approx(game.player.effective_move_speed(), 144), "Debug retry restores the selected set without compounding")
-	_expect(is_equal_approx(game.player.pickup_range, base_pickup_radius * 1.2), "Debug retries cannot compound a shared scene pickup shape")
+	_expect(game.equipment_panel.get_level("pickup_up") == 1 and is_equal_approx(game.player.pickup_range, bare_radius * 1.2), "Debug retries cannot compound a shared scene pickup shape")
 	await main._launch_run(&"")
 	game = main.game
 	_expect(not game.growth_combo_active and game.player.growth_heal_multiplier == 1 and game.player.growth_move_multiplier == 1 and game._growth_xp_tenths == 0 and game.equipment_panel._active_combo_borders.is_empty(), "new normal runs inherit no set, XP remainder or border animation")

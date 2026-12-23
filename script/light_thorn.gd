@@ -4,7 +4,7 @@ const MAX_LEVEL := 5
 const LINKS := 15
 const LINKS_PER_GROUP := 5
 enum Stroke { SWEEP, FLICK, BACKHAND }
-const HALF_WIDTH := 2.1
+const HALF_WIDTH := 2.7
 const ENEMY_LAYER := 8
 const AFTERGLOW := Color("#ee245827")
 const BLOOM := Color("#ff325e80")
@@ -35,6 +35,9 @@ var _reach := 0.0
 var _snapped := false
 var _snap_at := Vector2.ZERO
 var _damage := 0.0
+var _crack := AudioStreamPlayer.new()
+var _contact_link := 0
+var _glint := 0.0
 var _rng := RandomNumberGenerator.new()
 var _angles := PackedFloat32Array()
 var _speeds := PackedFloat32Array()
@@ -52,14 +55,18 @@ var _query := PhysicsShapeQueryParameters2D.new()
 static func stats_for(rank: int) -> Dictionary:
 	var step := clampi(rank,1,MAX_LEVEL) - 1
 	return {
-		"damage": 32.0 + 8.0 * step,
+		"damage": 38.0 + 11.0 * step,
 		"range": 154.0 + 19.0 * step,
-		"swing_time": 0.76 - 0.06 * step,
-		"interval": 1.65 - 0.15 * step,
+		"swing_time": 0.68 - 0.05 * step,
+		"interval": 1.36 - 0.12 * step,
 	}
 
 func _ready() -> void:
 	z_index = 12
+	AudioManager.configure_sfx(_crack)
+	_crack.stream = preload("res://assest/sounds/melee/light_thorn.wav")
+	_crack.volume_db = -10.0
+	add_child(_crack)
 	_angles.resize(LINKS)
 	_speeds.resize(LINKS)
 	points.resize(LINKS + 1)
@@ -80,6 +87,8 @@ func upgrade() -> void:
 
 func clear_combat_effects() -> void:
 	active = false
+	_crack.stop()
+	_glint = 0.0
 	_struck.clear()
 	_hit_rids.clear()
 	queue_redraw()
@@ -132,6 +141,7 @@ func cast() -> bool:
 	_snapped = false
 	_damage = float(_stats.damage)
 	_age = 0.0
+	_glint = 0.0
 	active = true
 	casts += 1
 	_struck.clear()
@@ -185,8 +195,9 @@ func _advance(dt: float, origin: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not game.variety._battle_active():
-		if active: clear_combat_effects()
+		if active or _crack.playing: clear_combat_effects()
 		return
+	_glint = maxf(0.0, _glint - delta * 7.0)
 	_cooldown -= delta
 	if not active:
 		if _cooldown > 0.0: return
@@ -211,7 +222,7 @@ func _physics_process(delta: float) -> void:
 		_snap_at = tip
 		for actor in CombatTargets.in_radius(tip, 24.0*24.0,game):
 			if actor.has_method("vulnerable") and not actor.vulnerable(): continue
-			actor.apply_hit({"damage":_damage*0.6,"direction":points[LINKS-1].direction_to(tip),"source":self,"hitstop":false,"budget_impact":true})
+			actor.apply_hit({"damage":game.player.melee_damage(_damage*0.6),"direction":points[LINKS-1].direction_to(tip),"source":self,"hitstop":false,"budget_impact":true})
 			if not active: return
 		if level >= 12:
 			_struck.clear()
@@ -265,10 +276,15 @@ func _hit_links(space: PhysicsDirectSpaceState2D, start: PackedVector2Array, fin
 				var id := actor.get_instance_id()
 				if _struck.has(id) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup") or not game.is_ancestor_of(actor): continue
 				if not actor.has_method("apply_hit") or (actor.has_method("vulnerable") and not actor.vulnerable()): continue
+				if _struck.is_empty():
+					_glint = 1.0
+					_contact_link = i
+					_crack.pitch_scale = 0.94 + _stroke * 0.07
+					_crack.play()
 				_struck[id] = true
 				_hit_rids.append(contact.rid)
 				hits += 1
-				actor.apply_hit({"damage":_damage, "direction":c.direction_to(d), "source":self})
+				actor.apply_hit({"damage":game.player.melee_damage(_damage), "direction":c.direction_to(d), "source":self})
 				if not active: return
 			if contacts.size() < 32: break
 			# Godot copies query.exclude. Only allocate a pagination list when
@@ -287,11 +303,30 @@ func _draw() -> void:
 	draw_polyline(points, BLOOM, 7.0)
 	draw_polyline(points, CORE, 2.0 * HALF_WIDTH)
 	draw_polyline(points, HOT, 1.4)
+	# Follow the spring wave with a short hot section. A contact lights the
+	# exact link that crossed the body and fades with the combat clock.
+	var pulse := LINKS * smoothstep(0.04, _turn_time + 0.18, _age / _duration)
+	for i in range(maxi(0, floori(pulse) - 2), mini(LINKS, ceili(pulse) + 2)):
+		var strength := maxf(0.0, 1.0 - absf(i + 0.5 - pulse) / 2.5)
+		draw_line(points[i], points[i+1], Color(HOT, strength), HALF_WIDTH * 2.0)
+	if _glint > 0.0:
+		var at := points[_contact_link].lerp(points[_contact_link + 1], 0.5)
+		var normal := points[_contact_link].direction_to(points[_contact_link + 1]).orthogonal()
+		var ray := normal * _glint * 12.0
+		draw_line(at - ray, at + ray, Color(HOT, _glint), 2.0)
 	for i in range(3,LINKS,3):
 		var axis := points[i-1].direction_to(points[i])
 		var normal := axis.orthogonal() * (1 if i % 2 else -1)
-		var tip := points[i] - axis * 3 + normal * 4
-		draw_colored_polygon(PackedVector2Array([points[i]-axis*2,tip,points[i]+axis*2]), CORE)
+		var thorn := points[i] - axis * 4 + normal * 7
+		var base := points[i] + normal * 1.2
+		draw_colored_polygon(PackedVector2Array([base-axis*3,thorn,base+axis*3]), CORE)
+		draw_line(base + axis * 2.5, thorn, HOT, 1.1)
 	var tip := points[LINKS]
-	draw_circle(tip,3.4,BLOOM)
-	draw_circle(tip,1.8,HOT)
+	var flare := 1.0 - smoothstep(0.0, 0.14, absf(_age / _duration - _turn_time - 0.18))
+	var tail := previous[LINKS] - tip
+	draw_line(tip, tip + tail.limit_length(36.0), Color(CORE, flare * 0.65), 3.0)
+	draw_circle(tip, 4.0 + flare * 5.0, BLOOM)
+	draw_circle(tip, 2.2 + flare * 1.7, HOT)
+	if flare > 0.0:
+		var spark := points[LINKS - 1].direction_to(tip).orthogonal() * (11.0 * flare)
+		draw_line(tip - spark, tip + spark, Color(HOT, flare), 2.0)

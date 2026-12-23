@@ -136,6 +136,10 @@ func _physics_process(delta: float) -> void :
 				_set_state(AttackState.APPROACH, 0.3)
 
 func _set_state(next: AttackState, duration: float) -> void :
+	if next in [AttackState.DASH_WINDUP,AttackState.SLASH_WINDUP]:
+		AudioManager.attacks.warn(2)
+	elif next in [AttackState.DASH,AttackState.SLASH]:
+		AudioManager.attacks.release(2)
 	attack_state = next
 	state_duration = duration
 	state_left = duration
@@ -189,29 +193,14 @@ func _draw() -> void :
 	if is_dying:
 		return
 	draw_ellipse_shadow()
-	var warning: = attack_state == AttackState.DASH_WINDUP or attack_state == AttackState.SLASH_WINDUP
-	var active: = attack_state == AttackState.SLASH
-	if not warning and not active:
-		return
-	var fill: = Color(GamePalette.TELEGRAPH_FILL, 0.3 + 0.12 * (1.0 - state_left / maxf(state_duration, 0.001)))
-	var edge: = GamePalette.TELEGRAPH_EDGE
-	if active:
-		fill = Color(GamePalette.ENEMY_ORANGE, 0.48)
-		edge = GamePalette.TELEGRAPH_EDGE.lightened(0.2)
-	var points: = PackedVector2Array()
+	var progress := clampf(1.0 - state_left / maxf(state_duration, 0.001), 0, 1)
 	if attack_state == AttackState.DASH_WINDUP:
-		var dir: = Vector2.RIGHT.rotated(attack_angle)
-		var side: = dir.orthogonal() * (DASH_HALF_WIDTH + PLAYER_RADIUS)
-		points = PackedVector2Array([ - side, dir * dash_distance - side, dir * dash_distance + side, side])
-	else:
-		points.append(Vector2.ZERO)
-		for i in range(33):
-			var angle: = attack_angle + lerpf( - SLASH_HALF_ANGLE, SLASH_HALF_ANGLE, float(i) / 32.0)
-			points.append(Vector2.RIGHT.rotated(angle) * SLASH_RADIUS)
-	draw_colored_polygon(points, fill)
-	points.append(points[0])
-	draw_polyline(points, Color(0.08, 0.01, 0.03, 0.95), 6.0, true)
-	draw_polyline(points, edge, 2.5, true)
+		var end := Vector2.from_angle(attack_angle) * dash_distance
+		DANGER_ART.lane(self, Vector2.ZERO, end, DASH_HALF_WIDTH + PLAYER_RADIUS, progress)
+	elif attack_state == AttackState.SLASH_WINDUP:
+		DANGER_ART.sector(self, Vector2.ZERO, SLASH_RADIUS, attack_angle, SLASH_HALF_ANGLE, progress)
+	elif attack_state == AttackState.SLASH:
+		DANGER_ART.slash(self, SLASH_RADIUS, attack_angle, SLASH_HALF_ANGLE)
 
 func draw_ellipse_shadow() -> void :
 	draw_set_transform(Vector2(0, 44), 0, Vector2(1.0, 0.35))

@@ -15,7 +15,7 @@ func claim_start(main: Node, perk: String, group: String = "", rerolls: int = 0)
 	if group == "mixed":
 		machine.loadout = machine.draw_loadout(perk, 99)
 	elif group != "":
-		# Exercise both real jackpot definitions regardless of the random seed.
+		# Exercise the live jackpot definitions regardless of the random seed.
 		var members: Array = {"growth":machine.COMBOS.GROWTH_MEMBERS,"arsenal":machine.COMBOS.ARSENAL_MEMBERS,"crimson":machine.COMBOS.CRIMSON_MEMBERS}[group]
 		var backup := "gun_up" if group == "growth" and perk not in machine.WEAPONS else ""
 		machine.loadout = {"cards":members, "group":group, "backup":backup, "perk":perk}
@@ -66,6 +66,34 @@ func claim_start(main: Node, perk: String, group: String = "", rerolls: int = 0)
 	await process_frame
 	return rolled
 
+func _check_picker(main: Node) -> void:
+	var original := TranslationServer.get_locale()
+	var picker: Node = main.hero_picker
+	for lang in ["zh_CN", "en"]:
+		TranslationServer.set_locale(lang)
+		for viewport in [Vector2i(900,600), Vector2i(390,844), Vector2i(568,320), Vector2i(320,240)]:
+			root.size = viewport
+			main._on_start_button_pressed()
+			for tick in 4: await process_frame
+			var full: Rect2 = main.fullscreen_toggle.button.get_global_rect()
+			for control in [picker.title,picker.back] + picker.cards:
+				var bounds: Rect2 = control.get_global_rect()
+				check(root.get_visible_rect().encloses(bounds) and not full.intersects(bounds), "hero control fits beside fullscreen %s %s" % [lang,viewport])
+			for i in picker.cards.size():
+				var id: String = ROSTER.START_CARDS[i]
+				var card: Rect2 = picker.cards[i].get_global_rect()
+				check(picker.icons[i].texture.resource_path == picker.EQUIPMENT.EQUIP_DEFS[id].icon,"matching perk art " + id)
+				check(picker.summaries[i].text == picker.CODEX.summary(id),"summary follows the selected language " + id)
+				if viewport.y >= 600: check(picker.summaries[i].visible, "room for ability hint " + id)
+				for item in [picker.names[i], picker.icons[i], picker.perks[i], picker.portraits[i], picker.summaries[i]]:
+					if not item.visible: continue
+					check(card.grow(0.5).encloses(item.get_global_rect()), "content fits the hero card " + id)
+					if item is Label:
+						check(item.get_line_count() == item.get_visible_line_count(), "all lines shown %s %s %s" % [lang,viewport,id])
+			picker.back.pressed.emit()
+			check(not picker.is_processing(), "no hidden portrait animation")
+	TranslationServer.set_locale(original)
+
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -73,6 +101,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var machine: Node = main.starter_lottery
+	var retired: Array = machine.COMBOS.DRAGON_MEMBERS + machine.COMBOS.DIMENSION_MEMBERS + machine.COMBOS.POCKET_MEMBERS
 	for perk: String in ROSTER.START_CARDS:
 		var jackpots := 0
 		for bucket in 100:
@@ -82,15 +111,14 @@ func _run() -> void:
 			if draw.backup != "": items.append(draw.backup)
 			var growth: bool = machine.COMBOS.GROWTH_MEMBERS.all(func(id): return id in items)
 			var arsenal: bool = machine.COMBOS.ARSENAL_MEMBERS.all(func(id): return id in items)
-			var dragon: bool = machine.COMBOS.DRAGON_MEMBERS.all(func(id): return id in items)
-			var pocket: bool = machine.COMBOS.POCKET_MEMBERS.all(func(id): return id in items)
-			var dimension: bool = machine.COMBOS.DIMENSION_MEMBERS.all(func(id): return id in items)
+			for id in items: check(id not in retired, "retired card excluded "+id)
 			var crimson: bool = machine.COMBOS.CRIMSON_MEMBERS.all(func(id): return id in items)
-			check((bucket < 30) == (growth or arsenal or crimson or dragon or pocket or dimension), "actual full set at the 30/70 boundary")
+			check((bucket < 30) == (growth or arsenal or crimson), "actual full set at the 30/70 boundary")
 			check(machine.WEAPONS.any(func(id): return id in items), "every opening can attack")
-			if growth or arsenal or crimson or dragon or pocket or dimension: jackpots += 1
+			if growth or arsenal or crimson: jackpots += 1
 		check(jackpots == 30, "exactly 30 jackpot buckets")
 	var picker: Node = main.hero_picker
+	await _check_picker(main)
 	for index in 4:
 		root.size = Vector2i(390,844) if index % 2 == 0 else Vector2i(900,600)
 		main._on_start_button_pressed()
@@ -165,7 +193,14 @@ func _run() -> void:
 		check(poses.sprite.material == null and poses.sprite.modulate == Color.WHITE, "native palette " + spec[1])
 		check(poses.sprite.texture.resource_path.ends_with("/%s/poses.png" % spec[1]),"boss skin "+spec[1])
 		var neutral := poses.clips.get_frame_texture(&"idle", 0) as AtlasTexture
-		check(neutral.region.size == Vector2(144, 144), "fine source frame " + spec[1])
+		# Source density can change without scaling the actor or shifting the foot locator.
+		var design := {"lizard":Vector2(3.55,65), "knight":Vector2(3.05,62), "guardian":Vector2(0.85,10)}
+		var expected: Vector2 = design.get(spec[1], Vector2(2.3,45) if spec[2] == 5 else Vector2(3.05,57))
+		var size: Vector2 = neutral.region.size
+		check(size.x == size.y and size * 4 == neutral.atlas.get_size(), "4x4 packed boss cells " + spec[1])
+		check(is_equal_approx(size.y * poses.sprite.scale.y, 48.0 * expected.x), "body extent " + spec[1])
+		check(is_equal_approx((poses.sprite.offset.y + size.y * 21.0/48.0) * poses.sprite.scale.y, expected.y), "foot locator " + spec[1])
+		check(absf(poses.sprite.global_scale.x - 5.0/3.0) < 0.04, "pixel density matches heroes " + spec[1])
 		for action in poses.clips.get_animation_names():
 			for frame in poses.clips.get_frame_count(action):
 				var tile := poses.clips.get_frame_texture(action, frame) as AtlasTexture

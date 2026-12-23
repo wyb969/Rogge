@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const DANGER_ART := preload("res://script/danger_art.gd")
 @export var player: CharacterBody2D
 @onready var rush_timer: Timer = $RushTimer
 @onready var animation_player: AnimationPlayer = $AnimationPlayer
@@ -57,6 +58,12 @@ var _combo_left: = 0
 var _attack_round: = 0
 var _chain_warning: = false
 const LOCK_SECONDS: = 0.34
+var _charge_windup := 0.0
+
+func charge_progress() -> float:
+	# Damage can cross the enrage threshold mid-windup. Only the next rush
+	# has a shorter fuse, so keep this cast's original duration.
+	return clampf(1.0 - _state_left / maxf(0.001, _charge_windup), 0.0, 1.0)
 
 func set_poison_exposure(active: bool, slow: float, tint: Color) -> void :
 	poison_slow = slow if active and not is_control_immune() else 1.0
@@ -109,7 +116,7 @@ func _ready() -> void :
 	line.width = 1.2
 	line.default_color = Color(1.0, 0.28, 0.24, 0.7)
 	line.top_level = true
-	line.z_index = 6
+	line.z_index = 3
 	add_child(line)
 	line.global_transform = Transform2D.IDENTITY
 	line.add_point(Vector2.ZERO)
@@ -138,9 +145,13 @@ func _aim_charge() -> void :
 	_distance_left = clampf(direction.length() + 60, MIN_CHARGE_DISTANCE, 420)
 	target_position = global_position + charge_direction * _distance_left
 	update_facing_direction(target_position)
-	line.set_point_position(0, global_position)
-	line.set_point_position(1, target_position)
+	_position_warning_line(target_position)
 	if rush_feedback != null: rush_feedback.path_changed()
+
+func _position_warning_line(target: Vector2) -> void:
+	var offset: Vector2 = rush_feedback.center_offset if rush_feedback != null else Vector2.ZERO
+	line.set_point_position(0, global_position + offset)
+	line.set_point_position(1, target + offset)
 
 func _death_stain_kind() -> StringName:
 	return &"charger_boss"
@@ -192,8 +203,7 @@ func _physics_process(delta: float) -> void :
 				_aim_charge()
 				if _state_left <= lock_seconds():
 					warning_locked = true
-					AudioManager.play_juice("boss_lock")
-			line.default_color = Color(1, 0.25, 0.18, 0.9) if warning_locked else Color(1, 0.68, 0.26, 0.7)
+					AudioManager.attacks.warn(1)
 			if _state_left <= 0: start_moving_charge()
 		ChargeState.CHARGE:
 			var step: = minf(maxf(delta, 0), _state_left)
@@ -256,23 +266,24 @@ func update_facing_direction(target_pos: Vector2) -> void :
 func show_warning_line_and_then_charge(target_pos: Vector2) -> void :
 	if is_dying:
 		return
-	line.set_point_position(0, global_position)
-	line.set_point_position(1, target_pos)
-	line.modulate = Color.WHITE
-	line.show()
+	_position_warning_line(target_pos)
+	# Retain the two aim points for diagnostics. Only the cue painter is visible.
+	line.hide()
 	charge_state = ChargeState.WARN
 	_state_left = warning_duration()
+	_charge_windup = _state_left
 
 func start_moving_charge() -> void :
 	if is_dying or charge_state != ChargeState.WARN:
 		return
 	line.hide()
+	if rush_feedback != null: rush_feedback.clear_warning()
 	charge_state = ChargeState.CHARGE
 	_state_left = MAX_CHARGE_SECONDS
 	is_charging = true
 	charges_started += 1
 	update_facing_direction(global_position + charge_direction * MIN_CHARGE_DISTANCE)
-	AudioManager.play_juice("boss_rush")
+	AudioManager.attacks.release(1)
 	animation_player.play("chase")
 
 func stop_charge() -> void :
@@ -298,28 +309,17 @@ func get_status_echo_kind(poison_tick: float) -> int:
 	return 2 if poison_tick > 0.0 else 0
 
 func get_status_echo_damage(poison_tick: float) -> float:
-	var owner_player: Node = player if is_instance_valid(player) else get_tree().get_first_node_in_group("player")
-	if owner_player != null and owner_player.has_method("get_side_damage_multiplier"):
-		poison_tick *= owner_player.get_side_damage_multiplier(global_position)
 	return poison_tick
 
 func apply_hit(hit_data: Dictionary) -> void :
 	if is_dying:
 		return
 
-	AudioManager.play_enemy_hurt()
 	var damage_is_final: bool = hit_data.get("damage_is_final", false)
 	var damage_value: float = float(hit_data.get("damage", 0))
 	var damage_dir: Vector2 = hit_data.get("direction", Vector2.ZERO)
 	if damage_dir.length_squared() < 0.001:
 		damage_dir = Vector2.RIGHT
-
-	if not damage_is_final and not hit_data.get("ignore_side_bonus", false) and is_instance_valid(player) and player.has_method("get_side_damage_multiplier"):
-		damage_value *= player.get_side_damage_multiplier(global_position)
-	elif not damage_is_final and not hit_data.get("ignore_side_bonus", false) and get_tree().get_first_node_in_group("player") != null:
-		var p: = get_tree().get_first_node_in_group("player")
-		if p.has_method("get_side_damage_multiplier"):
-			damage_value *= p.get_side_damage_multiplier(global_position)
 
 	var critical_player: Node = player if is_instance_valid(player) else get_tree().get_first_node_in_group("player")
 	var crit_multiplier := 1.0
@@ -329,6 +329,8 @@ func apply_hit(hit_data: Dictionary) -> void :
 	if blade_ice != null: damage_value += blade_ice.break_damage(self, hit_data)
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
+	if damage_value > 0 and not hit_data.get("from_status", false):
+		AudioManager.play_enemy_hurt(hit_data.get("impact_sound", &"body"))
 	boss_current_health = max(0.0, boss_current_health - damage_value)
 	if damage_value > 0 and (status_damage or critical):
 		_show_damage_number(damage_value, status_damage, critical, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))))
@@ -367,7 +369,7 @@ func _apply_phase2_outline() -> void :
 	if sprite_2d == null:
 		return
 	if not (sprite_2d.material is ShaderMaterial):
-		sprite_2d.material = load("res://shaders/rainbow_outline.tres").duplicate()
+		sprite_2d.material = preload("res://shaders/rainbow_outline.tres").duplicate()
 	_sync_outline_frame_uv()
 
 func _sync_outline_frame_uv() -> void :

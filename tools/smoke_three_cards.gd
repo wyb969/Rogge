@@ -38,6 +38,10 @@ func run() -> void:
 					var context: String=lang+str(dimensions)+card.upgrade_id
 					expect(bounds.grow(1).encloses(card.get_global_rect()),"whole card visible "+context)
 					expect(card.get_global_rect().end.y < menu.reroll_button.position.y,"card above reroll "+context)
+					var def: Dictionary = game.equipment_panel.EQUIP_DEFS[card.upgrade_id]
+					if def.has("tip"):
+						expect(card.tooltip_text.contains(L10n.text(def.tip)), "tradeoff tooltip "+context)
+						expect(card.tooltip_text.contains(L10n.text("触发间隔")), "live cooldown tooltip "+context)
 					expect(card.find_children("*","Button").is_empty(),"no Details button "+context)
 					for label_node in [card.desc_label,card.stats_label]:
 						expect(label_node.get_content_width()<=label_node.size.x+1,"line width fits "+context+str(label_node.get_content_width())+"/"+str(label_node.size.x))
@@ -73,7 +77,7 @@ func run() -> void:
 	expect(game.equipment_panel.get_level(id)==before+1,"actual click grants exactly the selected upgrade")
 	main.show_main_menu()
 	store.set_language("en")
-	if failures.is_empty():print("THREE CARDS OK: %d checks; all 28 cards, both languages, five viewports, no scrolling, CJK DASH"%checks)
+	if failures.is_empty():print("THREE CARDS OK: %d checks; all %d cards, both languages, five viewports, no scrolling, CJK DASH"%[checks,pool.size()])
 	else:
 		for failure in failures:push_error(failure)
 	quit(0 if failures.is_empty() else 1)

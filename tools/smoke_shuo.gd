@@ -46,12 +46,14 @@ func _run() -> void:
 	_check(is_equal_approx(a.feet.distance_to(start),6.2) and a.board.camera.global_position==fixed,"first pursuit, fixed camera")
 	p.global_position = a.board.to_world(a.feet-Vector2(36,0))
 	var hp: float = a.boss_current_health
+	var pressure: float = a.duel.pressure
 	var hit := {"damage":100.0,"effect":"gun"}
 	a.apply_hit(hit)
-	_check(is_equal_approx(hp-a.boss_current_health,17.0) and hit.damage==100.0,"projectile mitigation without modifying shared damage")
+	_check(a.boss_current_health<hp and is_equal_approx(a.duel.pressure-pressure,17.0) and hit.damage==100.0,"projectile mitigation without modifying shared damage")
 	hp = a.boss_current_health
+	pressure = a.duel.pressure
 	a.apply_hit({"damage":100.0})
-	_check(is_equal_approx(hp-a.boss_current_health,36.0),"ordinary close damage")
+	_check(a.boss_current_health<hp and is_equal_approx(a.duel.pressure-pressure,36.0),"ordinary close damage")
 	a.apply_hit({"damage":1.0,"from_status":true})
 	a.apply_hit({"damage":1.0,"effect":"burn"})
 	a.apply_hit({"damage":1.0,"damage_is_final":true})
@@ -79,11 +81,13 @@ func _run() -> void:
 	_check(a.stance_tick==0,"pause freezes the opening")
 	paused = false
 	hp = a.boss_current_health
+	pressure = a.duel.pressure
 	a.apply_hit({"damage":100.0})
-	_check(is_equal_approx(hp-a.boss_current_health,125.0),"weak melee multiplier")
+	_check(a.boss_current_health<hp and is_equal_approx(a.duel.pressure-pressure,125.0),"weak melee multiplier")
 	hp = a.boss_current_health
+	pressure = a.duel.pressure
 	a.apply_hit(hit)
-	_check(is_equal_approx(hp-a.boss_current_health,72.0),"ranged exposure")
+	_check(a.boss_current_health<hp and is_equal_approx(a.duel.pressure-pressure,72.0),"ranged exposure")
 	_strike(a,28)
 	_step(a,119)
 	_check(a.exposed() and a.stance_tick==119 and a.breaks==1,"last weak frame cannot be extended by hits")

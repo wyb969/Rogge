@@ -1,5 +1,7 @@
 extends "res://script/boss.gd"
 ## One live ROGGE target. The rig owns per-swing marks and art, never a second health pool.
+const STATS := preload("res://shuo/duel_stats.gd")
+var duel := STATS.new()
 const Rig := preload("res://shuo/actor.gd")
 const Bridge := preload("res://shuo/bridge.gd")
 const BoltZap := preload("res://script/electric_zap_visual.gd")
@@ -68,7 +70,8 @@ func _ready() -> void:
 	sprite_2d.hide()
 	health_bar.hide()
 	add_to_group("trial_enemy")
-	health_max_value = 5800.0
+	duel.configure(director.game)
+	health_max_value = duel.health
 	boss_current_health = health_max_value
 	health_bar.init_health(health_max_value)
 	add_child(board)
@@ -149,6 +152,9 @@ func action_name() -> String:
 
 func ranged_bonus_available() -> bool:
 	return exposed() and ranged_bonus_used < health_max_value * RANGED_BONUS_SHARE
+
+func _guard_damage(amount: float) -> float:
+	return duel.absorb(amount,exposed())
 
 func apply_hit(data: Dictionary) -> void:
 	if not vulnerable() or float(data.get("damage",0)) <= 0.0: return
@@ -328,7 +334,7 @@ func _attack(p: Vector2) -> void:
 	var discharge := arrow and swing==1
 	board.impact(1.65 if discharge else (.9 if arrow else 2.2))
 	if player.hurt_lock<=0.0:
-		player.receive_attack(raw if arrow else roundi(raw*MELEE_SCALE[phase]),self)
+		player.receive_attack(STATS.strike(raw,MELEE_SCALE[phase],arrow,duel.force),self)
 	if discharge and _active and player.player_health>0:
 		player.apply_electric_stun(STUN_SECONDS)
 		if player.electric_stun_left>0 and not _shock.visible:
@@ -377,6 +383,7 @@ func _posture_tick() -> void:
 			if stance_tick==44: boss_defeated.emit()
 
 func _tick() -> void:
+	duel.tick()
 	rig.advance_one()
 	if stance!=Stance.FIGHT:
 		_posture_tick()

@@ -106,6 +106,7 @@ func _ready() -> void :
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
+			"--practice-shuo-27": await _launch_run(&"balance_random")
 			"--practice-shuo-drone": await _launch_run(&"balance_drone")
 			"--practice-shuo-mid": await _launch_run(&"balance_mid")
 			"--practice-shuo-gun": await _launch_run(&"balance_gun")

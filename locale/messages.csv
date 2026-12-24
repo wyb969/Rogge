@@ -1911,18 +1911,21 @@ One selected · Confirm to claim,One selected · Confirm to claim,已选中一�
 四选一 · 确认前可改选,Choose one of four rewards,四选一 · 确认前可改选
 Choose one of four rewards,Choose one of four rewards,四选一 · 确认前可改选
 "击败鸣雷将 · 朔。保留本局装备和神兽技能。
+朔的生命随装备提升，连击时防御增强。朔的攻击随你的生命上限和减伤提升。
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
 破防值满 24 点，朔虚弱 2 秒。持续伤害不计。
 拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
 远射伤害较低，虚弱条亮度降低后远射加成结束。","Defeat Shuo with your gear and guardian powers.
+Shuo gains HP from your gear and guards against bursts. His attacks scale with your HP and armor.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
 Build 24 Break for a 2s opening. Damage over time adds none.
 Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
 Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+朔的生命随装备提升，连击时防御增强。朔的攻击随你的生命上限和减伤提升。
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
@@ -1930,18 +1933,21 @@ Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 
 拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
 远射伤害较低，虚弱条亮度降低后远射加成结束。"
 "Defeat Shuo with your gear and guardian powers.
+Shuo gains HP from your gear and guards against bursts. His attacks scale with your HP and armor.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
 Build 24 Break for a 2s opening. Damage over time adds none.
 Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
 Ranged hits deal less. The bar dims when their bonus ends.","Defeat Shuo with your gear and guardian powers.
+Shuo gains HP from your gear and guards against bursts. His attacks scale with your HP and armor.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
 Build 24 Break for a 2s opening. Damage over time adds none.
 Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
 Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+朔的生命随装备提升，连击时防御增强。朔的攻击随你的生命上限和减伤提升。
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
@@ -2020,3 +2026,27 @@ Each hit on Shuo adds 3 Break.,Each hit on Shuo adds 3 Break.,每次命中朔增
 At full HP · Shuo II's first Rift cut is lethal,At full HP · Shuo II's first Rift cut is lethal,当前满血 · 朔二阶段不死斩首刀致命
 当前满血 · 朔二阶段不死斩首刀后剩 %d,At full HP · Shuo II's first Rift cut leaves %d HP,当前满血 · 朔二阶段不死斩首刀后剩 %d
 At full HP · Shuo II's first Rift cut leaves %d HP,At full HP · Shuo II's first Rift cut leaves %d HP,当前满血 · 朔二阶段不死斩首刀后剩 %d
+月桥决斗 · 27 级,Moonbridge · Lv. 27,月桥决斗 · 27 级
+Moonbridge · Lv. 27,Moonbridge · Lv. 27,月桥决斗 · 27 级
+%.1f 秒 · 破防 %d 次 · 朔剩余 %d%%,%.1fs · %d breaks · Shuo %d%% left,%.1f 秒 · 破防 %d 次 · 朔剩余 %d%%
+%.1fs · %d breaks · Shuo %d%% left,%.1fs · %d breaks · Shuo %d%% left,%.1f 秒 · 破防 %d 次 · 朔剩余 %d%%
+生命 %d · 减伤 %d%% · 朔生命 %d,HP %d · Armor %d%% · Shuo HP %d,生命 %d · 减伤 %d%% · 朔生命 %d
+HP %d · Armor %d%% · Shuo HP %d,HP %d · Armor %d%% · Shuo HP %d,生命 %d · 减伤 %d%% · 朔生命 %d
+等红区锁定再绕背。破防后有 2 秒可以全力攻击。,Slip behind him after the red tell locks. Break his guard for a 2s opening.,等红区锁定再绕背。破防后有 2 秒可以全力攻击。
+Slip behind him after the red tell locks. Break his guard for a 2s opening.,Slip behind him after the red tell locks. Break his guard for a 2s opening.,等红区锁定再绕背。破防后有 2 秒可以全力攻击。
+自动对战,Auto Battle,自动对战
+Auto Battle,Auto Battle,自动对战
+手动挑战,Play,手动挑战
+Play,Play,手动挑战
+换一套装备,Reroll Gear,换一套装备
+Reroll Gear,Reroll Gear,换一套装备
+继续挑战朔,Challenge Shuo Again,继续挑战朔
+Challenge Shuo Again,Challenge Shuo Again,继续挑战朔
+"保留等级和装备，双方满血再战。
+重置冲刺和神兽技能冷却。","Keep your level and gear. Both fighters start at full HP.
+Dash and guardian cooldowns reset.","保留等级和装备，双方满血再战。
+重置冲刺和神兽技能冷却。"
+"Keep your level and gear. Both fighters start at full HP.
+Dash and guardian cooldowns reset.","Keep your level and gear. Both fighters start at full HP.
+Dash and guardian cooldowns reset.","保留等级和装备，双方满血再战。
+重置冲刺和神兽技能冷却。"

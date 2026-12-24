@@ -237,7 +237,8 @@ func _duel_preview(choice: String) -> String:
 	var health: float = p.max_player_health + (MAX_HP_BONUS if choice == "max_hp" else 0.0)
 	var defense: float = p.rest_defense_for(DEFENSE_BONUS) if choice == "defense" else p.damage_reduction
 	var timing = load("res://shuo/timing.gd")
-	var damage := roundi(timing.CLIPS[5].groups[0][2] * timing.MELEE_SCALE[1])
+	var stats := preload("res://shuo/duel_stats.gd")
+	var damage := stats.strike(timing.CLIPS[5].groups[0][2],timing.MELEE_SCALE[1],false,stats.attack_scale(health,defense))
 	var remaining := health - damage * (1.0 - defense)
 	if remaining <= 0: return L10n.text("当前满血 · 朔二阶段不死斩首刀致命")
 	return L10n.text("当前满血 · 朔二阶段不死斩首刀后剩 %d") % ceili(remaining)

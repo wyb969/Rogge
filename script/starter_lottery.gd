@@ -8,7 +8,7 @@ const JACKPOTS := ["growth", "arsenal", "crimson"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
-# Each of these can deal damage on its own at rank one.
+# Ghost Dash is valid as a weapon, but requires player input.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
 	"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist",
 	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
@@ -31,6 +31,9 @@ static func draw_loadout(perk: String, percentile := -1.0) -> Dictionary:
 		group = JACKPOTS[floori(percentile * JACKPOTS.size() / JACKPOT_CHANCE)]
 	return _make_loadout(perk, group)
 
+static func has_auto_attack(id: String) -> bool:
+	return (id in WEAPONS and id != "ghost_dash") or id in ["molotov_up", "black_hole", "poison_trail"]
+
 static func _make_loadout(perk: String, group: String) -> Dictionary:
 	var cards: Array[String] = []
 	var backup := ""
@@ -50,6 +53,14 @@ static func _make_loadout(perk: String, group: String) -> Dictionary:
 			if JACKPOTS.any(func(key): return COMBOS.members_for(key).all(func(item): return item in owned)): continue
 			cards.append(id)
 			if cards.size() == 3: break
+	# Repair only the guaranteed slot, after the set and all other cards are fixed.
+	# A dash-only start cannot complete another jackpot by changing a single card.
+	if not has_auto_attack(perk) and not has_auto_attack(backup) and not cards.any(has_auto_attack):
+		weapons.erase("ghost_dash")
+		if group == "growth":
+			backup = weapons.pick_random()
+		elif group.is_empty():
+			cards[0] = weapons.pick_random()
 	return {"cards": cards, "group": group, "backup": backup, "perk": perk, "tiers": {}}
 
 func _ready() -> void:

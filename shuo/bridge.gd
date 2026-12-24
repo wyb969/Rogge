@@ -166,6 +166,7 @@ func _draw_status() -> void:
 	var weak: bool = enemy.exposed()
 	var t: float = enemy.meter()
 	var col := MINT if weak else boss_color
+	var bar_color := col.darkened(.35) if weak and not enemy.ranged_bonus_available() else col
 	var start := y+39*ui
 	var pitch: float = w*.55/enemy.BREAK_HITS
 	for j in enemy.BREAK_HITS:
@@ -173,5 +174,5 @@ func _draw_status() -> void:
 		var r := Rect2(x+j*pitch,start,pitch-1,6*ui)
 		status.draw_rect(r,Color("364655"))
 		r.size.x *= fill
-		if fill>0: status.draw_rect(r,col)
+		if fill>0: status.draw_rect(r,bar_color)
 	_caption(x+w*.54,start+8*ui,w*.46,enemy.meter_text(),HORIZONTAL_ALIGNMENT_RIGHT,maxi(11,roundi(13*ui)),col)

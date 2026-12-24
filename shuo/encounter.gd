@@ -11,7 +11,7 @@ const SFX := [preload("res://shuo/sound/tide.wav"),preload("res://shuo/sound/bol
 	preload("res://shuo/sound/awaken.wav"),preload("res://shuo/sound/bolt.wav")]
 const ROUTE := [[0,2,0,1,2,0,2],[4,5,6,4,8,5,4,6]]
 const PURSUIT := [6.20,7.80]
-const MELEE_SCALE := [5.25,6.0]
+const MELEE_SCALE := preload("res://shuo/timing.gd").MELEE_SCALE
 const REACH := [45.0,103.0,96.0,0.0,51.0,113.0,46.0,0.0,103.0]
 const CLEARANCE := [-45.0,37.0,-68.0,0.0,-39.0,-95.0,-45.0,0.0,37.0]
 const ACTIONS := ["浮舟飞度","雷箭","不死斩","追击","雷刀二连","不死斩","浮舟飞度","卸甲引雷","雷箭"]
@@ -25,10 +25,13 @@ const NORMAL_RATE := 0.36
 const RANGED_RATE := 0.17
 const WEAK_RATE := 1.25
 const WEAK_RANGED_RATE := 0.72
+const RANGED_BONUS_SHARE := 0.18
+const GHOST_MARK_BONUS := 2.0
 enum Stance {FIGHT, BUCKLE, WEAK, RISE, DEFEAT}
 var stance := Stance.FIGHT
 var stance_tick := 0
 var streak := 0
+var ranged_bonus_used := 0.0
 var decay_in := 0
 var stable_left := 0
 var phase := 0
@@ -137,28 +140,42 @@ func meter_text() -> String:
 		Stance.RISE: return L10n.text("起身")
 		Stance.DEFEAT: return L10n.text("击破")
 	if stable_left>0: return L10n.text("稳身 %.1f 秒") % (ceilf(stable_left/6.0)*.1)
-	return L10n.text("连击 %d/%d") % [streak,BREAK_HITS]
+	return L10n.text("破防值 %d/%d") % [streak,BREAK_HITS]
 
 func action_name() -> String:
 	if stance!=Stance.FIGHT: return ""
 	if rig.has_opening(): return L10n.text("收招")
 	return L10n.text(ACTIONS[rig.ability])
 
+func ranged_bonus_available() -> bool:
+	return exposed() and ranged_bonus_used < health_max_value * RANGED_BONUS_SHARE
+
 func apply_hit(data: Dictionary) -> void:
-	if not vulnerable() or float(data.get("damage",0))<=0.0: return
-	var direct: bool = not DamageText.is_status_hit(data) and not data.get("damage_is_final",false)
-	var ranged := String(data.get("effect","")) in ["aws","gun","drone"] or feet.distance_to(board.player_on_bridge())>86.0
-	var rate := (WEAK_RANGED_RATE if ranged else WEAK_RATE) if exposed() else (RANGED_RATE if ranged else NORMAL_RATE)
+	if not vulnerable() or float(data.get("damage",0)) <= 0.0: return
+	var effect := String(data.get("effect",""))
+	var source: Variant = data.get("source")
+	var laser := effect == "drone_laser"
+	# The mark belongs to the melee pass even if its delayed hit lands across the bridge.
+	var mark: bool = source != null and source == director.game.ghost_dash and data.get("from_status",false)
+	var ranged := not mark and (laser or effect in ["aws","gun","drone"] or feet.distance_to(board.player_on_bridge()) > 86.0)
+	var boosted := ranged and ranged_bonus_available()
+	var rate := (WEAK_RANGED_RATE if boosted else RANGED_RATE) if ranged else (WEAK_RATE if exposed() else NORMAL_RATE)
 	var hit := data.duplicate()
-	hit.damage = float(data.damage)*rate
-	# Base Boss handles crits, life steal and death once. Never mutate a shared attack.
+	hit.damage = float(data.damage) * rate * (GHOST_MARK_BONUS if mark else 1.0)
+	var before := boss_current_health
 	super.apply_hit(hit)
 	if is_dying: return
 	health_bar.hide()
-	if not direct or stable_left>0 or stance!=Stance.FIGHT: return
-	streak = mini(streak+1,BREAK_HITS)
+	if boosted:
+		# Count the post-crit bonus only. The threshold-crossing hit keeps its full reward.
+		ranged_bonus_used += (before - boss_current_health) * (WEAK_RANGED_RATE - RANGED_RATE) / WEAK_RANGED_RATE
+	if stance != Stance.FIGHT or stable_left > 0: return
+	if DamageText.is_status_hit(data) or data.get("damage_is_final",false): return
+	if laser and not data.get("first_laser_tick",false): return
+	var gain := 3 if source != null and source == director.game.draw_slash else 1
+	streak = mini(streak + gain, BREAK_HITS)
 	decay_in = COMBO_GRACE
-	if streak==BREAK_HITS and rig.ability!=Rig.AWAKEN: _fall()
+	if streak == BREAK_HITS and rig.ability != Rig.AWAKEN: _fall()
 
 func play_hit_feedback(dir: Vector2, impact: bool=true, _hitstop: bool=true) -> void:
 	if not impact: return
@@ -338,6 +355,7 @@ func _posture_tick() -> void:
 		Stance.BUCKLE:
 			rig.stagger_frame = stance_tick
 			if stance_tick==FALL:
+				ranged_bonus_used = 0.0
 				stance = Stance.WEAK
 				stance_tick = 0
 		Stance.WEAK:

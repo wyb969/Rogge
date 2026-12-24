@@ -52,25 +52,47 @@ func _terrain(g: Node) -> void:
 				expect((f >= 4 and f < 12) == grid.zone_live(zone), "electric edge vs pulse")
 
 func _geometry(fx: Node) -> void:
-	expect(fx.EDGE.get_size() == Vector2(1248, 1240), "sword and contact atlas")
+	expect(fx.EDGE.get_size() == Vector2(2048, 2048), "one shared sword and contact atlas")
 	expect(fx.FRAME_ENDS.size() == 14 and fx.FRAME_ENDS[1] == fx.IMPACT_TIME, "draw and release timing")
-	for r in [90.0, 117.0, 146.0, 189.8, 206.882, 292.292]:
+	var sheet: Image = fx.EDGE.get_image()
+	var sweep: Sprite2D = fx._blade
+	var count: int = fx.get_child_count()
+	for r in [90.0, 117.0, 146.0, 172.28, 189.8, 206.882, 224.84, 292.292]:
 		for facing in [-1, 1]:
 			fx.play(Vector2(140, 250), r, facing)
 			fx._process(0.13)
-			expect(fx._frame == 1, "hold glint until damage")
-			var blade: Rect2 = fx._blade
-			expect(absf(blade.size.x * fx.TIP / fx.CELL.x - r) < 0.001, "tip reaches collision radius")
-			expect(absf(blade.position.x + blade.size.x * 0.5) < 0.001, "centered open blade")
-			expect(absf(blade.position.y + blade.size.y * 102.0 / 184.0) < 0.001, "pivot at hand")
-			expect(blade.size.y < 195.0 and blade.size.y > 98.0, "bounded height across ranks")
-			expect(fx._facing == facing, "draw mirrors the caster")
+			expect(fx._frame == 1 and not sweep.visible, "hold glint until damage")
+			expect(fx._facing == facing and sweep.flip_h == (facing < 0), "one horizontal mirror")
 			fx.release_cut()
-			expect(fx._frame == 2 and fx._released, "immediate release")
+			expect(fx._frame == 2 and fx._released and sweep.visible, "immediate release")
+			var tip := 103.0 if r < 200 else 220.0
+			expect(sweep.scale.is_equal_approx(Vector2.ONE * (r / tip)), "uniform scale follows collision radius")
+			expect(sweep.centered and sweep.position == Vector2.ZERO and sweep.offset == Vector2.ZERO, "one center")
+			for i in 12:
+				var cell: Rect2 = fx._region(i)
+				expect(cell.size.x == cell.size.y and Rect2(0,0,2048,2048).encloses(cell), "atlas cell")
+				expect(cell.end.y <= 1792 or cell.end.x <= 1024, "no overlap with hand or contacts")
+			expect(sweep.region_rect == fx._region(0), "instant draw frame")
 			for i in 30: fx.contact(fx.global_position + Vector2.from_angle(i * 0.52) * r)
 			expect(fx._contacts.size() == 6, "bounded contact flares")
-			fx.clear()
+			# Advance the render clock past the release-frame fence, without waiting on real time.
+			fx._impact_frame = -1
+			fx._process(0.036)
+			expect(sweep.region_rect == fx._region(4), "96 ms peak frame")
+			var center := sweep.region_rect.get_center()
+			for i in 16:
+				var ray := Vector2.from_angle(TAU * i / 16.0)
+				var brightest := 0.0
+				for d in range(-3, 2):
+					var pixel := Vector2i(center + ray * (tip + d))
+					brightest = maxf(brightest, sheet.get_pixelv(pixel).a)
+				expect(brightest > 0.04, "visible edge at all bearings")
+			fx._process(0.19)
+			expect(not sweep.visible, "no ring during resheathing")
+			fx._process(0.05)
 			expect(not fx.visible and fx._contacts.is_empty() and not fx.is_processing(), "cleanup")
+			expect(fx._blade == sweep and fx.get_child_count() == count, "reused sweep sprite")
+	fx.clear()
 
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()

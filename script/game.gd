@@ -688,13 +688,16 @@ func _open_rest_hub() -> void :
 	variety.clear_combat_effects()
 	if player and player.has_method("full_heal"):
 		player.full_heal()
+	_ensure_rest_hub()
+	rest_hub.open_hub()
+	get_tree().paused = true
+
+func _ensure_rest_hub() -> void:
 	if rest_hub == null or not is_instance_valid(rest_hub):
 		rest_hub = REST_HUB_SCENE.instantiate()
 		rest_hub.reward_picked.connect(_on_rest_reward)
 		rest_hub.next_stage_pressed.connect(_on_rest_next_stage)
 		add_child(rest_hub)
-	rest_hub.open_hub()
-	get_tree().paused = true
 
 func _on_rest_reward(reward_id: String) -> void :
 	if player == null or rest_hub == null:
@@ -1303,6 +1306,7 @@ func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
 # Only an explicit web practice link selects these. Use the campaign forge math
 # and a practice wallet, with a fresh hero and real damage in every preset.
 const BALANCE_BUILDS := {
+	&"balance_random": {},
 	&"balance_drone": {"drone_up":9, "critical_glasses":9},
 	&"balance_mid": {"drone_up":6, "critical_glasses":6},
 	&"balance_gun": {"gun_up":9, "critical_glasses":9},
@@ -1311,12 +1315,15 @@ const BALANCE_BUILDS := {
 }
 
 func prepare_balance_duel(mode: StringName) -> void:
-	current_level = 20
+	current_level = 27 if mode==&"balance_random" else 20
 	player.apply_level_growth(current_level)
 	level_manager.level = current_level
 	spawner.handle_level_up(current_level)
 	level_manager.label.text = L10n.text("Level: %d (Trial test)") % current_level
 	_on_upgrade_selected("pickup_up", 0)
+	if mode==&"balance_random":
+		_ensure_rest_hub()
+		preload("res://shuo/practice_27.gd").equip(self,randi())
 	var build: Dictionary = BALANCE_BUILDS[mode]
 	for id in build:
 		for i in int(build[id]): _on_upgrade_selected(id)

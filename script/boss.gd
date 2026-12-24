@@ -311,6 +311,9 @@ func get_status_echo_kind(poison_tick: float) -> int:
 func get_status_echo_damage(poison_tick: float) -> float:
 	return poison_tick
 
+func _guard_damage(amount: float) -> float:
+	return amount
+
 func apply_hit(hit_data: Dictionary) -> void :
 	if is_dying:
 		return
@@ -327,6 +330,7 @@ func apply_hit(hit_data: Dictionary) -> void :
 		crit_multiplier = critical_player.roll_critical_multiplier(hit_data)
 	damage_value *= crit_multiplier
 	if blade_ice != null: damage_value += blade_ice.break_damage(self, hit_data)
+	if not damage_is_final: damage_value = _guard_damage(damage_value)
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
 	if damage_value > 0 and not hit_data.get("from_status", false):

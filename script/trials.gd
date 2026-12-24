@@ -8,7 +8,7 @@ const HORDE := preload("res://script/wooden_trial.gd")
 const TITLES := {"power": "力量试炼", "speed": "速度试炼", "wooden": "木头人挑战", "shuo": "月桥决斗"}
 enum TrialFlow{IDLE, INTRO, ACTIVE, RESULT, DONE}
 const RULES: = {
-	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n横扫会回身追击。红区锁定后再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n破防值满 24 点，朔虚弱 2 秒。持续伤害不计。\n拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。\n远射伤害较低，虚弱条亮度降低后远射加成结束。",
+	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n朔的生命随装备提升，连击时防御增强。朔的攻击随你的生命上限和减伤提升。\n横扫会回身追击。红区锁定后再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n破防值满 24 点，朔虚弱 2 秒。持续伤害不计。\n拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。\n远射伤害较低，虚弱条亮度降低后远射加成结束。",
 	"wooden": "目标：原地抵挡 60 秒怪潮，活下来即通过。\n移动和冲刺锁定，自动攻击与装备效果保留。\n可点击左侧神兽技能治疗、清场或防御。\n每 20 秒增强一波，击杀仍会掉落补给。\n开始与重试都会补满生命，说明页不计时。",
 	"power": "目标：60 秒内击败重甲机械章鱼。\n它移动较慢、血量很高，会用激光锁定你。\n听到锁定音，留意红色瞄准线和准星。\n最后一段预警方向固定：横移或冲刺躲激光。\n说明页不计时，准备好后点击开始。\n卡片和已获得的神兽技能均可使用。", 
 	"speed": "目标：击败近身瞬移的巫刃术士。\n它瞬移到你身边后，0.5 秒内发起扇形斩击。\n红色预警期间按 Shift / DASH 冲刺避开。\n成功冲刺躲斩后，才有 1.5 秒反击窗口。\n屏障关闭时攻击无效，耐心等下一轮。\n本关不限总时间，卡片与神兽技能均可使用。"
@@ -39,8 +39,15 @@ var continue_button: Button
 var settle_button: Button
 var horde: Node2D
 var _duel_scene: PackedScene
+var _pilot: RefCounted
+var _duel_breaks := 0
+var _duel_percent := 0
+var _watch_button: Button
+var _reroll_button: Button
 
 func _ready() -> void :
+	set_physics_process(false)
+	process_physics_priority = -10
 	game = get_parent()
 	player = game.get_node("Player")
 	_build_ui()
@@ -72,15 +79,80 @@ func begin(value: String) -> void :
 	game.spawner_ui.hide()
 	_set_controls(false)
 	get_node("/root/AudioManager").play_game_bgm(game.spawner.stage)
+	if _sparring():
+		_sparring_menu()
+		return
 	_show_modal(L10n.text(TITLES[kind]) + L10n.text(" · 挑战说明"), L10n.text(RULES[kind]))
 	start_button = _button(L10n.text("开始试炼"), start_attempt)
 	_fit()
 	get_tree().paused = true
 	start_button.grab_focus()
 
+func _sparring() -> bool:
+	return kind=="shuo" and game.diagnostic_mode=="balance_random"
+
+func _duel_summary() -> String:
+	return L10n.text("%.1f 秒 · 破防 %d 次 · 朔剩余 %d%%") % [elapsed, _duel_breaks, _duel_percent]
+
+func _failure_text() -> String:
+	if kind == "shuo":
+		return _duel_summary() + "\n\n" + L10n.text("保留等级和装备，双方满血再战。\n重置冲刺和神兽技能冷却。")
+	return L10n.text(_result_reason) + L10n.text("\n卡片与神兽技能会保留。\n重试会回复生命，并重置冲刺。\n也可以放弃本次试炼，按下方选项继续。")
+
+func _practice_text() -> void:
+	var header := L10n.text("月桥决斗 · 27 级")
+	if flow==TrialFlow.RESULT:
+		header += L10n.text(" · 通过") if _passed else L10n.text(" · 未通过")
+	var lines := PackedStringArray()
+	if flow==TrialFlow.RESULT:
+		lines.append(_duel_summary())
+	var stats := preload("res://shuo/duel_stats.gd").new()
+	stats.configure(game)
+	lines.append(L10n.text("生命 %d · 减伤 %d%% · 朔生命 %d") % [roundi(player.max_player_health),roundi(player.damage_reduction*100),roundi(stats.health*game.run_difficulty.health_scale)])
+	var items := PackedStringArray()
+	for card in game.forge.cards:
+		items.append("%s +%d" % [L10n.text(game.equipment_panel.EQUIP_DEFS[card.id].title),card.level])
+	lines.append("   ".join(items))
+	lines.append("")
+	lines.append(L10n.text("等红区锁定再绕背。破防后有 2 秒可以全力攻击。"))
+	_title.text = header
+	_body.text = "\n".join(lines)
+
+func _sparring_menu() -> void:
+	_show_modal("","")
+	_practice_text()
+	var play := HBoxContainer.new()
+	var options := HBoxContainer.new()
+	_actions.add_child(play)
+	_actions.add_child(options)
+	start_button = _button(L10n.text("手动挑战"),start_attempt,play)
+	if flow==TrialFlow.RESULT: retry_button = start_button
+	_watch_button = _button(L10n.text("自动对战"),_watch,play)
+	_reroll_button = _button(L10n.text("换一套装备"),_reroll,options)
+	_button(L10n.text("返回主页"),get_tree().current_scene._on_game_end_ui_main_menu_pressed,options)
+	_fit()
+	get_tree().paused = true
+	start_button.grab_focus()
+
+func _reroll() -> void:
+	if _sparring() and not active_fight():
+		get_tree().current_scene._launch_run(&"balance_random")
+
+func _watch() -> void:
+	if not _sparring() or flow not in [TrialFlow.INTRO, TrialFlow.RESULT]: return
+	start_attempt()
+	_set_controls(false)
+	_pilot = preload("res://shuo/sparring.gd").new()
+	set_physics_process(true)
+
+func _physics_process(_delta: float) -> void:
+	if _pilot!=null and active_fight() and not get_tree().paused:
+		_pilot.step(game,enemy)
+
 func start_attempt() -> void :
 	if flow != TrialFlow.INTRO and flow != TrialFlow.RESULT:
 		return
+	var retrying_shuo := kind == "shuo" and flow == TrialFlow.RESULT and not _passed
 	_cleanup_enemy()
 	_token += 1
 	elapsed = 0
@@ -93,6 +165,9 @@ func start_attempt() -> void :
 	player.player_health = player.max_player_health
 	player.full_heal()
 	player.reset_dash()
+	# A rematch starts fresh. First entry still carries cooldowns from the horde.
+	if retrying_shuo or _sparring():
+		game.beast_powers.reset_for_rematch()
 	game.damage_flash.reset()
 	var mobile: = get_node("/root/MobileInput")
 	mobile.clear_move()
@@ -157,6 +232,9 @@ func fail(reason: String) -> void :
 
 func _finish(passed: bool, reason: String) -> void :
 	_result_reason=reason
+	if kind == "shuo" and is_instance_valid(enemy):
+		_duel_breaks = enemy.breaks
+		_duel_percent = ceili(100.0 * enemy.boss_current_health / enemy.health_max_value)
 	flow = TrialFlow.RESULT
 	Engine.time_scale = 1.0
 	game.spawner._boss_fight_active = false
@@ -167,8 +245,11 @@ func _finish(passed: bool, reason: String) -> void :
 	_hud.hide()
 	_set_controls(false)
 	get_node("/root/AudioManager").play_game_bgm(game.spawner.stage)
+	if _sparring():
+		_sparring_menu()
+		return
 	var name_text: String = L10n.text(TITLES[kind])
-	var body: = (L10n.text("成功击败试炼敌人！\n用时 %.1f 秒。\n继续后进入休整区，保留当前全部构筑。") % elapsed) if passed else reason + L10n.text("\n卡片与神兽技能会保留。\n重试会回复生命，并重置冲刺。\n也可以放弃本次试炼，按下方选项继续。")
+	var body: = (L10n.text("成功击败试炼敌人！\n用时 %.1f 秒。\n继续后进入休整区，保留当前全部构筑。") % elapsed) if passed else _failure_text()
 	if passed and kind == "speed":
 		body = L10n.text("成功抓住冲刺反击的时机，击败巫刃术士！\n接下来是木头人挑战：原地抵挡 60 秒怪潮。\n保留全部装备与神兽技能，准备好后继续。")
 	if passed and kind == "wooden":
@@ -177,7 +258,11 @@ func _finish(passed: bool, reason: String) -> void :
 		body = L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。") % elapsed
 	_show_modal(name_text + (L10n.text(" · 通过") if passed else L10n.text(" · 未通过")), body)
 	if not passed:
-		retry_button = _button(L10n.text("重试试炼"), start_attempt)
+		retry_button = _button(L10n.text("继续挑战朔") if kind == "shuo" else L10n.text("重试试炼"), start_attempt)
+		if kind == "shuo":
+			_body_scroll.scroll_vertical = 0
+			GamePalette.apply_neutral_button(retry_button)
+			retry_button.add_theme_stylebox_override("focus", GamePalette.neutral_surface(GamePalette.UI_GREY_DARK, GamePalette.PLAYER_CYAN))
 	if kind == "power":
 		continue_button = _button(L10n.text("继续休整") if passed else L10n.text("放弃本次试炼 · 继续主线"), _continue.bind(false))
 	elif kind == "speed":
@@ -206,6 +291,10 @@ func _continue(settle: bool) -> void :
 	completed.emit(kind, _passed, settle)
 
 func _cleanup_enemy(restore_world := true) -> void :
+	if _pilot!=null:
+		set_physics_process(false)
+		_pilot.stop()
+		_pilot = null
 	player.set_movement_locked(false)
 	if is_instance_valid(horde): horde.stop()
 	if is_instance_valid(enemy):
@@ -314,11 +403,16 @@ func _show_modal(title: String, body: String) -> void :
 	_icon.texture = load(icons[kind])
 	_modal.show()
 
-func _button(text_value: String, callback: Callable) -> Button:
+func _button(text_value: String, callback: Callable, row: HBoxContainer = null) -> Button:
 	var button: = Button.new()
 	button.text = text_value
 	button.pressed.connect(callback)
-	_actions.add_child(button)
+	if row:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		L10n.button_overflow(button)
+		row.add_child(button)
+	else:
+		_actions.add_child(button)
 	return button
 
 func _update_clock() -> void :
@@ -340,15 +434,19 @@ func _fit() -> void :
 	UiFonts.apply_to_label(_title, int((22 if compact else 26) * scale_ui), true)
 	UiFonts.apply_to_label(_body, int((14 if compact else 16) * scale_ui))
 	_icon.custom_minimum_size = Vector2.ONE * (36 if compact else 64) * scale_ui
-	for button in _actions.get_children():
+	for button in _actions.find_children("*","Button",true,false):
 		button.custom_minimum_size.y = 48 * scale_ui
-		UiFonts.apply_to_button(button, int(17 * scale_ui))
+		var rematch := kind == "shuo" and button == retry_button and not _sparring()
+		UiFonts.apply_to_button(button, int((19 if rematch else 17) * scale_ui), rematch)
 	var hud_ui: float=HUD_LAYOUT.display_scale(self)
 	_clock.position = Vector2(vp.x-(HUD_LAYOUT.SIDE_MARGIN+48)*hud_ui,(HUD_LAYOUT.header_top(self)+80)*hud_ui)
 	_clock.size = Vector2(48*hud_ui,HUD_LAYOUT.STATUS_ROW_HEIGHT*hud_ui)
 	UiFonts.apply_to_label(_clock,int(14*hud_ui),true)
 
 func refresh_language() -> void:
+	if _sparring() and flow in [TrialFlow.INTRO,TrialFlow.RESULT]:
+		_practice_text()
+		return
 	if flow == TrialFlow.INTRO:
 		_title.text=L10n.text(TITLES[kind])+L10n.text(" · 挑战说明")
 		_body.text=L10n.text(RULES[kind])
@@ -359,4 +457,4 @@ func refresh_language() -> void:
 			elif kind=="wooden": _body.text=L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n累计 24 点破防值，让朔陷入 2 秒虚弱。")
 			elif kind=="shuo": _body.text=L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。")%elapsed
 			else: _body.text=L10n.text("成功击败试炼敌人！\n用时 %.1f 秒。\n继续后进入休整区，保留当前全部构筑。")%elapsed
-		else: _body.text=L10n.text(_result_reason)+L10n.text("\n卡片与神兽技能会保留。\n重试会回复生命，并重置冲刺。\n也可以放弃本次试炼，按下方选项继续。")
+		else: _body.text = _failure_text()

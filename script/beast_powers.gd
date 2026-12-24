@@ -350,6 +350,14 @@ func reset_effects() -> void :
 		_reward.hide()
 	_canvas.hide()
 
+func reset_for_rematch() -> void:
+	reset_effects()
+	_notice_left = 0.0
+	_notice.hide()
+	cooldowns.fill(0.0)
+	_refresh()
+	set_hud_visible(true)
+
 func refresh_language() -> void:
 	for index in unlocked:
 		_buttons[index].tooltip_text=L10n.text(TITLES[index])+"\n"+description_for(index)+L10n.text("\n点击直接释放 / E 释放当前 / Q 键切换")

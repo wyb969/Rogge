@@ -11,6 +11,7 @@ func check(value: bool, msg: String) -> void:
 	if not value: failures.append(msg)
 
 func _run() -> void:
+	if "--zh" in OS.get_cmdline_user_args(): root.get_node("SettingsStore").set_language("zh_CN")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
@@ -34,27 +35,32 @@ func _run() -> void:
 	p.full_heal()
 	p.reset_critical_glasses()
 	p.global_position = b.board.to_world(b.feet - Vector2(40,0))
+	check(b.duel.guard>0 and b.health_max_value>5800.0, "forged offensive gear scales the encounter")
 	var hp: float = b.boss_current_health
 	b.apply_hit({"damage":100.0,"effect":"drone_laser","first_laser_tick":true})
 	b.apply_hit({"damage":100.0,"effect":"drone_laser","first_laser_tick":false})
-	check(b.streak == 1 and is_equal_approx(hp - b.boss_current_health, 34.0), "one beam, two ranged ticks")
+	check(b.streak == 1 and is_equal_approx(b.duel.pressure,34.0) and hp-b.boss_current_health>0 and hp-b.boss_current_health<34.0*1.65, "one beam, two ranged ticks")
 	b.apply_hit({"damage":1.0,"source":g.draw_slash})
 	check(b.streak == 4, "slash adds three")
 	p.global_position = b.board.to_world(b.feet - Vector2(126,0))
-	hp = b.boss_current_health
+	var before_mark: float = b.duel.pressure
 	b.apply_hit({"source":g.ghost_dash,"from_status":true,"damage":100.0})
-	check(b.streak == 4 and is_equal_approx(hp - b.boss_current_health,72.0), "delayed melee")
+	check(b.streak == 4 and is_equal_approx(b.duel.pressure-before_mark,72.0), "delayed melee")
 	b.streak = 23
 	b.apply_hit({"damage":1.0,"source":g.draw_slash})
 	for i in 12: b._physics_process(1.0/60.0)
 	check(b.exposed() and b.ranged_bonus_available(), "weak phase")
 	hp = b.boss_current_health
+	b.ranged_bonus_used = b.health_max_value*b.RANGED_BONUS_SHARE-5.0
+	var before_bonus: float = b.ranged_bonus_used
+	var previous: float = b.duel.pressure
 	b.apply_hit({"damage":2000.0,"effect":"gun"})
-	check(is_equal_approx(hp - b.boss_current_health,1440.0) and is_equal_approx(b.ranged_bonus_used,1100.0) and not b.ranged_bonus_available(), "full crossing shot")
+	check(is_equal_approx(b.duel.pressure-previous,1440.0) and not b.ranged_bonus_available(), "full crossing shot")
+	check(is_equal_approx(b.ranged_bonus_used-before_bonus,(hp-b.boss_current_health)*0.55/0.72), "only actual extra damage counts")
 	b.apply_hit({"damage":100.0,"effect":"gun"})
-	check(is_equal_approx(hp - b.boss_current_health,1457.0), "ranged base after threshold")
+	check(is_equal_approx(b.duel.pressure-previous,1457.0), "ranged base after threshold")
 	b.apply_hit({"source":g.ghost_dash,"from_status":true,"damage":100.0})
-	check(is_equal_approx(hp - b.boss_current_health,1707.0), "melee unaffected by threshold")
+	check(is_equal_approx(b.duel.pressure-previous,1707.0), "melee unaffected by threshold")
 	await main._on_game_end_ui_main_menu_pressed()
 	for i in 4: await process_frame
 	await main._launch_run(&"",{"cards":["gun_up"]})
@@ -63,7 +69,8 @@ func _run() -> void:
 	g.spawner.stage = 5
 	g.player.max_player_health = 950
 	g._open_rest_hub()
-	check(g.rest_hub._duel_preview("defense").contains("114") and g.rest_hub._duel_preview("max_hp").contains("86"), "lethal hit preview")
+	var preview := str(TranslationServer.translate("当前满血 · 朔二阶段不死斩首刀后剩 %d"))
+	check(g.rest_hub._duel_preview("defense")==preview % 34 and g.rest_hub._duel_preview("max_hp")==preview % 86, "scaled first cut after projected reward")
 	print("BALANCE ",mode," checks=",checks," failures=",failures)
 	main.queue_free()
 	await process_frame

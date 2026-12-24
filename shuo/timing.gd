@@ -1,5 +1,7 @@
 extends RefCounted
 
+const MELEE_SCALE := [5.25, 6.0]
+
 # Read at 60 ticks per second. Arrays store local pose X, visual Z and packed effect frame bounds.
 const CLIPS = [{"id":"tide","name":"浮舟飞度","sub":"八连斩","frames":216,"armor":[24,154],
 "open":154,"color":"#ffbe60","tip":"前两刀后绕到背侧。看见刀举过头顶，再躲最后一下。","cue":[[0,"沉肩蓄势"],[38,"交叉二连"],[55,"停拍"],[75,"五刀追身"],[115,"举刀"],[146,"落刃"],[154,"收招"]],

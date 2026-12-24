@@ -104,7 +104,7 @@ func get_damage(rank: int = -1) -> float:
 
 func get_drone_count(rank: int = -1) -> int:
 	if rank < 0: rank = level
-	var count := 1 + int((rank - 1) / 3)
+	var count := 3 if rank == 6 else 1 + int((rank - 1) / 3)
 	return mini(8, count) if forged_damage >= 0.0 else count
 
 func get_respawn_interval(rank: int = -1) -> float:

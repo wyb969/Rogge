@@ -121,9 +121,7 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 			return {"percent": weighted(p.lifesteal_percent_for(1),p.LIFESTEAL_PERCENT_STEP,power,peak),
 				"cap": weighted(p.lifesteal_cap_for(1),p.LIFESTEAL_CAP_STEP,power,peak), "flat": p.LIFESTEAL_FLAT * peak}
 		"critical_glasses":
-			# Above guaranteed crit, additional contribution raises the bonus damage.
-			var chance := power * CRIT.CHANCE_PER_LEVEL
-			return {"chance": minf(chance,1.0), "crit": 1.0 + (CRIT.damage_multiplier_for(count) - 1.0) * maxf(1.0,chance)}
+			return CRIT.forge_profile(count, power)
 	return {}
 
 static func apply(g: Node, id: String, old_count: int, count: int, old_power: float, power: float, peak := -1.0) -> void:

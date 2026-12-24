@@ -106,6 +106,11 @@ func _ready() -> void :
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
+			"--practice-shuo-drone": await _launch_run(&"balance_drone")
+			"--practice-shuo-mid": await _launch_run(&"balance_mid")
+			"--practice-shuo-gun": await _launch_run(&"balance_gun")
+			"--practice-shuo-mixed": await _launch_run(&"balance_mixed")
+			"--practice-shuo-sword": await _launch_run(&"balance_sword")
 			"--practice-shuo-bolt": await _launch_run(&"trial_shuo_bolt")
 			"--practice-wooden": await _launch_run(&"trial_wooden")
 			"--practice-rush-a": await _launch_run(&"rush_a")
@@ -421,7 +426,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 		await load_new_game()
 	game.diagnostic_mode = str(mode) if mode != &"" else "normal"
 	game.player.set_hero(hero_index if mode == &"" else 0)
-	start_game(_rolled_start or mode == &"forge")
+	start_game(_rolled_start or mode == &"forge" or mode in game.BALANCE_BUILDS)
 	if mode == &"":
 		game._on_upgrade_selected(HEROES.START_CARDS[hero_index],0)
 		for id in opening.get("cards", []):
@@ -533,6 +538,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			test.name = "StabilityTest"
 			game.add_child(test)
 			test.start()
+	if mode in game.BALANCE_BUILDS:
+		game.prepare_balance_duel(mode)
 	if str(mode).begins_with("trial_"):
 		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
 	if str(mode).begins_with("beast_"):

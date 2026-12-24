@@ -8,7 +8,7 @@ const HORDE := preload("res://script/wooden_trial.gd")
 const TITLES := {"power": "力量试炼", "speed": "速度试炼", "wooden": "木头人挑战", "shuo": "月桥决斗"}
 enum TrialFlow{IDLE, INTRO, ACTIVE, RESULT, DONE}
 const RULES: = {
-	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n横扫会回身追击。红区锁定后再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n连续命中 24 次，趁虚弱的 2 秒近身猛攻。\n远射伤害较低，持续伤害不计连击。",
+	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n横扫会回身追击。红区锁定后再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n破防值满 24 点，朔虚弱 2 秒。持续伤害不计。\n拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。\n远射伤害较低，虚弱条亮度降低后远射加成结束。",
 	"wooden": "目标：原地抵挡 60 秒怪潮，活下来即通过。\n移动和冲刺锁定，自动攻击与装备效果保留。\n可点击左侧神兽技能治疗、清场或防御。\n每 20 秒增强一波，击杀仍会掉落补给。\n开始与重试都会补满生命，说明页不计时。",
 	"power": "目标：60 秒内击败重甲机械章鱼。\n它移动较慢、血量很高，会用激光锁定你。\n听到锁定音，留意红色瞄准线和准星。\n最后一段预警方向固定：横移或冲刺躲激光。\n说明页不计时，准备好后点击开始。\n卡片和已获得的神兽技能均可使用。", 
 	"speed": "目标：击败近身瞬移的巫刃术士。\n它瞬移到你身边后，0.5 秒内发起扇形斩击。\n红色预警期间按 Shift / DASH 冲刺避开。\n成功冲刺躲斩后，才有 1.5 秒反击窗口。\n屏障关闭时攻击无效，耐心等下一轮。\n本关不限总时间，卡片与神兽技能均可使用。"
@@ -172,7 +172,7 @@ func _finish(passed: bool, reason: String) -> void :
 	if passed and kind == "speed":
 		body = L10n.text("成功抓住冲刺反击的时机，击败巫刃术士！\n接下来是木头人挑战：原地抵挡 60 秒怪潮。\n保留全部装备与神兽技能，准备好后继续。")
 	if passed and kind == "wooden":
-		body = L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n连续命中 24 次，让朔陷入 2 秒虚弱。")
+		body = L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n累计 24 点破防值，让朔陷入 2 秒虚弱。")
 	if passed and kind=="shuo":
 		body = L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。") % elapsed
 	_show_modal(name_text + (L10n.text(" · 通过") if passed else L10n.text(" · 未通过")), body)
@@ -356,7 +356,7 @@ func refresh_language() -> void:
 		_title.text=L10n.text(TITLES[kind])+(L10n.text(" · 通过") if _passed else L10n.text(" · 未通过"))
 		if _passed:
 			if kind=="speed": _body.text=L10n.text("成功抓住冲刺反击的时机，击败巫刃术士！\n接下来是木头人挑战：原地抵挡 60 秒怪潮。\n保留全部装备与神兽技能，准备好后继续。")
-			elif kind=="wooden": _body.text=L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n连续命中 24 次，让朔陷入 2 秒虚弱。")
+			elif kind=="wooden": _body.text=L10n.text("成功抵挡 60 秒怪潮，移动与冲刺已恢复。\n下一站是月桥决斗。保留全部装备和神兽技能。\n累计 24 点破防值，让朔陷入 2 秒虚弱。")
 			elif kind=="shuo": _body.text=L10n.text("击败了鸣雷将 · 朔！用时 %.1f 秒。\n可以通关结算，或带着本局装备继续自由试炼。")%elapsed
 			else: _body.text=L10n.text("成功击败试炼敌人！\n用时 %.1f 秒。\n继续后进入休整区，保留当前全部构筑。")%elapsed
 		else: _body.text=L10n.text(_result_reason)+L10n.text("\n卡片与神兽技能会保留。\n重试会回复生命，并重置冲刺。\n也可以放弃本次试炼，按下方选项继续。")

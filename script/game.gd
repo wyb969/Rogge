@@ -271,7 +271,7 @@ func start_game(rolled_start := false) -> void :
 	if equipment_panel and equipment_panel.has_method("reset_equipment"):
 		equipment_panel.reset_equipment(not rolled_start)
 	if rolled_start:
-		forge.begin(self,diagnostic_mode == "forge")
+		forge.begin(self,diagnostic_mode == "forge" or StringName(diagnostic_mode) in BALANCE_BUILDS)
 		level_manager.level = current_level
 		level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
 		level_manager.label.text = L10n.text("等级 %d") % current_level
@@ -1300,6 +1300,29 @@ func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
 		beast_powers.finish_button.show()
 		call_deferred("_show_next_reward")
 
+# Only an explicit web practice link selects these. Use the campaign forge math
+# and a practice wallet, with a fresh hero and real damage in every preset.
+const BALANCE_BUILDS := {
+	&"balance_drone": {"drone_up":9, "critical_glasses":9},
+	&"balance_mid": {"drone_up":6, "critical_glasses":6},
+	&"balance_gun": {"gun_up":9, "critical_glasses":9},
+	&"balance_mixed": {"gun_up":6, "drone_up":3, "bomb":3, "critical_glasses":3, "draw_slash":3},
+	&"balance_sword": {"ice_wave":3, "draw_slash":6, "ghost_dash":3, "blood_vortex":3, "critical_glasses":3},
+}
+
+func prepare_balance_duel(mode: StringName) -> void:
+	current_level = 20
+	player.apply_level_growth(current_level)
+	level_manager.level = current_level
+	spawner.handle_level_up(current_level)
+	level_manager.label.text = L10n.text("Level: %d (Trial test)") % current_level
+	_on_upgrade_selected("pickup_up", 0)
+	var build: Dictionary = BALANCE_BUILDS[mode]
+	for id in build:
+		for i in int(build[id]): _on_upgrade_selected(id)
+	player.full_heal()
+	_open_trial_practice("shuo", 6)
+
 func prepare_trial_debug(kind: String) -> void :
 	var stage_num: = 4 if kind == "power" else 6
 	current_level = 8 if kind == "power" else 12
@@ -1317,6 +1340,9 @@ func prepare_trial_debug(kind: String) -> void :
 	player.full_heal()
 	for i in (2 if kind == "power" else 4):
 		beast_powers.unlock(i)
+	_open_trial_practice(kind, stage_num)
+
+func _open_trial_practice(kind: String, stage_num: int) -> void:
 	spawner._clear_minions()
 	spawner.stage = stage_num
 	spawner._ensure_stage_theme()

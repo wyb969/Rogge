@@ -1354,8 +1354,8 @@ Kills drop healing orbs; collect them to heal.,Kills drop healing orbs; collect 
 Lightning strikes several nearby enemies.,Lightning strikes several nearby enemies.,闪电自动跳向附近多个敌人。
 周期性选择附近不同目标并落雷。升级提高伤害、目标数量和范围。同次攻击选择不同敌人，适合清理分散目标。,"Periodically strikes distinct nearby targets. Upgrades increase damage, target count and range. Each strike selects different enemies, making it useful against scattered groups.",周期性选择附近不同目标并落雷。升级提高伤害、目标数量和范围。同次攻击选择不同敌人，适合清理分散目标。
 "Periodically strikes distinct nearby targets. Upgrades increase damage, target count and range. Each strike selects different enemies, making it useful against scattered groups.","Periodically strikes distinct nearby targets. Upgrades increase damage, target count and range. Each strike selects different enemies, making it useful against scattered groups.",周期性选择附近不同目标并落雷。升级提高伤害、目标数量和范围。同次攻击选择不同敌人，适合清理分散目标。
-直接攻击有几率暴击，满级必定暴击。,Direct attacks can crit; max rank guarantees crits.,直接攻击有几率暴击，满级必定暴击。
-Direct attacks can crit; max rank guarantees crits.,Direct attacks can crit; max rank guarantees crits.,直接攻击有几率暴击，满级必定暴击。
+直接攻击可暴击，升级提高暴击收益。,Upgrade for stronger critical hits on direct attacks.,直接攻击可暴击，升级提高暴击收益。
+Upgrade for stronger critical hits on direct attacks.,Upgrade for stronger critical hits on direct attacks.,直接攻击可暴击，升级提高暴击收益。
 每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。,"Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.",每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。
 "Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.","Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.",每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。
 吹退前方敌人，并追加一跳已有异常。,Gusts push enemies back and tick existing burn or poison.,吹退前方敌人，并追加一跳已有异常。
@@ -1914,48 +1914,54 @@ Choose one of four rewards,Choose one of four rewards,四选一 · 确认前可�
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
-连续命中 24 次，趁虚弱的 2 秒近身猛攻。
-远射伤害较低，持续伤害不计连击。","Defeat Shuo with your gear and guardian powers.
+破防值满 24 点，朔虚弱 2 秒。持续伤害不计。
+拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
+远射伤害较低，虚弱条亮度降低后远射加成结束。","Defeat Shuo with your gear and guardian powers.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
-Land 24 hits to break his guard. Close in for 2 seconds.
-Ranged hits deal less. Damage over time adds no hits.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+Build 24 Break for a 2s opening. Damage over time adds none.
+Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
+Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
-连续命中 24 次，趁虚弱的 2 秒近身猛攻。
-远射伤害较低，持续伤害不计连击。"
+破防值满 24 点，朔虚弱 2 秒。持续伤害不计。
+拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
+远射伤害较低，虚弱条亮度降低后远射加成结束。"
 "Defeat Shuo with your gear and guardian powers.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
-Land 24 hits to break his guard. Close in for 2 seconds.
-Ranged hits deal less. Damage over time adds no hits.","Defeat Shuo with your gear and guardian powers.
+Build 24 Break for a 2s opening. Damage over time adds none.
+Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
+Ranged hits deal less. The bar dims when their bonus ends.","Defeat Shuo with your gear and guardian powers.
 He turns between swings. Cross behind him after the red tell.
 Stay clear for the second cut of the heavy slash.
 Leave the arrow circle before lightning stuns you for 1s.
-Land 24 hits to break his guard. Close in for 2 seconds.
-Ranged hits deal less. Damage over time adds no hits.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
+Build 24 Break for a 2s opening. Damage over time adds none.
+Draw Slash +3. Laser +1 per beam. Ghost marks deal double.
+Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 朔。保留本局装备和神兽技能。
 横扫会回身追击。红区锁定后再绕背。
 不死斩会再斩一次，别急着回到刀路上。
 雷箭落地后会引雷，留在圈内会麻痹 1 秒。
-连续命中 24 次，趁虚弱的 2 秒近身猛攻。
-远射伤害较低，持续伤害不计连击。"
+破防值满 24 点，朔虚弱 2 秒。持续伤害不计。
+拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
+远射伤害较低，虚弱条亮度降低后远射加成结束。"
 "成功抵挡 60 秒怪潮，移动与冲刺已恢复。
 下一站是月桥决斗。保留全部装备和神兽技能。
-连续命中 24 次，让朔陷入 2 秒虚弱。","You held the line for 60 seconds. Movement and dashing are back.
+累计 24 点破防值，让朔陷入 2 秒虚弱。","You held the line for 60 seconds. Movement and dashing are back.
 Next is Moonbridge Duel. Keep your gear and guardian powers.
-Land 24 hits to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
 下一站是月桥决斗。保留全部装备和神兽技能。
-连续命中 24 次，让朔陷入 2 秒虚弱。"
+累计 24 点破防值，让朔陷入 2 秒虚弱。"
 "You held the line for 60 seconds. Movement and dashing are back.
 Next is Moonbridge Duel. Keep your gear and guardian powers.
-Land 24 hits to expose Shuo for 2 seconds.","You held the line for 60 seconds. Movement and dashing are back.
+Build 24 Break to expose Shuo for 2 seconds.","You held the line for 60 seconds. Movement and dashing are back.
 Next is Moonbridge Duel. Keep your gear and guardian powers.
-Land 24 hits to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
 下一站是月桥决斗。保留全部装备和神兽技能。
-连续命中 24 次，让朔陷入 2 秒虚弱。"
+累计 24 点破防值，让朔陷入 2 秒虚弱。"
 "击败了鸣雷将 · 朔！用时 %.1f 秒。
 可以通关结算，或带着本局装备继续自由试炼。","You defeated Shuo in %.1f seconds!
 Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 朔！用时 %.1f 秒。
@@ -1994,11 +2000,23 @@ Recovering,Recovering,起身
 Defeated,Defeated,击破
 稳身 %.1f 秒,Steady %.1fs,稳身 %.1f 秒
 Steady %.1fs,Steady %.1fs,稳身 %.1f 秒
-连击 %d/%d,Hits %d/%d,连击 %d/%d
-Hits %d/%d,Hits %d/%d,连击 %d/%d
+破防值 %d/%d,Break %d/%d,破防值 %d/%d
+Break %d/%d,Break %d/%d,破防值 %d/%d
 收招,Opening,收招
 Opening,Opening,收招
 每秒最低衰减,Min. Decay per Second,每秒最低衰减
 Min. Decay per Second,Min. Decay per Second,每秒最低衰减
 初始保护时间,Initial Grace,初始保护时间
 Initial Grace,Initial Grace,初始保护时间
+3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。,Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。
+Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。
+4级两架，6级三架。月桥每束激光只加1点破防值。,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,4级两架，6级三架。月桥每束激光只加1点破防值。
+Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,4级两架，6级三架。月桥每束激光只加1点破防值。
+穿过朔时留下的鬼印按近战结算，伤害翻倍。,Dash through Shuo to leave a mark that deals double damage as a melee hit.,穿过朔时留下的鬼印按近战结算，伤害翻倍。
+Dash through Shuo to leave a mark that deals double damage as a melee hit.,Dash through Shuo to leave a mark that deals double damage as a melee hit.,穿过朔时留下的鬼印按近战结算，伤害翻倍。
+每次命中朔增加3点破防值。,Each hit on Shuo adds 3 Break.,每次命中朔增加3点破防值。
+Each hit on Shuo adds 3 Break.,Each hit on Shuo adds 3 Break.,每次命中朔增加3点破防值。
+当前满血 · 朔二阶段不死斩首刀致命,At full HP · Shuo II's first Rift cut is lethal,当前满血 · 朔二阶段不死斩首刀致命
+At full HP · Shuo II's first Rift cut is lethal,At full HP · Shuo II's first Rift cut is lethal,当前满血 · 朔二阶段不死斩首刀致命
+当前满血 · 朔二阶段不死斩首刀后剩 %d,At full HP · Shuo II's first Rift cut leaves %d HP,当前满血 · 朔二阶段不死斩首刀后剩 %d
+At full HP · Shuo II's first Rift cut leaves %d HP,At full HP · Shuo II's first Rift cut leaves %d HP,当前满血 · 朔二阶段不死斩首刀后剩 %d

@@ -72,6 +72,7 @@ func _physics_process(delta: float) -> void:
 		_damage = stats.damage
 		_windup = FX.IMPACT_TIME
 		_cooldown = stats.interval
+		game.player.draw_slash_pose(_windup)
 		_fx.play(center, _shape.radius, -1.0 if game.player._facing_left else 1.0)
 
 func _strike(center: Vector2) -> void:

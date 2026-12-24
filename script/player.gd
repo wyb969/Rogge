@@ -77,6 +77,16 @@ func _play_action(action: String, duration: float) -> void:
 func cast_pose() -> void:
 	if player_health > 0 and not dashing: _play_action("cast", 0.40)
 
+func draw_slash_pose(windup: float) -> void:
+	# Use the hero's existing cast frames. Never replace a dash, hurt pose or stun.
+	if player_health <= 0 or _action_left > 0 or dashing or movement_locked: return
+	if electric_stun_left > 0 or terrain_impulse.is_active(): return
+	_action = "cast"
+	_action_left = windup * 4.0
+	var clip := _clip(_action)
+	var fps := animated_sprite_2d.sprite_frames.get_animation_speed(clip)
+	animated_sprite_2d.play(clip, 1.0 / (windup * fps))
+
 
 var pickup_range: float
 

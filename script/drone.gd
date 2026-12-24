@@ -103,7 +103,7 @@ func _start_laser() -> void :
 	laser_tick_left = 0.0
 	if AudioManager and AudioManager.has_method("play_drone_attack"):
 		AudioManager.play_drone_attack()
-	_apply_laser_hit()
+	_apply_laser_hit(true)
 	_draw_laser_to(target.global_position)
 
 func _update_laser(delta: float) -> void :
@@ -128,7 +128,7 @@ func _update_laser(delta: float) -> void :
 	if laser_time_left <= 0.0:
 		_clear_laser()
 
-func _apply_laser_hit() -> void :
+func _apply_laser_hit(first_tick := false) -> void :
 	if laser_target == null or not is_instance_valid(laser_target):
 		return
 	if not laser_target.is_in_group("EnemyGroup"):
@@ -138,7 +138,8 @@ func _apply_laser_hit() -> void :
 		laser_target.apply_hit({
 			"damage": damage, 
 			"direction": dir, 
-			"effect": "drone_laser", 
+			"effect": "drone_laser",
+			"first_laser_tick": first_tick,
 			"source": self
 		})
 

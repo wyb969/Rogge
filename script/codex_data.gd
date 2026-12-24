@@ -75,7 +75,7 @@ const CARDS = {
 		"detail": "周期性选择附近不同目标并落雷。升级提高伤害、目标数量和范围。同次攻击选择不同敌人，适合清理分散目标。"
 	},
 	"critical_glasses": {
-		"summary": "直接攻击有几率暴击，满级必定暴击。",
+		"summary": "直接攻击可暴击，升级提高暴击收益。",
 		"detail": "每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。"
 	},
 	"banana_fan": {
@@ -470,6 +470,10 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 
 static func quality_summary(id: String) -> String:
 	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") else summary(id)
+	if id == "critical_glasses": info = L10n.text("3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。")
+	if id == "drone_up": info += "\n" + L10n.text("4级两架，6级三架。月桥每束激光只加1点破防值。")
+	if id == "ghost_dash": info += "\n" + L10n.text("穿过朔时留下的鬼印按近战结算，伤害翻倍。")
+	if id == "draw_slash": info += "\n" + L10n.text("每次命中朔增加3点破防值。")
 	if id == "dragon_amp": return info + "\n" + L10n.text(FORGE.AMP_FORGE_TIP)
 	return info + "\nLv.9 · " + L10n.text(FORGE.orange_text(id))
 

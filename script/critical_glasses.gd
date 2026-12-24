@@ -11,6 +11,14 @@ static func chance_for(rank: int) -> float:
 static func damage_multiplier_for(rank: int) -> float:
 	return MASTER_MULTIPLIER if rank >= MAX_LEVEL else BASE_MULTIPLIER
 
+# Rank 3 guarantees a critical hit. The fifth-hit awakening stays in Player.
+const FORGE_MULTIPLIERS := [1.0, 1.5, 1.5, 1.5, 1.65, 2.0, 2.1, 2.15, 2.2]
+
+static func forge_profile(rank: int, power: float) -> Dictionary:
+	var bonus := maxf(0.0, power - 15.0)
+	var crit: float = FORGE_MULTIPLIERS[rank] if rank < 9 else 2.25 + 0.50 * bonus / (bonus + 10.0)
+	return {"chance": minf(1.0, power * CHANCE_PER_LEVEL), "crit": crit}
+
 static func roll_multiplier(rank: int, hit: Dictionary, rng: RandomNumberGenerator) -> float:
 	return roll_chance(chance_for(rank), damage_multiplier_for(rank), hit, rng)
 

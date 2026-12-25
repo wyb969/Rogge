@@ -16,6 +16,7 @@ const HEROES := preload("res://script/hero_roster.gd")
 var hero_picker := preload("res://script/hero_picker.gd").new()
 var starter_lottery := preload("res://script/starter_lottery.gd").new()
 var hero_index := 0
+var lantern := preload("res://script/lantern_trial.gd").new()
 var practice := preload("res://script/pair_practice.gd").new()
 var game: Node = null
 var mobile_controls: CanvasLayer = null
@@ -58,6 +59,8 @@ func _ready() -> void :
 	menu_box.add_child(codex_button)
 	menu_box.move_child(codex_button,4)
 	menu_page.configure()
+	menu_page.shuo_button.pressed.connect(_start_pursuit)
+	menu_page.lantern_button.pressed.connect(_open_lantern)
 	$mainUI/Control.add_child(practice)
 	menu_page.practice.connect(func():
 		menu_page.hide()
@@ -107,6 +110,9 @@ func _ready() -> void :
 			"--practice-knight": await _launch_run(&"knight")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
 			"--practice-shuo-27": await _launch_run(&"balance_random")
+			# A real high-speed roll for the chase test. Reroll still picks a new kit.
+			"--practice-shuo-fast": await _start_pursuit()
+			"--practice-lantern": _open_lantern()
 			"--practice-shuo-drone": await _launch_run(&"balance_drone")
 			"--practice-shuo-mid": await _launch_run(&"balance_mid")
 			"--practice-shuo-gun": await _launch_run(&"balance_gun")
@@ -132,7 +138,22 @@ func _ready() -> void :
 			_: continue
 		break
 
+func _start_pursuit() -> void:
+	await _launch_run(&"balance_random", {}, 1799)
+
+func _open_lantern(after_shuo := false) -> void:
+	if not lantern.open(after_shuo): return
+	AudioManager.stop_bgm()
+	await lantern.closed
+	if after_shuo:
+		AudioManager.play_game_bgm(game.spawner.stage)
+		game.trials.lantern_button.grab_focus()
+	else:
+		AudioManager.play_menu_bgm()
+		menu_page.lantern_button.grab_focus()
+
 func _exit_tree() -> void:
+	lantern.dispose()
 	if self == get_tree().current_scene:
 		Input.set_custom_mouse_cursor(null)
 
@@ -375,6 +396,8 @@ func load_new_game() -> void :
 	game.name = "game"
 	game.add_to_group("game")
 	game_root.add_child(game)
+	if preload("res://script/lantern_trial.gd").supported():
+		game.trials.lantern_requested.connect(_open_lantern.bind(true))
 	mobile_controls.bind_player(game.player)
 
 	if game.has_signal("game_over"):
@@ -416,7 +439,7 @@ func _on_debug_necklace_pressed() -> void :
 func _on_debug_treasure_pressed() -> void :
 	await _launch_run(&"treasure")
 
-func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
+func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1) -> void :
 	if _starting_run or _returning_home:
 		return
 	_starting_run = true
@@ -540,7 +563,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}) -> void :
 			game.add_child(test)
 			test.start()
 	if mode in game.BALANCE_BUILDS:
-		game.prepare_balance_duel(mode)
+		game.prepare_balance_duel(mode,duel_seed)
 	if str(mode).begins_with("trial_"):
 		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
 	if str(mode).begins_with("beast_"):

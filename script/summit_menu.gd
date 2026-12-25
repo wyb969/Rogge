@@ -17,6 +17,8 @@ const ICONS := {
 @onready var title: Label = $VBoxContainer/TitleLabel
 @onready var controls: Label = $VBoxContainer/ControlsHint
 var practice_button := Button.new()
+var shuo_button := Button.new()
+var lantern_button := Button.new()
 var language := Button.new()
 var mark := TextureRect.new()
 
@@ -36,6 +38,13 @@ func _ready() -> void:
 	practice_button.text = "战斗练习"
 	box.add_child(practice_button)
 	practice_button.pressed.connect(func(): practice.emit())
+	shuo_button.name = "ShuoPursuit"
+	shuo_button.text = "朔 · 追击"
+	box.add_child(shuo_button)
+	lantern_button.name = "LanternTrial"
+	lantern_button.text = "弹幕试炼"
+	lantern_button.visible = preload("res://script/lantern_trial.gd").supported()
+	box.add_child(lantern_button)
 	language.name = "Language"
 	box.add_child(language)
 	language.pressed.connect(func(): SettingsStore.set_language("en" if SettingsStore.language=="zh_CN" else "zh_CN"))
@@ -64,6 +73,8 @@ func configure() -> void:
 			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_style(button)
 	box.move_child(practice_button,2)
+	box.move_child(shuo_button,3)
+	box.move_child(lantern_button,4)
 	_refresh(SettingsStore.language)
 	box.get_node("StartButton").grab_focus()
 
@@ -155,7 +166,7 @@ func _layout() -> void:
 	var unit := minf(size.y/600.0, size.x/870.0)
 	if tall: unit = minf(size.x/452.0,size.y/795.0)
 	var mid := size.x * (0.5 if tall else 0.238)
-	var y := minf(size.y*0.50,size.y-425*unit) if tall else size.y*0.263
+	var y := minf(size.y*0.50,size.y-498*unit) if tall else size.y*0.195
 	var w := 304*unit
 	var h := maxf(46*unit, minf(44*ui,62*unit))
 	var label := 18.0*unit
@@ -167,6 +178,12 @@ func _layout() -> void:
 	var second := first + (start_h+h)*0.5+gap
 	_place(practice_button,Vector2(mid,second),Vector2(w,h),label+2*unit)
 	var third := second+h+gap
+	if lantern_button.visible:
+		_place(shuo_button,Vector2(mid-(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
+		_place(lantern_button,Vector2(mid+(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
+	else:
+		_place(shuo_button,Vector2(mid,third),Vector2(w,h),label)
+	third += h+gap
 	_place(box.get_node("CodexButton"),Vector2(mid-(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
 	_place(box.get_node("SettingButton"),Vector2(mid+(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
 	var touch := DisplayServer.is_touchscreen_available() or tall

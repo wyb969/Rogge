@@ -13,7 +13,6 @@ const FX = [preload("res://shuo/art/tide_fx.png"), preload("res://shuo/art/bolt_
     preload("res://shuo/art/tempest_fx.png"),
     preload("res://shuo/art/awaken_fx.png"),
     preload("res://shuo/art/bolt_fx.png")]
-const PERSPECTIVE := 1.0 / 3.0
 const MOVE_TIDE := 0
 const MOVE_BOLT := 1
 const MOVE_SCAR := 2
@@ -174,7 +173,7 @@ func _crosses_arrow(p: Vector2, previous: Vector2) -> bool:
     return absf(lerpf(previous.y,p.y,t))<=BOLT_HALF_WIDTH+.0001
 
 func _contains_ground(p: Vector2, group: int, previous := Vector2.INF) -> bool:
-    # p is the unprojected target center. Dimensions already include the hurtbox allowance.
+    # p is the target in the same ground plane as the tell. Dimensions already include the hurtbox allowance.
     if ability in SWEEPS:
         var shape: Vector3 = SWEEPS[ability][group]
         var d := (p-_pivots[group])/Vector2(shape.x,shape.y)
@@ -211,12 +210,11 @@ func _telegraph() -> void:
     if group > 0: start = maxi(start, clip.groups[group-1][1] + 1)
     var progress := clampf(float(frame-start) / maxi(1,clip.groups[group][0]-start),0.0,1.0)
     var charge := Color("81eaff") if storm else Color("ffc36a")
-    draw_set_transform(Vector2.ZERO,0,Vector2(1,PERSPECTIVE))
     if ability in SWEEPS:
         if not active:
             var shape: Vector3 = SWEEPS[ability][group]
             var pivot := _pivots[group]
-            draw_set_transform(Vector2(pivot.x,0),0,Vector2(1,PERSPECTIVE*shape.y/shape.x))
+            draw_set_transform(Vector2(pivot.x,0),0,Vector2(1,shape.y/shape.x))
             DANGER_ART.sector(self,Vector2.ZERO,shape.x,0,deg_to_rad(shape.z),progress)
         if active:
             # The wave is drawn all the way to the cutting edge of the hitbox.
@@ -250,7 +248,7 @@ func _bolt_ring() -> void:
     var age := frame-BOLT_FLASH
     var fade := 1.0-smoothstep(2.0,14.0,float(age))
     var color := Color("74eaff")
-    draw_set_transform(BOLT_TARGET,0,Vector2(1,PERSPECTIVE))
+    draw_set_transform(BOLT_TARGET,0,Vector2.ONE)
     if age<0:
         var progress := float(frame-BOLT_LAND)/(BOLT_FLASH-BOLT_LAND)
         draw_arc(Vector2.ZERO,BOLT_RADIUS,-PI/2,-PI/2+TAU*maxf(progress,.01),48,Color.WHITE,2.6)

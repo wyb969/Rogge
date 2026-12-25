@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>千灯渡 · ROGGE 弹幕试炼</title>
+<meta name="theme-color" content="#0c1024">
+<link rel="icon" type="image/svg+xml" href="lantern.svg">
+<link rel="preload" as="font" href="./title.woff" type="font/woff" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-status="home">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3.5 22 12 12 27.5 2 12Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+<symbol id="halt" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.5"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="m2 12 10-9 10 9M5 10v10h5v-6h4v6h5V10"/></symbol>
+<symbol id="light" viewBox="0 0 24 24"><path d="M12 1v3M8 4h8M7 6q-6 5 0 10h10q6-5 0-10zM9 6q-3 5 0 10m6 0q3-5 0-10M9 18h6m-3 0v4"/></symbol>
+</defs>
+</svg>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <button id="leave">← 返回 ROGGE</button>
+  <section id="identity">
+    <div class="brand"><i></i>ROGGE<i></i></div>
+    <h1>千灯渡<span>试炼</span></h1>
+    <p id="tagline">护住白色光点，撑过六十秒</p>
+    <div class="actions">
+      <button class="action primary" id="start"><svg><use href="#play"/></svg><span>开始挑战</span></button>
+      <button class="action" id="watch"><svg><use href="#eye"/></svg><span>无伤演示</span></button>
+    </div>
+    <button id="guide" role="switch" aria-checked="false"><svg><use href="#light"/></svg>引路灯<i></i></button>
+    <div class="keys" id="manual"><div><kbd>WASD</kbd> 移动 <kbd>Shift</kbd> 慢走</div><div>也可按住鼠标或触屏拖动</div></div>
+    <div id="notation" class="keys" hidden><div id="notes"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div>亮起的按键表示当前走位</div></div>
+  </section>
+  <section class="frame" aria-label="千灯渡弹幕场">
+    <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <canvas id="arena" aria-label="方向键或 WASD 移动，按住 Shift 慢走，也可在场内拖动。保护角色胸前的白色光点。"></canvas>
+    <div id="shade" hidden>
+      <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="verdict">
+        <p class="small" id="caption"></p>
+        <h2 id="verdict"></h2>
+        <p id="detail"></p>
+        <div id="choices"></div>
+      </section>
+    </div>
+    <div id="toast" aria-live="polite"></div>
+  </section>
+  <section id="scores">
+    <div class="topButtons">
+      <button id="audio" class="icon" aria-label="关闭声音" title="关闭声音"><svg><use href="#volume"/></svg></button>
+      <button id="full" class="icon" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+      <button id="mobilePause" hidden class="icon" aria-label="暂停"><svg><use href="#halt"/></svg></button>
+    </div>
+    <div class="stats">
+      <div class="timebox"><div class="small" id="mode">倒计时</div><div id="clock"><span id="sec">60</span><span id="fraction">.00</span></div></div>
+      <div id="fire" aria-label="剩余 3 盏心灯"><img src="lantern.svg" alt=""><img src="lantern.svg" alt=""><img src="lantern.svg" alt=""></div>
+      <div id="meter"><i></i><i></i><i></i></div>
+      <div id="numbers"><span>擦弹 <b id="graze">000</b></span><span>最佳 <b id="best">—</b></span></div>
+    </div>
+    <section class="select">
+      <div class="small section-title" id="actLabel">分幕练习</div>
+      <nav aria-label="分幕练习" id="acts">
+        <button data-act="0"><i><b>壹</b></i><span>月下花开</span><small>20 秒</small></button>
+        <button data-act="1"><i><b>贰</b></i><span>两岸潮生</span><small>20 秒</small></button>
+        <button data-act="2"><i><b>叁</b></i><span>万灯归海</span><small>20 秒</small></button>
+      </nav>
+    </section>
+  </section>
+  <div id="touch">
+    <button id="more">分幕练习</button>
+    <button class="action primary" id="go">开始挑战</button>
+    <button class="action" id="demo">无伤演示</button>
+    <button id="hint" role="switch" aria-checked="false"><svg><use href="#light"/></svg>引路灯</button>
+  </div>
+</main>
+<noscript>需要启用 JavaScript 才能开始试炼。</noscript>
+<script type="module" src="./game.mjs"></script>
+</body>
+</html>

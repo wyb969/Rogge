@@ -33,7 +33,7 @@ const zh = navigator.language.startsWith('zh') || new URLSearchParams(location.s
 if (zh) config.args.push('--','--zh');
 else { document.documentElement.lang = 'en'; label.textContent = 'Loading…'; }
 const practice = new URLSearchParams(location.search).get('practice');
-if (['rush-a','rush-b','rush-c','rush-d','crimson','slash','slash-max','ghost-dash','ice-wave','blood-vortex','mines','spikes','grid','jade','shuo','shuo-27','shuo-drone','shuo-mid','shuo-gun','shuo-mixed','shuo-sword','shuo-bolt','wooden','monsters','knight','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
+if (['rush-a','rush-b','rush-c','rush-d','crimson','slash','slash-max','ghost-dash','ice-wave','blood-vortex','mines','spikes','grid','jade','shuo','shuo-27','shuo-fast','lantern','shuo-drone','shuo-mid','shuo-gun','shuo-mixed','shuo-sword','shuo-bolt','wooden','monsters','knight','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
   if (!config.args.includes('--')) config.args.push('--');
   config.args.push('--practice-' + practice);
 }

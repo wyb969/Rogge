@@ -1314,7 +1314,7 @@ const BALANCE_BUILDS := {
 	&"balance_sword": {"ice_wave":3, "draw_slash":6, "ghost_dash":3, "blood_vortex":3, "critical_glasses":3},
 }
 
-func prepare_balance_duel(mode: StringName) -> void:
+func prepare_balance_duel(mode: StringName,duel_seed: int = -1) -> void:
 	current_level = 27 if mode==&"balance_random" else 20
 	player.apply_level_growth(current_level)
 	level_manager.level = current_level
@@ -1323,7 +1323,7 @@ func prepare_balance_duel(mode: StringName) -> void:
 	_on_upgrade_selected("pickup_up", 0)
 	if mode==&"balance_random":
 		_ensure_rest_hub()
-		preload("res://shuo/practice_27.gd").equip(self,randi())
+		preload("res://shuo/practice_27.gd").equip(self,duel_seed if duel_seed>=0 else randi())
 	var build: Dictionary = BALANCE_BUILDS[mode]
 	for id in build:
 		for i in int(build[id]): _on_upgrade_selected(id)

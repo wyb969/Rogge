@@ -12,10 +12,12 @@ const SFX := [preload("res://shuo/sound/tide.wav"),preload("res://shuo/sound/bol
 	preload("res://shuo/sound/rift.wav"),preload("res://shuo/sound/tempest.wav"),
 	preload("res://shuo/sound/awaken.wav"),preload("res://shuo/sound/bolt.wav")]
 const ROUTE := [[0,2,0,1,2,0,2],[4,5,6,4,8,5,4,6]]
+# Local pixels per 60 Hz tick. Accelerate outside melee and ease off on contact.
 const PURSUIT := [6.20,7.80]
+const SPRINT := [9.6,10.8]
+var _run := Vector2.ZERO
 const MELEE_SCALE := preload("res://shuo/timing.gd").MELEE_SCALE
 const REACH := [45.0,103.0,96.0,0.0,51.0,113.0,46.0,0.0,103.0]
-const CLEARANCE := [-45.0,37.0,-68.0,0.0,-39.0,-95.0,-45.0,0.0,37.0]
 const ACTIONS := ["浮舟飞度","雷箭","不死斩","追击","雷刀二连","不死斩","浮舟飞度","卸甲引雷","雷箭"]
 const BREAK_HITS := 24
 const COMBO_GRACE := 96
@@ -44,7 +46,7 @@ var intent := -1
 var last_cast := -1
 var _spent_cue := -1
 var side := -1
-var origin := Vector2(232,0)
+var origin := Vector2(124,0)
 var feet := origin
 var director: Node
 var rig := Rig.new()
@@ -81,8 +83,7 @@ func _ready() -> void:
 	voice.volume_db = -6
 	AudioManager.configure_sfx(voice)
 	add_child(voice)
-	# The terrain renderer is suspended on this bridge. Reuse its electric
-	# skeleton in world space without re-enabling terrain or its hazards.
+	# Stage hazards are inactive during trials. Lightning owns this visual.
 	_shock.top_level = true
 	_shock.z_index = 11
 	_shock.hide()
@@ -122,7 +123,7 @@ func _on_rush_timer_timeout() -> void:
 	pass
 
 func is_control_immune() -> bool:
-	# The bridge cannot be displaced by the standard terrain and bind effects.
+	# Only stance breaks can interrupt an attack in this duel.
 	return true
 
 func exposed() -> bool:
@@ -161,7 +162,7 @@ func apply_hit(data: Dictionary) -> void:
 	var effect := String(data.get("effect",""))
 	var source: Variant = data.get("source")
 	var laser := effect == "drone_laser"
-	# The mark belongs to the melee pass even if its delayed hit lands across the bridge.
+	# The mark belongs to the melee pass even if its delayed hit lands at range.
 	var mark: bool = source != null and source == director.game.ghost_dash and data.get("from_status",false)
 	var ranged := not mark and (laser or effect in ["aws","gun","drone"] or feet.distance_to(board.player_on_bridge()) > 86.0)
 	var boosted := ranged and ranged_bonus_available()
@@ -246,11 +247,24 @@ func _choose(p: Vector2) -> int:
 	var far_cut := Rig.RIFT if phase else Rig.MOVE_SCAR
 	# Punish long retreats with a lunging cut. Commit to the choice for the
 	# whole approach. No rerolling or flickering between tells on the boundary.
-	if sequence>0 and absf(p.x-feet.x)>116 and move in Rig.SWEEPS and last_cast!=far_cut:
+	if sequence>0 and p.distance_to(feet)>116 and move in Rig.SWEEPS and last_cast!=far_cut:
 		return far_cut
 	if move==last_cast and move==far_cut:
 		return Rig.TWINS if phase else Rig.MOVE_TIDE
 	return move
+
+func _chase_step(distance: float) -> float:
+	# Use sustained walking speed only. A dash never boosts Shuo.
+	var run_speed: float = player.effective_move_speed() / (60.0 * Bridge.UNIT)
+	var close_step := maxf(PURSUIT[phase],run_speed+1.6)
+	var far_step := maxf(SPRINT[phase],run_speed+4.0)
+	return lerpf(close_step,far_step,smoothstep(54.0,160.0,distance))
+
+# The side-facing attack animation needs a transverse intercept. A short lead
+# uses the observed run, never the input vector or a dash. Turning still evades it.
+func _cross_lead(move: int) -> float:
+	var seconds := 0.37 if move in Rig.CUTS else 0.27
+	return clampf(_run.y*seconds/Bridge.UNIT,-64.0,64.0)
 
 func _approach(p: Vector2) -> void:
 	if not phase and boss_current_health<=health_max_value*.5:
@@ -269,16 +283,19 @@ func _approach(p: Vector2) -> void:
 	if intent<0: intent = _choose(p)
 	var move := intent
 	if absf(p.x-feet.x)>1.0: side = -1 if p.x<feet.x else 1
-	var room: float = side*CLEARANCE[move]
 	var gap: float = REACH[move]
 	if move in Rig.CUTS:
 		# A point-blank draw cut should not first retreat a hundred pixels.
 		gap = clampf(absf(p.x-feet.x),20.0,gap)
 	elif move in Rig.SWEEPS:
 		gap = clampf(absf(p.x-feet.x),32.0,gap)
-	var target := Vector2(clampf(p.x-side*gap,16+maxf(0,room),304+minf(0,room)),p.y)
-	var speed: float = PURSUIT[phase]
-	if feet.distance_to(target)>speed+1.0:
+	var target := Vector2(p.x-side*gap,p.y)
+	if move in Rig.SWEEPS or move in Rig.CUTS:
+		target.y += _cross_lead(move)
+	# Finish stepping into the lane even if we cross the runner's Y first.
+	var remaining := feet.distance_to(target)
+	var speed := _chase_step(maxf(remaining,feet.distance_to(p)))
+	if remaining>speed:
 		rig.stride += 1
 		feet = feet.move_toward(target,speed)
 		origin = feet
@@ -289,23 +306,30 @@ func _approach(p: Vector2) -> void:
 	_cast(move)
 
 func _pursue_between_cuts(p: Vector2, arrow: bool) -> void:
-	# Turn from the planted foot, not the original start of the animation.
-	# Keep space for the rest of the root motion before choosing a direction.
+	# Only called before a red tell locks. Keep the planted foot continuous
+	# while turning, even after crossing the old arena's left or right edge.
 	var root := rig.root_x()
 	var planted := origin+Vector2(side*root,0)
-	var travel: float = -CLEARANCE[rig.ability]-root
 	if not arrow and (p.x-planted.x)*side < -3.0:
-		var destination := planted.x-side*travel
-		if destination>=16.0 and destination<=304.0:
-			side = -side
-	var offset := side*travel
-	var step := 5.2 if phase else 4.1
-	planted.y = move_toward(planted.y,p.y,step)
-	var gap := (p.x-planted.x)*side
+		side = -side
 	var desired := 103.0 if arrow else (91.0 if rig.ability in Rig.CUTS else 40.0)
+	var gap := (p.x-planted.x)*side
+	var target := Vector2(planted.x,p.y)
 	if arrow or gap>desired:
-		planted.x = move_toward(planted.x,p.x-side*desired,1.9 if arrow else step)
-	planted.x = clampf(planted.x,16-minf(0,offset),304-maxf(0,offset))
+		target.x = p.x-side*desired
+	# A runner can cross the whole lane vertically in one windup. Lead their
+	# observed run briefly, without reading inputs or tracking after the lock.
+	if not arrow:
+		target.y += _cross_lead(rig.ability)
+		var retreat := clampf(_run.x*side*0.16/Bridge.UNIT,0.0,24.0)
+		target.x += side * minf(retreat,maxf(0.0,gap-29.0))
+	else:
+		target.x = move_toward(planted.x,target.x,1.9)
+	var step := 5.2 if phase else 4.1
+	if not arrow:
+		var separation := planted.distance_to(p)
+		step = lerpf(step,_chase_step(separation),smoothstep(72,148,separation))
+	planted = planted.move_toward(target,step)
 	origin = planted-Vector2(side*root,0)
 
 func _attack(p: Vector2) -> void:
@@ -317,7 +341,19 @@ func _attack(p: Vector2) -> void:
 		return
 	if rig.ability==Rig.AWAKEN: return
 	var arrow := rig.is_bolt()
-	if rig.tracking_group()>=0: _pursue_between_cuts(p,arrow)
+	var tracking := rig.tracking_group()
+	if tracking>0 and rig.ability in Rig.SWEEPS:
+		# Drop only an unannounced follow-up if the player has already run
+		# clear. Never move or cancel a marked strike or the echo of a cut.
+		var reach: Vector3 = Rig.SWEEPS[rig.ability][tracking]
+		var distance := (p-feet)/Vector2(reach.x,reach.y)
+		if distance.length_squared()>1.21:
+			voice.stop()
+			origin = feet
+			rig.begin(Rig.IDLE)
+			rest = 2
+			return
+	if tracking>=0: _pursue_between_cuts(p,arrow)
 	feet = origin+Vector2(side*rig.root_x(),0)
 	var swing := rig._active_group()
 	if swing>=0 and swing!=_spent_cue:
@@ -384,6 +420,10 @@ func _posture_tick() -> void:
 
 func _tick() -> void:
 	duel.tick()
+	if player.dashing or player.electric_stun_left>0:
+		_run = Vector2.ZERO
+	else:
+		_run = _run.lerp(player.velocity.limit_length(player.effective_move_speed()),0.18)
 	rig.advance_one()
 	if stance!=Stance.FIGHT:
 		_posture_tick()

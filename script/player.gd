@@ -97,7 +97,6 @@ var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
 var movement_locked := false
-var bridge_bounds := Rect2()
 var _movement_lock_position := Vector2.ZERO
 
 var damage_reduction: float = 0.0
@@ -609,19 +608,6 @@ func _physics_process(delta: float) -> void :
 			velocity = velocity.move_toward(drift, lerpf(friction,100.0,ice) * delta)
 
 	var before_move := global_position
-	if bridge_bounds.has_area():
-		# Project only this frame’s displacement. Preserve unprojected acceleration.
-		var planned := velocity
-		var dt := minf(delta,_ghost_dash_left) if _ghost_dash_left>0.0 else delta
-		var next := before_move + Vector2(planned.x,planned.y/3.0)*dt
-		global_position = next.clamp(bridge_bounds.position,bridge_bounds.end)
-		if _ghost_dash_left>0.0:
-			_ghost_dash_left = maxf(0.0,_ghost_dash_left-dt)
-			ghost_dash.sweep(before_move,global_position)
-			if _ghost_dash_left<=0.000001: _on_dashing_timer_timeout()
-		_update_locomotion(global_position-before_move,delta)
-		if dashing: _emit_dash_ghosts(before_move,global_position)
-		return
 	if _ghost_dash_left > 0.0:
 		var step := minf(delta, _ghost_dash_left)
 		var wall := move_and_collide(velocity * step)

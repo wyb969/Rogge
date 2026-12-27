@@ -28,6 +28,7 @@ func _ready() -> void :
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if OS.has_feature("web") and "--zh" in OS.get_cmdline_user_args(): language = "zh_CN"
 	load_from_disk()
+	if not OS.has_feature("web") and "--zh" in OS.get_cmdline_user_args(): language = "zh_CN"
 	TranslationServer.set_locale(language)
 
 func load_from_disk() -> void :

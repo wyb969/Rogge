@@ -559,6 +559,9 @@ func _on_prepared_coin_collected(_raw: int, coin: Node) -> void :
 	_award_prepared_experience(prepared)
 
 func on_player_died() -> void :
+	if is_instance_valid(spawner.stage_duelist):
+		spawner.fail_stage_duel()
+		return
 	if trials.active_fight():
 		trials.fail(L10n.text("生命耗尽：这次试炼未通过。"))
 		return
@@ -758,10 +761,10 @@ func clear_container(container: Node) -> void :
 	for child in container.get_children():
 		child.queue_free()
 
-func clear_run_objects() -> void :
+func clear_run_objects(keep_pickups := false) -> void :
 	player.clear_jade_shield()
 	_idle_chains.clear()
-	clear_container(pickup_container)
+	if not keep_pickups: clear_container(pickup_container)
 	clear_container(effect_container)
 
 func _pickup_entered(node: Node) -> void :
@@ -1286,15 +1289,12 @@ func prepare_beast_debug(stage_num: int) -> void :
 		beast_powers.unlock(i)
 	spawner.debug_start_beast(stage_num)
 
-func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
+func _on_trial_completed(kind: String, _passed: bool, settle: bool) -> void :
 	if kind == "power":
 		_rest_pending = true
 		call_deferred("_show_next_reward")
-	elif kind == "speed":
-		_trial_pending = "wooden"
-		call_deferred("_show_next_reward")
-	elif kind == "wooden" and passed:
-		_trial_pending = "shuo"
+	elif kind in ["speed", "wooden"]:
+		_trial_pending = "wooden" if kind == "speed" else "demon"
 		call_deferred("_show_next_reward")
 	elif settle:
 		on_boss_defeated()
@@ -1303,10 +1303,11 @@ func _on_trial_completed(kind: String, passed: bool, settle: bool) -> void :
 		beast_powers.finish_button.show()
 		call_deferred("_show_next_reward")
 
-# Only an explicit web practice link selects these. Use the campaign forge math
+# Menu shortcuts and practice links use the campaign forge math
 # and a practice wallet, with a fresh hero and real damage in every preset.
 const BALANCE_BUILDS := {
 	&"balance_random": {},
+	&"balance_demon": {},
 	&"balance_drone": {"drone_up":9, "critical_glasses":9},
 	&"balance_mid": {"drone_up":6, "critical_glasses":6},
 	&"balance_gun": {"gun_up":9, "critical_glasses":9},
@@ -1315,20 +1316,21 @@ const BALANCE_BUILDS := {
 }
 
 func prepare_balance_duel(mode: StringName,duel_seed: int = -1) -> void:
-	current_level = 27 if mode==&"balance_random" else 20
+	var random_kit := mode in [&"balance_random", &"balance_demon"]
+	current_level = 27 if random_kit else 20
 	player.apply_level_growth(current_level)
 	level_manager.level = current_level
 	spawner.handle_level_up(current_level)
 	level_manager.label.text = L10n.text("Level: %d (Trial test)") % current_level
 	_on_upgrade_selected("pickup_up", 0)
-	if mode==&"balance_random":
+	if random_kit:
 		_ensure_rest_hub()
 		preload("res://shuo/practice_27.gd").equip(self,duel_seed if duel_seed>=0 else randi())
 	var build: Dictionary = BALANCE_BUILDS[mode]
 	for id in build:
 		for i in int(build[id]): _on_upgrade_selected(id)
 	player.full_heal()
-	_open_trial_practice("shuo", 6)
+	_open_trial_practice("demon" if mode == &"balance_demon" else "shuo", 6)
 
 func prepare_trial_debug(kind: String) -> void :
 	var stage_num: = 4 if kind == "power" else 6

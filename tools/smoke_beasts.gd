@@ -146,15 +146,11 @@ func _run() -> void :
 			game.trials.continue_button.pressed.emit()
 			await process_frame
 			await process_frame
-			_expect(game.trials.kind=="shuo" and game.trials.flow==game.trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
-			game.trials.start_button.pressed.emit()
-			var duelist_3: Node = game.trials.enemy
-			duelist_3.set_physics_process(false)
-			duelist_3.apply_hit({"damage":1000000.0})
-			for frame in 44: duelist_3._physics_process(1.0/60.0)
-			_expect(game.trials._passed and game.trials.flow==game.trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
+			_expect(game.trials.results.wooden.passed and game.trials.kind == "demon" and paused, "wooden victory opens the mirror duel")
+			_expect(preload("res://tools/demon_trial_fixture.gd").win(game.trials), "win the mirror duel")
 			game.trials.continue_button.pressed.emit()
-			_expect(spawner._endless_trial and powers.finish_button.visible and not paused, "duel leads to free trial with earned powers")
+			_expect(game.trials.results.demon.passed and game.trials.flow == game.trials.TrialFlow.DONE and not game.trials.results.has("shuo"), "no second Shuo duel")
+			_expect(spawner._endless_trial and powers.finish_button.visible and not paused, "the demon leads to free trial with earned powers")
 		spawner.timer.stop()
 		spawner.get_node("Elite").stop()
 

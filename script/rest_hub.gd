@@ -228,17 +228,17 @@ func _refresh_selection() -> void:
 		if selected: next_button.focus_neighbor_top = card.get_path()
 	next_button.disabled = not _picked or _committed
 	_subtitle.text = L10n.text("已选中一张 · 确认后领取") if _picked else L10n.text("四选一 · 确认前可改选")
-	if get_parent().spawner.stage == 5:
+	if get_parent().spawner.stage == 1:
 		_subtitle.text = _duel_preview(_selected_id)
 
 func _duel_preview(choice: String) -> String:
-	# Compare the selected reward at the current level. Moonbridge clears jade.
+	# Compare the selected reward at the current level. The next stage clears jade.
 	var p: Node = get_parent().player
 	var health: float = p.max_player_health + (MAX_HP_BONUS if choice == "max_hp" else 0.0)
 	var defense: float = p.rest_defense_for(DEFENSE_BONUS) if choice == "defense" else p.damage_reduction
 	var timing = load("res://shuo/timing.gd")
 	var stats := preload("res://shuo/duel_stats.gd")
-	var damage := stats.strike(timing.CLIPS[5].groups[0][2],timing.MELEE_SCALE[1],false,stats.attack_scale(health,defense))
+	var damage := stats.strike(timing.CLIPS[5].groups[0][2],timing.MELEE_SCALE[1],false,stats.stage_two_attack_scale(health,defense))
 	var remaining := health - damage * (1.0 - defense)
 	if remaining <= 0: return L10n.text("当前满血 · 朔二阶段不死斩首刀致命")
 	return L10n.text("当前满血 · 朔二阶段不死斩首刀后剩 %d") % ceili(remaining)

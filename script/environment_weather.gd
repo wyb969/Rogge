@@ -518,7 +518,8 @@ func set_hazard(kind: int) -> void:
 	_caption_stamp = -1
 
 func hazard_enabled(kind: int) -> bool:
-	return hazard_kind==kind and surface.active()
+	# The duel owns its lightning stun and telegraphs. Keep the stage's weather.
+	return hazard_kind==kind and surface.active() and not is_instance_valid(get_parent().spawner.stage_duelist)
 
 # A separate arena can hide the world temporarily. Reuse the active profile,
 # timers and the existing stage bags, including the chosen floor hazard.

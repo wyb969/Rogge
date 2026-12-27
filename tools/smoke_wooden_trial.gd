@@ -105,11 +105,22 @@ func _run() -> void:
 	trials._process(0.2)
 	_expect(trials._passed and trials.flow == trials.TrialFlow.RESULT and paused and not player.movement_locked and player.can_dash, "one minute alive succeeds and restores movement/dash")
 	_expect(not trials.horde.active and trials.horde.alive_count() == 0 and get_nodes_in_group("wooden_trial_enemy").size() == 0, "success clears all surviving horde actors")
+	var settings := root.get_node("SettingsStore")
+	var previous_language: String = settings.language
+	for lang in L10n.LANGUAGES:
+		settings.set_language(lang)
+		await process_frame
+		_expect(trials._body.text.contains("yourself" if lang == "en" else "自己"), "translated result foreshadows the mirror")
+		_expect(trials.continue_button.atr(trials.continue_button.text) == L10n.text("进入心魔") and trials.settle_button == null, "translated action enters the last trial")
+	settings.set_language(previous_language)
 	trials.continue_button.pressed.emit()
 	trials.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
-	_expect(trials.results.wooden.passed and trials.kind=="shuo" and not game.spawner._endless_trial and not game.beast_powers.finish_button.visible and paused, "success records once and opens the last duel instead of free play")
+	_expect(trials.results.wooden.passed and trials.results.size() == 1 and trials.kind == "demon" and paused and not game.spawner._endless_trial, "double tap records once and opens a single prologue")
+	_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "beating the mirror opens the final choice")
+	trials.continue_button.pressed.emit()
+	_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and not paused, "free play is still reachable")
 
 	await main._launch_run(&"trial_wooden")
 	game = main.game

@@ -259,12 +259,12 @@ const EXTRA = [
 		"frames": 4
 	},
 	{
-		"id": "knight",
+		"id": "shuo",
 		"category": 2,
-		"title": "钢铁骑士",
-		"icon": "res://rogge_art/pixel-bosses/knight/poses.png",
-		"detail": "第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。",
-		"frames": 4
+		"title": "鸣雷将 · 朔",
+		"icon": "res://shuo/art/crest.png",
+		"detail": "第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。",
+		"frames": 1
 	},
 	{
 		"id": "tide",
@@ -328,9 +328,16 @@ const EXTRA = [
 		"trial": "wooden"
 	},
 	{
+		"id": "trial_demon",
+		"category": 3,
+		"title": "心魔",
+		"icon": "res://rogge_art/players/A/animations.tres",
+		"trial": "demon"
+	},
+	{
 		"id": "trial_shuo",
 		"category": 3,
-		"title": "月桥决斗",
+		"title": "月桥决斗 · 练习",
 		"icon": "res://shuo/art/crest.png",
 		"trial": "shuo"
 	},
@@ -429,6 +436,7 @@ static func entries() -> Array[Dictionary]:
 
 static func texture_for(entry: Dictionary) -> Texture2D:
 	var path: String = entry.icon
+	if entry.id == "trial_demon": return load(path).get_frame_texture(&"cast_left",1)
 	if path.begins_with("resource:"): return load("res://resource/"+path.trim_prefix("resource:")+".tres").sprite
 	if path.begins_with("equipment:"): path = EQUIPMENT.EQUIP_DEFS[path.trim_prefix("equipment:")].icon
 	var texture: Texture2D = load(path)
@@ -471,7 +479,7 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 static func quality_summary(id: String) -> String:
 	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") else summary(id)
 	if id == "critical_glasses": info = L10n.text("3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。")
-	if id == "drone_up": info += "\n" + L10n.text("4级两架，6级三架。月桥每束激光只加1点破防值。")
+	if id == "drone_up": info += "\n" + L10n.text("4级两架，6级三架。每束激光命中朔只加1点破防值。")
 	if id == "ghost_dash": info += "\n" + L10n.text("穿过朔时留下的鬼印按近战结算，伤害翻倍。")
 	if id == "draw_slash": info += "\n" + L10n.text("每次命中朔增加3点破防值。")
 	if id == "dragon_amp": return info + "\n" + L10n.text(FORGE.AMP_FORGE_TIP)

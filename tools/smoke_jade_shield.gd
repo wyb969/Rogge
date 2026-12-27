@@ -128,14 +128,14 @@ func _run() -> void:
 	player.gain_jade_shield(900.0)
 	trials.elapsed = 59.98
 	trials._process(0.05)
+	check(trials.kind == "wooden" and trials._passed and paused, "wooden success unlocks the mirror duel")
+	layout(0.0, false, "wooden victory")
+	check(player.shield_level == 1, "trial victory retains equipment")
 	trials.continue_button.pressed.emit()
-	for i in 3: await process_frame
-	check(trials.kind == "shuo" and paused, "wooden success enters moonbridge")
-	trials.start_attempt()
-	layout(0.0, false, "moonbridge")
-	check(player.shield_level == 1, "moonbridge retains equipment")
-	player.gain_jade_shield(900.0)
-	trials.fail("leave")
+	await process_frame
+	await process_frame
+	check(preload("res://tools/demon_trial_fixture.gd").win(trials), "mirror duel ends with gear restored")
+	check(player.shield_level == 1, "the borrowed gear has returned")
 	trials.continue_button.pressed.emit()
 	check(game.spawner._endless_trial and player.shield == 0.0, "free trial has no carried shield")
 	player.notify_enemy_killed()

@@ -1,5 +1,5 @@
 extends SceneTree
-## Use the normal run and the wooden victory branch, with no practice equipment.
+## Exercise the standalone duel, including repeated defeats and both exit choices.
 var main: Node
 var errors: Array[String] = []
 var checks := 0
@@ -16,40 +16,31 @@ func _run() -> void:
 	root.add_child(main)
 	current_scene = main
 	for i in 4: await process_frame
-	await _campaign(true)
+	await _practice(true)
 	await main._on_game_end_ui_main_menu_pressed()
-	await _campaign(false)
+	await _practice(false)
 	main.queue_free()
 	await process_frame
 	root.get_node("AudioManager").stop_bgm()
 	for failure in errors: push_error(failure)
-	print("SHUO CAMPAIGN RETRY ",checks," checks, failures=",errors.size())
+	print("SHUO PRACTICE RETRY ",checks," checks, failures=",errors.size())
 	quit(0 if errors.is_empty() else 1)
 
-func _campaign(win: bool) -> void:
+func _practice(win: bool) -> void:
 	root.get_node("SettingsStore").set_language("zh_CN" if win else "en")
-	await main._launch_run(&"", {"cards":["draw_slash","draw_slash","gun_up","critical_glasses"]})
+	await main._launch_run(&"trial_shuo")
 	var g: Node = main.game
 	var t: Node = g.trials
 	var p: Node = g.player
 	var powers: Node = g.beast_powers
 	var results := []
 	g.game_over.connect(func(stats: Dictionary): results.append(stats))
-	g.spawner.stage = 6
-	g.current_level = 27
-	g.level_manager.level = 27
-	p.apply_level_growth(27)
-	for i in 4: powers.unlock(i)
-	for i in 6: g._on_upgrade_selected("draw_slash")
+	var level: int = g.current_level
+	var gun_rank: int = g.equipment_panel.get_level("gun_up")
 	var cards: Array = g.forge.cards.duplicate(true)
 	var materials: int = g.forge.materials
 	t.set_process(false)
-	t.begin("wooden")
-	t.start_button.pressed.emit()
-	t._process(60.0)
-	t.continue_button.pressed.emit()
-	for i in 3: await process_frame
-	check(g.diagnostic_mode=="normal" and t.kind=="shuo" and t.results.wooden.passed, "normal wooden victory opens Shuo")
+	check(t.kind=="shuo" and t.flow==t.TrialFlow.INTRO and t.results.is_empty(), "practice starts with no campaign results")
 	powers.cooldowns[0] = 15.0
 	t.start_button.pressed.emit()
 	check(powers.cooldowns[0]==15.0,"first entry carries prior cooldown")
@@ -82,7 +73,7 @@ func _campaign(win: bool) -> void:
 		check(t.enemy!=boss and t.enemy.phase==0 and t.enemy.boss_current_health==hp and t.enemy.breaks==0 and t.enemy.duel.pressure==0, "Shuo resets completely")
 		check(p.player_health==p.max_player_health and p.can_dash and not p.movement_locked and p.electric_stun_left==0, "healthy mobile player")
 		check(powers.unlocked.size()==4 and powers.cooldowns.max()==0.0 and powers.barrier_left==0 and p.beast_damage_scale==1.0 and powers._canvas.visible, "guardian reset without leftover mitigation")
-		check(g.current_level==27 and g.forge.cards==cards and g.forge.materials==materials and t.results.wooden.passed and g.spawner.enemy_killed_num==killed, "same build and progress, no extra rewards")
+		check(g.current_level==level and g.equipment_panel.get_level("gun_up")==gun_rank and g.forge.cards==cards and g.forge.materials==materials and t.results.is_empty() and g.spawner.enemy_killed_num==killed, "same build and progress, no extra rewards")
 	var final_boss: Node = t.enemy
 	final_boss.set_physics_process(false)
 	final_boss.boss_current_health = 1
@@ -90,4 +81,4 @@ func _campaign(win: bool) -> void:
 	for frame in 44: final_boss._physics_process(1.0/60.0)
 	check(t._passed and t.retry_button==null and g.spawner.enemy_killed_num==killed+1, "actual win awards one kill")
 	t.settle_button.pressed.emit()
-	check(results.size()==1 and results[0].trials.shuo.passed and results[0].trials.wooden.passed, "one final settlement after retry")
+	check(results.size()==1 and results[0].trials.shuo.passed and not results[0].trials.has("wooden"), "one final settlement after retry")

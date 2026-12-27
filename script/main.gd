@@ -60,6 +60,7 @@ func _ready() -> void :
 	menu_box.move_child(codex_button,4)
 	menu_page.configure()
 	menu_page.shuo_button.pressed.connect(_start_pursuit)
+	menu_page.demon_button.pressed.connect(_launch_run.bind(&"balance_demon"))
 	menu_page.lantern_button.pressed.connect(_open_lantern)
 	$mainUI/Control.add_child(practice)
 	menu_page.practice.connect(func():
@@ -108,6 +109,7 @@ func _ready() -> void :
 			"--practice-pike": await _launch_run(&"cloud_pike")
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
+			"--practice-shuo-2": await _launch_run(&"shuo_stage_two")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
 			"--practice-shuo-27": await _launch_run(&"balance_random")
 			# A real high-speed roll for the chase test. Reroll still picks a new kit.
@@ -119,6 +121,7 @@ func _ready() -> void :
 			"--practice-shuo-mixed": await _launch_run(&"balance_mixed")
 			"--practice-shuo-sword": await _launch_run(&"balance_sword")
 			"--practice-shuo-bolt": await _launch_run(&"trial_shuo_bolt")
+			"--practice-demon": await _launch_run(&"balance_demon")
 			"--practice-wooden": await _launch_run(&"trial_wooden")
 			"--practice-rush-a": await _launch_run(&"rush_a")
 			"--practice-rush-b": await _launch_run(&"rush_b")
@@ -512,7 +515,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_first_boss_debug()
 		&"blessings":
 			game.prepare_blessing_debug()
-		&"knight":
+		&"knight", &"shuo_stage_two":
 			game.prepare_knight_debug_fight()
 		&"necklace":
 			game.prepare_necklace_debug_run()

@@ -59,7 +59,7 @@ def main(path):
         notices = "\n\n".join(archive.read(name).decode("utf-8")
                              for name in archive.namelist() if name.endswith(".txt"))
     chars = set(range(32, 127))
-    for path in [ROOT / "locale/messages.csv", *ROOT.glob("script/*.gd"),
+    for path in [ROOT / "locale/messages.csv", *ROOT.glob("script/*.gd"), *ROOT.glob("inner_demon/*.gd"),
                  *ROOT.glob("scenes/*.gd"), *ROOT.glob("scenes/*.tscn")]:
         chars.update(ord(c) for c in path.read_text(encoding="utf-8") if ord(c) > 32)
     options = subset.Options()

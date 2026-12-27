@@ -66,11 +66,11 @@ func _run() -> void:
 	await main._launch_run(&"",{"cards":["gun_up"]})
 	g = main.game
 	check(not g.forge.training and g.forge.enabled and g.equipment_panel.get_level("critical_glasses") == 0, "fresh run")
-	g.spawner.stage = 5
-	g.player.max_player_health = 950
+	g.spawner.stage = 1
+	g.player.max_player_health = 700
 	g._open_rest_hub()
 	var preview := str(TranslationServer.translate("当前满血 · 朔二阶段不死斩首刀后剩 %d"))
-	check(g.rest_hub._duel_preview("defense")==preview % 34 and g.rest_hub._duel_preview("max_hp")==preview % 86, "scaled first cut after projected reward")
+	check(g.rest_hub._duel_preview("defense")==preview % 582 and g.rest_hub._duel_preview("max_hp")==preview % 682, "scaled first cut after projected reward")
 	print("BALANCE ",mode," checks=",checks," failures=",failures)
 	main.queue_free()
 	await process_frame

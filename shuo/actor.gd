@@ -53,6 +53,7 @@ var show_fx := true
 var warn := true
 var ended := false
 var stride := 0
+var lift := 0.0
 var defeated := false
 var paid: Dictionary = {}
 var damage_flash := 0
@@ -358,7 +359,7 @@ func _draw() -> void:
     var z: int = clip.offset[frame][1]
     draw_set_transform(Vector2(root_x(),1),0,Vector2(1,.145))
     draw_circle(Vector2.ZERO,22.0+z*.2,Color("060b18a6"))
-    draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+    draw_set_transform(Vector2.UP*lift,0,Vector2.ONE)
     if show_fx and ((ability==MOVE_SCAR and frame>=74 and frame<=86) or (ability==RIFT and frame>=53 and frame<=62) or (ability in [TWINS,TEMPEST,MOVE_TIDE] and _active_group()>=0) or (ability in [MOVE_BOLT,CHARGED_BOLT] and frame>=22 and frame<=38)):
         for j in [6,4,2]:
             _body(maxi(0,frame-j),Color(1,1,1,0.32-j*.035))

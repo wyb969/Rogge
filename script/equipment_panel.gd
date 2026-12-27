@@ -16,6 +16,7 @@ const LEVEL_COLOR: = preload("res://script/visual_style.gd").TEXT
 @onready var slot_list: GridContainer = $SlotList
 
 var _slots: Dictionary = {}
+var _full_slots: Dictionary = {}
 var dragon_active := false
 var pocket_active := false
 var dimension_active := false
@@ -229,7 +230,23 @@ func _fit_quality_equipment() -> void:
 	_arsenal_label.position = Vector2(width-_arsenal_label.size.x, grid_size.y)
 	_growth_label.position = Vector2(width-_growth_label.size.x, grid_size.y+(20 if _arsenal_label.visible else 0))
 
+# The duel can hide whole slots without recreating their icons, labels or order.
+func set_borrowed_slots(ids: Array) -> void:
+	if not _full_slots.is_empty():
+		_slots = _full_slots
+		_full_slots = {}
+		for slot in _slots.values(): slot.root.show()
+	if not ids.is_empty():
+		_full_slots = _slots
+		_slots = _full_slots.duplicate()
+		for id in ids:
+			_slots[id].root.hide()
+			_slots.erase(id)
+	refresh_combo_borders()
+	_fit_equipment()
+
 func reset_equipment(classic_weapons := true) -> void :
+	_full_slots = {}
 	reset_combo_effects()
 	for child in slot_list.get_children():
 		slot_list.remove_child(child)
@@ -550,14 +567,15 @@ func _play_new_slot_juice(upgrade_id: String) -> void :
 
 
 	await get_tree().process_frame
-	if not _slots.has(upgrade_id):
+	var slots := _full_slots if not _full_slots.is_empty() else _slots
+	if not slots.has(upgrade_id) or slots[upgrade_id].icon_wrap != icon_wrap:
 		return
 
 	_prepare_control_pivot(icon_wrap)
 	_prepare_control_pivot(label)
 
 	var tween: = create_tween()
-	_slots[upgrade_id]["juice_tween"] = tween
+	slots[upgrade_id]["juice_tween"] = tween
 	tween.set_parallel(true)
 	tween.tween_property(icon_wrap, "modulate:a", 1.0, 0.12)
 	tween.tween_property(label, "modulate:a", 1.0, 0.12)

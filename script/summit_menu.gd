@@ -18,6 +18,7 @@ const ICONS := {
 @onready var controls: Label = $VBoxContainer/ControlsHint
 var practice_button := Button.new()
 var shuo_button := Button.new()
+var demon_button := Button.new()
 var lantern_button := Button.new()
 var language := Button.new()
 var mark := TextureRect.new()
@@ -41,6 +42,9 @@ func _ready() -> void:
 	shuo_button.name = "ShuoPursuit"
 	shuo_button.text = "朔 · 追击"
 	box.add_child(shuo_button)
+	demon_button.name = "InnerDemon"
+	demon_button.text = "心魔"
+	box.add_child(demon_button)
 	lantern_button.name = "LanternTrial"
 	lantern_button.text = "弹幕试炼"
 	lantern_button.visible = preload("res://script/lantern_trial.gd").supported()
@@ -74,7 +78,8 @@ func configure() -> void:
 		_style(button)
 	box.move_child(practice_button,2)
 	box.move_child(shuo_button,3)
-	box.move_child(lantern_button,4)
+	box.move_child(demon_button,4)
+	box.move_child(lantern_button,5)
 	_refresh(SettingsStore.language)
 	box.get_node("StartButton").grab_focus()
 
@@ -178,11 +183,12 @@ func _layout() -> void:
 	var second := first + (start_h+h)*0.5+gap
 	_place(practice_button,Vector2(mid,second),Vector2(w,h),label+2*unit)
 	var third := second+h+gap
-	if lantern_button.visible:
-		_place(shuo_button,Vector2(mid-(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
-		_place(lantern_button,Vector2(mid+(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
-	else:
-		_place(shuo_button,Vector2(mid,third),Vector2(w,h),label)
+	var trials := [shuo_button, demon_button]
+	if lantern_button.visible: trials.append(lantern_button)
+	var step := (w + gap) / trials.size()
+	var trial_font := 14.0 * unit if trials.size() == 3 and SettingsStore.language == "en" else label
+	for i in trials.size():
+		_place(trials[i], Vector2(mid + (i - (trials.size()-1)*0.5)*step, third), Vector2(step-gap, h), trial_font)
 	third += h+gap
 	_place(box.get_node("CodexButton"),Vector2(mid-(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)
 	_place(box.get_node("SettingButton"),Vector2(mid+(w+gap)*0.25,third),Vector2((w-gap)/2,h),label)

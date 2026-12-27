@@ -34,7 +34,7 @@ func _run() -> void:
 			for i in 3: await process_frame
 			page._layout()
 			var used := []
-			for node in [page.practice_button, page.shuo_button, page.lantern_button, page.box.get_node("CodexButton"), page.box.get_node("SettingButton"), page.controls]:
+			for node in [page.practice_button, page.shuo_button, page.demon_button, page.lantern_button, page.box.get_node("CodexButton"), page.box.get_node("SettingButton"), page.controls]:
 				var bounds: Rect2 = node.get_global_rect()
 				check(root.get_visible_rect().encloses(bounds), "on screen "+node.name)
 				for other in used:
@@ -48,29 +48,38 @@ func _run() -> void:
 	await main._launch_run(&"", {"cards":["speed_up"]})
 	game = main.game
 	check(game.current_level < 27 and not game.forge.training, "no equipment leak")
-	var trial: Node = game.trials
-	var requests := []
-	trial.lantern_requested.connect(func(): requests.append(true))
-	trial.begin("shuo")
-	trial.start_attempt()
-	trial.fail("test")
-	check(trial.retry_button != null and trial.lantern_button == null, "loss keeps rematch")
-	trial.retry_button.pressed.emit()
-	trial._finish(true, "")
-	check(trial.lantern_button != null, "optional after victory")
-	if trial.lantern_button != null:
-		trial.lantern_button.pressed.emit()
-		check(requests.size() == 1 and paused and not trial.results.has("shuo"), "request does not settle the run")
-		for extent in [Vector2i(390,844), Vector2i(844,390)]:
-			root.size = extent
-			for i in 5: await process_frame
-			for button in [trial.lantern_button, trial.continue_button, trial.settle_button]:
-				check(root.get_visible_rect().encloses(button.get_global_rect()), "result controls fit")
-		trial.settle_button.pressed.emit()
-		check(trial.results.shuo.passed, "settlement remains available")
+	await _check_results(game, "demon")
+	await main._launch_run(&"trial_shuo")
+	await _check_results(main.game, "shuo")
 	main.queue_free()
 	await process_frame
 	root.get_node("AudioManager").stop_bgm()
 	for problem in errors: push_error(problem)
 	print("LANTERN OK " if errors.is_empty() else "LANTERN FAIL ",checks," checks, failures=",errors.size())
 	quit(0 if errors.is_empty() else 1)
+
+func _check_results(game: Node, kind: String) -> void:
+	var trial: Node = game.trials
+	var requests := []
+	trial.lantern_requested.connect(func(): requests.append(true))
+	if kind == "demon": trial.begin(kind)
+	check(trial.kind == kind and paused, "expected trial intro")
+	trial.start_attempt()
+	trial.fail("test")
+	check(trial.retry_button != null and trial.lantern_button == null, "loss keeps rematch")
+	trial.retry_button.pressed.emit()
+	if kind == "demon":
+		check(preload("res://tools/demon_trial_fixture.gd").win(trial), "demon victory after a fresh draw")
+	else:
+		trial._finish(true, "")
+	check(trial.lantern_button != null, "optional after victory")
+	if trial.lantern_button != null:
+		trial.lantern_button.pressed.emit()
+		check(requests.size() == 1 and paused and trial.results.is_empty(), "request does not settle the run")
+		for extent in [Vector2i(390,844), Vector2i(844,390)]:
+			root.size = extent
+			for i in 5: await process_frame
+			for button in [trial.lantern_button, trial.continue_button, trial.settle_button]:
+				check(root.get_visible_rect().encloses(button.get_global_rect()), "result controls fit")
+		trial.settle_button.pressed.emit()
+		check(trial.results[kind].passed, "settlement remains available")

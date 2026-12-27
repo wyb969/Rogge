@@ -5,6 +5,8 @@ const FORGE := preload("res://script/forge_inventory.gd")
 const CRIT := preload("res://script/critical_glasses.gd")
 const PASSIVES := ["pickup_up","speed_up","shield_up","lifesteal_up","regen_up","monster_necklace","critical_glasses"]
 const BASE_HP := 5800.0
+const STAGE_TWO_MAX_HP := 2400.0
+const SONG_WEAPONS := FORGE.STATS.MELEE + ["axe_up","circle_up","thorn_whip","light_thorn","draw_slash"]
 const MEMORY := 1.8
 const DECAY := exp(-1.0/(60.0*MEMORY))
 var health := BASE_HP
@@ -12,6 +14,7 @@ var force := 1.0
 var guard := 0.0
 var pressure := 0.0
 var _opening := 1.0
+var _unguarded_share := 0.0
 
 static func attack_scale(max_hp: float, reduction: float) -> float:
 	# Only match part of permanent durability. Every armor pick still helps.
@@ -21,9 +24,74 @@ static func attack_scale(max_hp: float, reduction: float) -> float:
 static func strike(raw: int, melee: float, arrow: bool, scale: float) -> int:
 	return roundi(raw * (sqrt(scale) if arrow else melee * scale))
 
+static func stage_two_attack_scale(max_hp: float, reduction: float) -> float:
+	# At 700 HP the heaviest second-phase cut costs 128 HP. Match only
+	# the square root of effective health so each defensive pick pays off.
+	var durability := max_hp / (1.0 - clampf(reduction,0.0,0.6))
+	return clampf(0.13 * sqrt(maxf(0.0,durability)/700.0),0.10,0.32)
+
+static func _crit_factor(p: Node) -> float:
+	var rank: int = p.critical_glasses_level
+	var chance := CRIT.chance_for(rank)
+	var crit := CRIT.damage_multiplier_for(rank)
+	if p.forged_passives.has("critical_glasses"):
+		chance = p.forged_passives.critical_glasses.chance
+		crit = p.forged_passives.critical_glasses.crit
+	if p.awakened.has("critical_glasses"): crit *= 1.2
+	return sqrt(1.0 + chance * (crit-1.0))
+
+func configure_stage_two(game: Node) -> void:
+	var p: Node = game.player
+	force = stage_two_attack_scale(p.max_player_health,p.damage_reduction)
+	var gear: Node = game.equipment_panel
+	var direct := 0.0
+	var periodic := 0.0
+	var song_rank: int = gear.get_level("dragon_amp")
+	var melee := 1.0
+	if song_rank > 0:
+		melee += game.dragon_fists.stats_for("dragon_amp",song_rank).bonus
+	# Estimate single-target output from the same profiles as the forge.
+	# Never count enemies pierced or killed, or temporary song/guardian buffs.
+	for id in gear.EQUIP_DEFS:
+		if id in PASSIVES or id in ["echo_ember","freeze_up","dragon_amp"]: continue
+		var rank: int = gear.get_level(id)
+		if rank <= 0: continue
+		var power := FORGE.power_for(rank) if game.forge.enabled else float(rank)
+		var profile := FORGE.STATS.profile(game,id,rank,power,1.0)
+		var stats := FORGE.COMBOS.combat_stats(id,profile,gear.crimson_active)
+		if stats.has("dps"):
+			# Partial ground coverage. Status damage cannot crit or build stagger.
+			periodic += 0.5 * stats.dps
+		elif id=="gun_up":
+			# Ranged contacts deal roughly half as much as melee.
+			var average_shot: float = (stats.lo+stats.hi) * 0.5
+			direct += 0.5 * average_shot / game.gun_weapon.fire_interval
+		elif id=="drone_up":
+			# Count the laser ticks, discounted for range and respawn downtime.
+			direct += 1.5 * stats.damage * stats.count / game.drone_controller.get_fire_cd()
+		elif id=="circle_up":
+			direct += stats.damage * stats.count * melee
+		elif id=="wind_emblem":
+			# A dash must also end close enough to land the pulse.
+			direct += 0.5 * stats.damage / (p.dash_base_cooldown()*p.cooldown_scale)
+		elif id=="ghost_dash":
+			periodic += stats.damage / (stats.interval * p.cooldown_scale)
+		else:
+			var hit := float(stats.get("damage",0.0)) * (melee if id in SONG_WEAPONS else 1.0)
+			direct += hit / maxf(0.1,stats.get("interval",1.0))
+	var output := direct * _crit_factor(p) + periodic
+	health = minf(STAGE_TWO_MAX_HP,80.0 + roundf(5.0 * output))
+	_opening = 1.0
+	# Keep ordinary hits effective even on a one-weapon start. Under sustained
+	# pressure at least an eighth of the post-crit damage always gets through.
+	guard = maxf(24.0,health * MEMORY * 0.028)
+	_unguarded_share = 0.125
+	pressure = 0.0
+
 func configure(game: Node) -> void:
 	var p: Node = game.player
 	force = attack_scale(p.max_player_health,p.damage_reduction)
+	_unguarded_share = 0.0
 	var power := 0.0
 	var gear: Node = game.equipment_panel
 	for id in gear.EQUIP_DEFS:
@@ -33,14 +101,7 @@ func configure(game: Node) -> void:
 		var strength: float = FORGE.power_for(rank) if game.forge.enabled else float(rank)
 		if id=="gun_up": strength /= maxf(0.5,p.cooldown_scale)
 		power += strength
-	var rank: int = p.critical_glasses_level
-	var chance := CRIT.chance_for(rank)
-	var crit := CRIT.damage_multiplier_for(rank)
-	if p.forged_passives.has("critical_glasses"):
-		chance = p.forged_passives.critical_glasses.chance
-		crit = p.forged_passives.critical_glasses.crit
-	if p.awakened.has("critical_glasses"): crit *= 1.2
-	power *= sqrt(1.0 + chance * (crit-1.0))
+	power *= _crit_factor(p)
 	var excess := maxf(0.0,power-10.0)
 	health = BASE_HP + roundf(82.0*minf(excess,110.0))
 	# Scale the guard before the run's difficulty multiplier is applied to HP.
@@ -67,4 +128,5 @@ func absorb(amount: float, weak: bool) -> float:
 	var threshold := span / _opening
 	var before := pressure
 	pressure += amount
-	return span * (_curve(pressure/threshold)-_curve(before/threshold))
+	var guarded := span * (_curve(pressure/threshold)-_curve(before/threshold))
+	return lerpf(guarded,amount,_unguarded_share)

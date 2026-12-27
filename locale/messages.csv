@@ -1448,8 +1448,8 @@ Rampaging Lizard,Rampaging Lizard,狂奔巨蜥
 "The first Boss tracks you before charging. Dodge sideways after the warning locks, then attack during recovery. Watch for chained charges in phase two.","The first Boss tracks you before charging. Dodge sideways after the warning locks, then attack during recovery. Watch for chained charges in phase two.",第一关首领以追踪蓄力和冲锋压迫玩家。预警锁定后横向闪避，在冲锋后的硬直反击；二阶段要注意连续冲锋。
 钢铁骑士,Iron Knight,钢铁骑士
 Iron Knight,Iron Knight,钢铁骑士
-第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。,The second Boss dashes closer and slashes with its sword. The red arc marks sword danger; watch for follow-up attacks. Phase two attacks more frequently.,第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。
-The second Boss dashes closer and slashes with its sword. The red arc marks sword danger; watch for follow-up attacks. Phase two attacks more frequently.,The second Boss dashes closer and slashes with its sword. The red arc marks sword danger; watch for follow-up attacks. Phase two attacks more frequently.,第二关首领用冲刺接近并挥剑斩击。红色扇形表示剑的危险范围，注意冲刺后的连招；二阶段攻击频率更快。
+第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。,Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。
+Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。
 潮汐巨象,Tidal Colossus,潮汐巨象
 Tidal Colossus,Tidal Colossus,潮汐巨象
 水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。,"The water guardian uses tidal charges, bubble impacts and channels. Leave red zones and attack during recovery. Defeat it to earn Tidal Renewal.",水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。
@@ -1954,20 +1954,8 @@ Ranged hits deal less. The bar dims when their bonus ends.","击败鸣雷将 · 
 破防值满 24 点，朔虚弱 2 秒。持续伤害不计。
 拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。
 远射伤害较低，虚弱条亮度降低后远射加成结束。"
-"成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-下一站是月桥决斗。保留全部装备和神兽技能。
-累计 24 点破防值，让朔陷入 2 秒虚弱。","You held the line for 60 seconds. Movement and dashing are back.
-Next is Moonbridge Duel. Keep your gear and guardian powers.
-Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-下一站是月桥决斗。保留全部装备和神兽技能。
-累计 24 点破防值，让朔陷入 2 秒虚弱。"
-"You held the line for 60 seconds. Movement and dashing are back.
-Next is Moonbridge Duel. Keep your gear and guardian powers.
-Build 24 Break to expose Shuo for 2 seconds.","You held the line for 60 seconds. Movement and dashing are back.
-Next is Moonbridge Duel. Keep your gear and guardian powers.
-Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-下一站是月桥决斗。保留全部装备和神兽技能。
-累计 24 点破防值，让朔陷入 2 秒虚弱。"
+结束本局,End Run,结束本局
+End Run,End Run,结束本局
 "击败了鸣雷将 · 朔！用时 %.1f 秒。
 可以通关结算，或带着本局装备继续自由试炼。","You defeated Shuo in %.1f seconds!
 Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 朔！用时 %.1f 秒。
@@ -1978,8 +1966,8 @@ Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 
 可以通关结算，或带着本局装备继续自由试炼。"
 月桥决斗,Moonbridge Duel,月桥决斗
 Moonbridge Duel,Moonbridge Duel,月桥决斗
-进入月桥决斗,Enter Moonbridge Duel,进入月桥决斗
-Enter Moonbridge Duel,Enter Moonbridge Duel,进入月桥决斗
+月桥决斗 · 练习,Moonbridge Practice,月桥决斗 · 练习
+Moonbridge Practice,Moonbridge Practice,月桥决斗 · 练习
 月桥决斗 · 鸣雷将,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
 Moonbridge Duel · Shuo,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
 鸣雷将 · 朔,Shuo,鸣雷将 · 朔
@@ -2016,8 +2004,8 @@ Min. Decay per Second,Min. Decay per Second,每秒最低衰减
 Initial Grace,Initial Grace,初始保护时间
 3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。,Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。
 Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,Direct hits always crit at rank 3. Further ranks boost critical damage with diminishing gains after rank 9. Damage over time cannot crit.,3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。
-4级两架，6级三架。月桥每束激光只加1点破防值。,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,4级两架，6级三架。月桥每束激光只加1点破防值。
-Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break on Moonbridge.,4级两架，6级三架。月桥每束激光只加1点破防值。
+4级两架，6级三架。每束激光命中朔只加1点破防值。,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break against Shuo.,4级两架，6级三架。每束激光命中朔只加1点破防值。
+Two drones at rank 4 and three at rank 6. Each beam adds 1 Break against Shuo.,Two drones at rank 4 and three at rank 6. Each beam adds 1 Break against Shuo.,4级两架，6级三架。每束激光命中朔只加1点破防值。
 穿过朔时留下的鬼印按近战结算，伤害翻倍。,Dash through Shuo to leave a mark that deals double damage as a melee hit.,穿过朔时留下的鬼印按近战结算，伤害翻倍。
 Dash through Shuo to leave a mark that deals double damage as a melee hit.,Dash through Shuo to leave a mark that deals double damage as a melee hit.,穿过朔时留下的鬼印按近战结算，伤害翻倍。
 每次命中朔增加3点破防值。,Each hit on Shuo adds 3 Break.,每次命中朔增加3点破防值。
@@ -2052,3 +2040,76 @@ Dash and guardian cooldowns reset.","保留等级和装备，双方满血再战�
 重置冲刺和神兽技能冷却。"
 朔 · 追击,Shuo,朔 · 追击
 弹幕试炼,Lanterns,弹幕试炼
+保留等级和装备，双方满血再战。,Keep your level and gear. Both start at full health.,保留等级和装备，双方满血再战。
+Keep your level and gear. Both start at full health.,Keep your level and gear. Both start at full health.,保留等级和装备，双方满血再战。
+心魔,Inner Demon,心魔
+Inner Demon,Inner Demon,心魔
+再战心魔,Face the Demon Again,再战心魔
+Face the Demon Again,Face the Demon Again,再战心魔
+进入心魔,Face the Inner Demon,进入心魔
+Face the Inner Demon,Face the Inner Demon,进入心魔
+放弃本次试炼 · 进入心魔,Skip · Face the Inner Demon,放弃本次试炼 · 进入心魔
+Skip · Face the Inner Demon,Skip · Face the Inner Demon,放弃本次试炼 · 进入心魔
+每次再战，心魔都会重新抽取一半装备。,Your demon takes a fresh draw of half your gear each time you retry.,每次再战，心魔都会重新抽取一半装备。
+Your demon takes a fresh draw of half your gear each time you retry.,Your demon takes a fresh draw of half your gear each time you retry.,每次再战，心魔都会重新抽取一半装备。
+装备已归还。,Your gear has been returned.,装备已归还。
+Your gear has been returned.,Your gear has been returned.,装备已归还。
+"成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+最后一个对手，是你自己。","You held the line for 60 seconds. You can move and dash again.
+Your last opponent is yourself.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+最后一个对手，是你自己。"
+"You held the line for 60 seconds. You can move and dash again.
+Your last opponent is yourself.","You held the line for 60 seconds. You can move and dash again.
+Your last opponent is yourself.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+最后一个对手，是你自己。"
+"心魔：你赢了。往后，还怕我吗？
+我：怕。可我会带着你走。","Demon: You've won. Do you still fear me?
+You: Yes. And I'll take you with me.","心魔：你赢了。往后，还怕我吗？
+我：怕。可我会带着你走。"
+"Demon: You've won. Do you still fear me?
+You: Yes. And I'll take you with me.","Demon: You've won. Do you still fear me?
+You: Yes. And I'll take you with me.","心魔：你赢了。往后，还怕我吗？
+我：怕。可我会带着你走。"
+"心魔：还要再来吗？
+我：嗯。这次，我先看清你。","Demon: Again?
+You: Yes. This time I'll look you in the eye.","心魔：还要再来吗？
+我：嗯。这次，我先看清你。"
+"Demon: Again?
+You: Yes. This time I'll look you in the eye.","Demon: Again?
+You: Yes. This time I'll look you in the eye.","心魔：还要再来吗？
+我：嗯。这次，我先看清你。"
+"心魔会随机夺走一半装备，战斗结束后归还。
+冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
+同一招只能反击一次。心魔半血后会加速。
+每次再战都会重新抽取装备。","The demon takes half your gear at random and returns it after the fight.
+Dash through the demon or dodge a red attack with a dash to counter automatically.
+You can counter each move once. The demon speeds up at half HP.
+Each retry draws a new set of gear.","心魔会随机夺走一半装备，战斗结束后归还。
+冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
+同一招只能反击一次。心魔半血后会加速。
+每次再战都会重新抽取装备。"
+"The demon takes half your gear at random and returns it after the fight.
+Dash through the demon or dodge a red attack with a dash to counter automatically.
+You can counter each move once. The demon speeds up at half HP.
+Each retry draws a new set of gear.","The demon takes half your gear at random and returns it after the fight.
+Dash through the demon or dodge a red attack with a dash to counter automatically.
+You can counter each move once. The demon speeds up at half HP.
+Each retry draws a new set of gear.","心魔会随机夺走一半装备，战斗结束后归还。
+冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
+同一招只能反击一次。心魔半血后会加速。
+每次再战都会重新抽取装备。"
+心魔　拿走一半，你还剩什么？,"Demon   If I take half, what's left?",心魔　拿走一半，你还剩什么？
+"Demon   If I take half, what's left?","Demon   If I take half, what's left?",心魔　拿走一半，你还剩什么？
+我　下一步，还是我来选。,You   I still choose my next step.,我　下一步，还是我来选。
+You   I still choose my next step.,You   I still choose my next step.,我　下一步，还是我来选。
+夺走 %d 件 · 随机一半，单数向上取整,"%d taken · random half, rounded up",夺走 %d 件 · 随机一半，单数向上取整
+"%d taken · random half, rounded up","%d taken · random half, rounded up",夺走 %d 件 · 随机一半，单数向上取整
+没有可夺走的装备,No gear to take,没有可夺走的装备
+No gear to take,No gear to take,没有可夺走的装备
+冲刺穿过心魔，自动反击,Dash through the demon to counter,冲刺穿过心魔，自动反击
+Dash through the demon to counter,Dash through the demon to counter,冲刺穿过心魔，自动反击
+战斗结束后，装备全部归还。,All gear returns after the fight.,战斗结束后，装备全部归还。
+All gear returns after the fight.,All gear returns after the fight.,战斗结束后，装备全部归还。
+开战,Fight,开战
+Fight,Fight,开战
+Skip,Skip,跳过

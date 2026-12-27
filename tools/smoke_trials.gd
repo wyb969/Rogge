@@ -163,18 +163,15 @@ func _run() -> void :
 	trials.set_process(false)
 	trials.start_button.pressed.emit()
 	trials._process(60)
+	_expect(trials.kind == "wooden" and trials.flow == trials.TrialFlow.RESULT and trials._passed and paused, "wooden victory")
+	_expect(trials.settle_button == null, "the player must see the mirror before settlement")
 	trials.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
-	_expect(trials.kind=="shuo" and trials.flow==trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
-	trials.start_button.pressed.emit()
-	var duelist_1: Node = trials.enemy
-	duelist_1.set_physics_process(false)
-	duelist_1.apply_hit({"damage":1000000.0})
-	for frame in 44: duelist_1._physics_process(1.0/60.0)
-	_expect(trials._passed and trials.flow==trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
+	_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "real demon victory restores final choices")
+	_expect(trials.settle_button != null and trials.continue_button != null and trials.lantern_button == null, "native victory offers settlement and free trials")
 	trials.settle_button.pressed.emit()
-	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed and result.trials.shuo.passed, "duel victory can settle the real stage-six victory")
+	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed and result.trials.demon.passed and not result.trials.has("shuo"), "stage six settles with one mirror duel")
 
 	await main._launch_run(&"beast_4")
 	game = main.game
@@ -230,18 +227,13 @@ func _run() -> void :
 		trials.set_process(false)
 		trials.start_button.pressed.emit()
 		trials._process(60)
+		_expect(trials._passed and paused and not game.player.movement_locked, "the horde unlocks movement before the final choice")
 		trials.continue_button.pressed.emit()
 		await process_frame
 		await process_frame
-		_expect(trials.kind=="shuo" and trials.flow==trials.TrialFlow.INTRO and paused, "wooden success opens Moonbridge before the final choice")
-		trials.start_button.pressed.emit()
-		var duelist_2: Node = trials.enemy
-		duelist_2.set_physics_process(false)
-		duelist_2.apply_hit({"damage":1000000.0})
-		for frame in 44: duelist_2._physics_process(1.0/60.0)
-		_expect(trials._passed and trials.flow==trials.TrialFlow.RESULT,"duel defeat unlocks final actions")
+		_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "final trial won with campaign loadout")
 		trials.continue_button.pressed.emit()
-		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed and trials.results.shuo.passed, "duel completion resumes the real free-trial arena with its settlement button")
+		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed and trials.results.demon.passed and not trials.results.has("shuo"), "the mirror leads to the free-trial arena with its settlement button")
 	if failures.is_empty(): print("TRIALS OK: intro/viewport, real laser/audio, 60s deadline, retry/death/skip, 0.5s teleport slash, dash-only opening, retained powers, real progression and reset")
 	else:
 		for failure in failures: push_error(failure)

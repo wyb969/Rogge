@@ -1,4 +1,4 @@
-import {start,step} from '../../lantern/trial.mjs';
+import {start,step,clearedTrial} from '../../lantern/trial.mjs';
 import {ACT,END,compile,swept} from '../../lantern/score.mjs';
 import assert from 'node:assert/strict';
 const a=compile(),b=compile();
@@ -15,6 +15,8 @@ for(let i=-1;i<3;i++){
     assert.equal(manual.immune,0);assert.equal(guided.immune,0);
   }
   assert.equal(auto.status,'won');assert.equal(manual.status,'won');assert.equal(still.status,'lost');
+  assert.equal(clearedTrial(manual), i === -1);
+  for (const attempt of [auto, guided, still]) assert.equal(clearedTrial(attempt), false);
   assert.equal(auto.tick-auto.first,i<0?END:ACT);
   console.log('OK',i, 'play & watch',auto.tick-auto.first,'ticks,',manual.graze,'grazes. Still lost at',((still.tick-still.first)/60).toFixed(2));
 }

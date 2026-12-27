@@ -8,6 +8,11 @@ export function start(scene,chapter=-1,demo=false,guide=false){
   return {chapter,first,last,tick:first,status:'live',p:hero(x,y),face:1,focus:false,demo,
     guide,assisted:guide,lights:3,graze:0,immune:0,strike:0,trails:[],seen:new Set(),lastGraze:-30};
 }
+// A rehearsal or demonstration cannot finish the campaign.
+export function clearedTrial(g) {
+  return g.chapter === -1 && g.status === 'won' && g.tick === END && !g.demo && !g.assisted;
+}
+
 export function step(scene,g,dx=0,dy=0,slow=false){
   if(g.status!=='live')return;
   const p=g.p,t=g.tick, x=p.x,y=p.y;

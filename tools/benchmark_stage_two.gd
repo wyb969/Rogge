@@ -50,29 +50,43 @@ func _attempt(key: int) -> void:
 	var ranks := {}
 	for card in g.forge.cards: ranks[card.id] = card.level
 	s.debug_start_stage2_boss()
-	var pilot = load("res://shuo/sparring.gd").new()
-	pilot.rng.seed = key+78
+	var mobile := root.get_node("MobileInput")
+	mobile.controls_enabled = true
 	seed(key+1000)
-	var b: Node = s.stage_duelist
+	var b: Node = s._active_bosses[0]
 	var total: float = b.health_max_value
-	var force: float = b.duel.force
 	var left := total
-	var breaks := 0
-	var storm := -1.0
-	var action := -1.0
+	var second_phase := -1.0
 	var minimum := 1.0
+	var slashes := 0
+	var dashes := 0
 	for frame in 90*60:
-		if not is_instance_valid(s.stage_duelist): break
-		if b.phase==1 and storm<0: storm=s.run_seconds
-		if b.phase==1 and b.rig.ability in [4,5,6,8] and action<0: action=s.run_seconds
-		breaks=b.breaks
+		if not is_instance_valid(b) or p.player_health <= 0.0: break
+		if b.phase==2 and second_phase<0: second_phase=s.run_seconds
+		slashes=b.slash_count
+		dashes=b.dash_count
 		left=b.boss_current_health
 		minimum=minf(minimum,p.player_health/p.max_player_health)
-		pilot.step(g,b)
+		if b.is_dying:
+			mobile.clear_move()
+		else:
+			# Stay within melee range, circle to evade the visible lane, and
+			# dash past a locked slash only when the ordinary cooldown allows.
+			var offset: Vector2 = b.global_position - p.global_position
+			var direction := offset.normalized()
+			var stick := direction if offset.length()>74.0 else direction.orthogonal()
+			var action: StringName = b.pose_action()
+			if action in [&"dash_warn",&"dash"]:
+				stick = Vector2.RIGHT.rotated(b.attack_angle).orthogonal()
+			var threatened: bool = action==&"slash_warn" and b.slash_contains(p.global_position)
+			mobile.set_move_vector(direction if threatened else stick)
+			if threatened and p.can_dash and b.state_left<=0.14: mobile.request_dash()
 		await physics_frame
-	pilot.stop()
-	if is_instance_valid(s.stage_duelist): failed = true
-	print("STAGE_DUEL ",JSON.stringify({"key":key,"ranks":ranks,"hp":p.max_player_health,"dr":p.damage_reduction,
-		"max":total,"scale":force,"sec":snappedf(s.run_seconds,0.01),"left":roundi(left),"win":s._bosses_cleared.has(2),
-		"phase":snappedf(storm,0.01),"action":snappedf(action,0.01),"p":roundi(p.player_health),
-		"min_hp":snappedf(minimum,0.001),"breaks":breaks}))
+	mobile.clear_move()
+	mobile.clear_dash()
+	mobile.controls_enabled = false
+	if is_instance_valid(b) and p.player_health>0.0: failed = true
+	print("STAGE_KNIGHT ",JSON.stringify({"key":key,"ranks":ranks,"hp":p.max_player_health,"dr":p.damage_reduction,
+		"max":total,"sec":snappedf(s.run_seconds,0.01),"left":roundi(left),"win":s._bosses_cleared.has(2),
+		"phase":snappedf(second_phase,0.01),"p":roundi(p.player_health),
+		"min_hp":snappedf(minimum,0.001),"slashes":slashes,"dashes":dashes}))

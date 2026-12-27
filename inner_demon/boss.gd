@@ -76,11 +76,11 @@ func _ready() -> void:
 	_frame_changed()
 	# Snapshot only the player's remaining equipment. The trial director applies
 	# the run difficulty once after insertion, just like the other trials.
-	_guard.configure_stage_two(game)
+	_guard.configure_inner_demon(game)
 	health_max_value = 1200.0 + 3.25 * _guard.health
 	_guard.guard = health_max_value * 0.055
 	boss_current_health = health_max_value
-	_base_damage = 112.0 * STATS.stage_two_attack_scale(player.max_player_health,player.damage_reduction) / 0.13
+	_base_damage = 112.0 * _guard.force / 0.13
 	health_bar.init_health(health_max_value)
 	_setup_overlay()
 	_active = true

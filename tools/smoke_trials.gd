@@ -164,14 +164,15 @@ func _run() -> void :
 	trials.start_button.pressed.emit()
 	trials._process(60)
 	_expect(trials.kind == "wooden" and trials.flow == trials.TrialFlow.RESULT and trials._passed and paused, "wooden victory")
-	_expect(trials.settle_button == null, "the player must see the mirror before settlement")
+	_expect(trials.settle_button == null, "the player must face Shuo before settlement")
 	trials.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
+	_expect(await preload("res://tools/demon_trial_fixture.gd").through_shuo(trials), "Shuo victory opens the mirror before settlement")
 	_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "real demon victory restores final choices")
 	_expect(trials.settle_button != null and trials.continue_button != null and trials.lantern_button == null, "native victory offers settlement and free trials")
 	trials.settle_button.pressed.emit()
-	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed and result.trials.demon.passed and not result.trials.has("shuo"), "stage six settles with one mirror duel")
+	_expect(result.victory and result.trials.speed.passed and result.trials.wooden.passed and result.trials.demon.passed and result.trials.shuo.passed, "stage six records all trials through the mirror duel")
 
 	await main._launch_run(&"beast_4")
 	game = main.game
@@ -227,13 +228,14 @@ func _run() -> void :
 		trials.set_process(false)
 		trials.start_button.pressed.emit()
 		trials._process(60)
-		_expect(trials._passed and paused and not game.player.movement_locked, "the horde unlocks movement before the final choice")
+		_expect(trials._passed and paused and not game.player.movement_locked, "the horde unlocks movement before Shuo")
 		trials.continue_button.pressed.emit()
 		await process_frame
 		await process_frame
+		_expect(await preload("res://tools/demon_trial_fixture.gd").through_shuo(trials), "the final blessing route includes Shuo before the mirror")
 		_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "final trial won with campaign loadout")
 		trials.continue_button.pressed.emit()
-		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed and trials.results.demon.passed and not trials.results.has("shuo"), "the mirror leads to the free-trial arena with its settlement button")
+		_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and trials.results.wooden.passed and trials.results.demon.passed and trials.results.shuo.passed, "the mirror leads to the free-trial arena with its settlement button")
 	if failures.is_empty(): print("TRIALS OK: intro/viewport, real laser/audio, 60s deadline, retry/death/skip, 0.5s teleport slash, dash-only opening, retained powers, real progression and reset")
 	else:
 		for failure in failures: push_error(failure)

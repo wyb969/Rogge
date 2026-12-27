@@ -559,9 +559,6 @@ func _on_prepared_coin_collected(_raw: int, coin: Node) -> void :
 	_award_prepared_experience(prepared)
 
 func on_player_died() -> void :
-	if is_instance_valid(spawner.stage_duelist):
-		spawner.fail_stage_duel()
-		return
 	if trials.active_fight():
 		trials.fail(L10n.text("生命耗尽：这次试炼未通过。"))
 		return
@@ -761,10 +758,10 @@ func clear_container(container: Node) -> void :
 	for child in container.get_children():
 		child.queue_free()
 
-func clear_run_objects(keep_pickups := false) -> void :
+func clear_run_objects() -> void :
 	player.clear_jade_shield()
 	_idle_chains.clear()
-	if not keep_pickups: clear_container(pickup_container)
+	clear_container(pickup_container)
 	clear_container(effect_container)
 
 func _pickup_entered(node: Node) -> void :
@@ -1290,11 +1287,12 @@ func prepare_beast_debug(stage_num: int) -> void :
 	spawner.debug_start_beast(stage_num)
 
 func _on_trial_completed(kind: String, _passed: bool, settle: bool) -> void :
+	var following: String = trials.next_trial(kind)
 	if kind == "power":
 		_rest_pending = true
 		call_deferred("_show_next_reward")
-	elif kind in ["speed", "wooden"]:
-		_trial_pending = "wooden" if kind == "speed" else "demon"
+	elif not following.is_empty():
+		_trial_pending = following
 		call_deferred("_show_next_reward")
 	elif settle:
 		on_boss_defeated()

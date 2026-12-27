@@ -20,8 +20,6 @@ const MELEE_SCALE := preload("res://shuo/timing.gd").MELEE_SCALE
 const REACH := [45.0,103.0,96.0,0.0,51.0,113.0,46.0,0.0,103.0]
 const ACTIONS := ["浮舟飞度","雷箭","不死斩","追击","雷刀二连","不死斩","浮舟飞度","卸甲引雷","雷箭"]
 const BREAK_HITS := 24
-const STAGE_BREAK_HITS := 12
-var break_hits := BREAK_HITS
 const COMBO_GRACE := 96
 const FALL := 12
 const EXPOSED := 120
@@ -51,7 +49,6 @@ var side := -1
 var origin := Vector2(124,0)
 var feet := origin
 var director: Node
-var game: Node
 var rig := Rig.new()
 var board := Bridge.new()
 var voice := AudioStreamPlayer.new()
@@ -74,18 +71,13 @@ func _ready() -> void:
 	rush_timer.stop()
 	sprite_2d.hide()
 	health_bar.hide()
-	game = get_parent()
-	if fight_stage == 2:
-		break_hits = STAGE_BREAK_HITS
-		duel.configure_stage_two(game)
-	else:
-		add_to_group("trial_enemy")
-		duel.configure(game)
+	add_to_group("trial_enemy")
+	duel.configure(director.game)
 	health_max_value = duel.health
 	boss_current_health = health_max_value
 	health_bar.init_health(health_max_value)
 	add_child(board)
-	board.attach(game,self)
+	board.attach(director.game,self)
 	add_child(rig)
 	rig.begin(Rig.IDLE)
 	voice.volume_db = -6
@@ -123,12 +115,9 @@ func suspend_feedback() -> void:
 	super.suspend_feedback()
 	if is_instance_valid(board.overlay): board.overlay.hide()
 
-func _process(delta: float) -> void:
-	# Terrain launch is cosmetic. Keep hit geometry and feet on the ground.
-	if fight_stage == 2 and (terrain_impulse.is_active() or rig.lift > 0.0):
-		terrain_impulse.advance_visual(delta)
-		rig.lift = terrain_impulse.height()/Bridge.UNIT
-		rig.queue_redraw()
+func _process(_delta: float) -> void:
+	# All animation advances on the same clock as strike tests.
+	pass
 
 func _apply_phase2_outline() -> void:
 	# The 50% threshold changes the entire costume, with its own animation.
@@ -138,35 +127,19 @@ func _on_rush_timer_timeout() -> void:
 	pass
 
 func is_control_immune() -> bool:
-	# Practice is posture-only. In the campaign, control cards work as on other bosses.
-	return fight_stage != 2 or super.is_control_immune()
-
-func _cancel_controlled_attack() -> void:
-	super._cancel_controlled_attack()
-	if stance != Stance.FIGHT or rig.ability == Rig.AWAKEN: return
-	voice.stop()
-	origin = feet
-	intent = -1
-	rest = 6
-	rig.stride = 0
-	rig.begin(Rig.IDLE)
-	_layout_pose()
+	# Only stance breaks can interrupt an attack in this duel.
+	return true
 
 func exposed() -> bool:
 	return stance == Stance.WEAK
 
-func _fighting() -> bool:
-	if not _active: return false
-	if fight_stage == 2: return game.spawner.stage_duelist == self
-	return director.active_fight()
-
 func vulnerable() -> bool:
-	return not is_dying and _fighting()
+	return _active and not is_dying and director.active_fight()
 
 func meter() -> float:
 	if exposed(): return float(EXPOSED-stance_tick)/EXPOSED
 	if stance==Stance.BUCKLE: return 1.0
-	return float(streak)/break_hits
+	return float(streak)/BREAK_HITS
 
 func meter_text() -> String:
 	match stance:
@@ -175,7 +148,7 @@ func meter_text() -> String:
 		Stance.RISE: return L10n.text("起身")
 		Stance.DEFEAT: return L10n.text("击破")
 	if stable_left>0: return L10n.text("稳身 %.1f 秒") % (ceilf(stable_left/6.0)*.1)
-	return L10n.text("破防值 %d/%d") % [streak,break_hits]
+	return L10n.text("破防值 %d/%d") % [streak,BREAK_HITS]
 
 func action_name() -> String:
 	if stance!=Stance.FIGHT: return ""
@@ -194,7 +167,7 @@ func apply_hit(data: Dictionary) -> void:
 	var source: Variant = data.get("source")
 	var laser := effect == "drone_laser"
 	# The mark belongs to the melee pass even if its delayed hit lands at range.
-	var mark: bool = source != null and source == game.ghost_dash and data.get("from_status",false)
+	var mark: bool = source != null and source == director.game.ghost_dash and data.get("from_status",false)
 	var ranged := not mark and (laser or effect in ["aws","gun","drone"] or feet.distance_to(board.player_on_bridge()) > 86.0)
 	var boosted := ranged and ranged_bonus_available()
 	var rate := (WEAK_RANGED_RATE if boosted else RANGED_RATE) if ranged else (WEAK_RATE if exposed() else NORMAL_RATE)
@@ -203,7 +176,7 @@ func apply_hit(data: Dictionary) -> void:
 		hit.damage = float(data.damage) * rate * (GHOST_MARK_BONUS if mark else 1.0)
 	var before := boss_current_health
 	super.apply_hit(hit)
-	if fight_stage != 2: health_bar.hide()
+	health_bar.hide()
 	if is_dying or data.get("damage_is_final",false): return
 	if boosted:
 		# Count the post-crit bonus only. The threshold-crossing hit keeps its full reward.
@@ -211,10 +184,10 @@ func apply_hit(data: Dictionary) -> void:
 	if stance != Stance.FIGHT or stable_left > 0: return
 	if DamageText.is_status_hit(data): return
 	if laser and not data.get("first_laser_tick",false): return
-	var gain := 3 if source != null and source == game.draw_slash else 1
-	streak = mini(streak + gain, break_hits)
+	var gain := 3 if source != null and source == director.game.draw_slash else 1
+	streak = mini(streak + gain, BREAK_HITS)
 	decay_in = COMBO_GRACE
-	if streak == break_hits and rig.ability != Rig.AWAKEN: _fall()
+	if streak == BREAK_HITS and rig.ability != Rig.AWAKEN: _fall()
 
 func play_hit_feedback(dir: Vector2, impact: bool=true, _hitstop: bool=true) -> void:
 	if not impact: return
@@ -326,7 +299,7 @@ func _approach(p: Vector2) -> void:
 		target.y += _cross_lead(move)
 	# Finish stepping into the lane even if we cross the runner's Y first.
 	var remaining := feet.distance_to(target)
-	var speed := _chase_step(maxf(remaining,feet.distance_to(p))) * poison_slow
+	var speed := _chase_step(maxf(remaining,feet.distance_to(p)))
 	if remaining>speed:
 		rig.stride += 1
 		feet = feet.move_toward(target,speed)
@@ -361,7 +334,7 @@ func _pursue_between_cuts(p: Vector2, arrow: bool) -> void:
 	if not arrow:
 		var separation := planted.distance_to(p)
 		step = lerpf(step,_chase_step(separation),smoothstep(72,148,separation))
-	planted = planted.move_toward(target,step * poison_slow)
+	planted = planted.move_toward(target,step)
 	origin = planted-Vector2(side*root,0)
 
 func _attack(p: Vector2) -> void:
@@ -369,7 +342,7 @@ func _attack(p: Vector2) -> void:
 		origin = feet
 		rig.begin(Rig.IDLE)
 		rest = 0 if phase else 2
-		if streak>=break_hits: _fall()
+		if streak>=BREAK_HITS: _fall()
 		return
 	if rig.ability==Rig.AWAKEN: return
 	var arrow := rig.is_bolt()
@@ -450,7 +423,7 @@ func _posture_tick() -> void:
 			rig.modulate.a = 1.0-smoothstep(18.0,43.0,float(stance_tick))
 			if stance_tick==44: boss_defeated.emit()
 
-func _tick(controlled := false) -> void:
+func _tick() -> void:
 	duel.tick()
 	if player.dashing or player.electric_stun_left>0:
 		_run = Vector2.ZERO
@@ -466,8 +439,8 @@ func _tick(controlled := false) -> void:
 			streak -= 1
 			decay_in = 10
 		var p := board.player_on_bridge()
-		if rig.ability!=Rig.IDLE: _attack(p)
-		elif not controlled: _approach(p)
+		if rig.ability==Rig.IDLE: _approach(p)
+		else: _attack(p)
 	if not _active: return # A lethal hit can close this arena synchronously.
 	if _shock.visible:
 		if player.electric_stun_left<=0: _clear_shock()
@@ -476,13 +449,8 @@ func _tick(controlled := false) -> void:
 	board.advance()
 
 func _physics_process(delta: float) -> void:
-	if not _fighting() or get_tree().paused: return
-	var controlled := fight_stage == 2 and not is_dying and _tick_environment_control(delta)
-	if controlled:
-		# The shared controller may have moved the body with a pull or an impulse.
-		feet = (global_position-board.anchor)/Bridge.UNIT
-		origin = feet
+	if not _active or not director.active_fight() or get_tree().paused: return
 	_elapsed_ticks += minf(.1,delta)*60.0
 	while _elapsed_ticks>=.99999 and _active:
 		_elapsed_ticks -= 1.0
-		_tick(controlled)
+		_tick()

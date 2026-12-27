@@ -110,14 +110,15 @@ func _run() -> void:
 	for lang in L10n.LANGUAGES:
 		settings.set_language(lang)
 		await process_frame
-		_expect(trials._body.text.contains("yourself" if lang == "en" else "自己"), "translated result foreshadows the mirror")
-		_expect(trials.continue_button.atr(trials.continue_button.text) == L10n.text("进入心魔") and trials.settle_button == null, "translated action enters the last trial")
+		_expect(trials._body.text.contains("24") and trials._body.text.contains("Shuo" if lang == "en" else "朔"), "translated result teaches Shuo’s break threshold")
+		_expect(trials.continue_button.atr(trials.continue_button.text) == L10n.text("进入月桥决斗") and trials.settle_button == null, "translated action enters the Moonbridge duel")
 	settings.set_language(previous_language)
 	trials.continue_button.pressed.emit()
 	trials.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
-	_expect(trials.results.wooden.passed and trials.results.size() == 1 and trials.kind == "demon" and paused and not game.spawner._endless_trial, "double tap records once and opens a single prologue")
+	_expect(trials.results.wooden.passed and trials.results.size() == 1 and trials.kind == "shuo" and paused and not game.spawner._endless_trial, "double tap records once and opens one Shuo intro")
+	_expect(await preload("res://tools/demon_trial_fixture.gd").through_shuo(trials), "the duel must resolve before the mirror steals gear")
 	_expect(preload("res://tools/demon_trial_fixture.gd").win(trials), "beating the mirror opens the final choice")
 	trials.continue_button.pressed.emit()
 	_expect(game.spawner._endless_trial and game.beast_powers.finish_button.visible and not paused, "free play is still reachable")

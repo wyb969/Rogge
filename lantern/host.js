@@ -17,9 +17,9 @@
 
   function leave(source) {
     if (!active || active.frame.contentWindow !== source) return;
-    const done = active.done;
+    const {done, cleared} = active;
     dispose();
-    done();
+    done(cleared);
   }
 
   function open(raw, done) {
@@ -29,7 +29,7 @@
     const fallback = document.createElement("button");
     const urls = new Map();
     const data = JSON.parse(raw);
-    active = {frame, fallback, urls, canvas, done, inert:canvas.inert, data};
+    active = {frame, fallback, urls, canvas, done, inert:canvas.inert, data, cleared:false};
     try {
       // Resolve the actual ES modules in dependency order, sharing a single
       // score module and preserving the same collision code used by Node tests.
@@ -50,7 +50,7 @@
         .replaceAll("./title.woff", data.font).replaceAll("title.woff", data.font)
         .replaceAll("lantern.svg", data.lamp).replace("./game.mjs", urls.get("game"));
       // Remains reachable even if the browser refuses to boot a module.
-      fallback.textContent = data.afterShuo ? (zh ? "返回结算" : "Back to results") : (zh ? "返回 ROGGE" : "Back to ROGGE");
+      fallback.textContent = data.afterDemon ? (zh ? "返回结算" : "Back to results") : (zh ? "返回 ROGGE" : "Back to ROGGE");
       fallback.style.cssText = "position:fixed;left:12px;top:12px;z-index:99991;background:#10182c;color:#ffe1a6;padding:10px;border:1px solid";
       fallback.onclick = () => leave(frame.contentWindow);
       canvas.inert = true;
@@ -66,6 +66,9 @@
   }
   window.RoggeLantern = {
     open, leave, dispose,
+    clearTrial(source) {
+      if (active?.data.afterDemon && source === active.frame.contentWindow) active.cleared = true;
+    },
     get config() {return active?.data;},
     ready(source) {
       if (active && source === active.frame.contentWindow) {

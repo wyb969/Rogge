@@ -259,12 +259,12 @@ const EXTRA = [
 		"frames": 4
 	},
 	{
-		"id": "shuo",
+		"id": "knight",
 		"category": 2,
-		"title": "鸣雷将 · 朔",
-		"icon": "res://shuo/art/crest.png",
-		"detail": "第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。",
-		"frames": 1
+		"title": "钢铁骑士",
+		"icon": "res://rogge_art/pixel-bosses/knight/poses.png",
+		"detail": "钢铁骑士会冲刺接二连斩，半血后追加第三刀。每刀都会重新锁定方向，等红区定住再闪避。金光亮起时进入霸体，仍会受伤，但无法被打断或击退。趁起手蓄力或收招时控制他。",
+		"frames": 4
 	},
 	{
 		"id": "tide",
@@ -328,18 +328,18 @@ const EXTRA = [
 		"trial": "wooden"
 	},
 	{
+		"id": "trial_shuo",
+		"category": 3,
+		"title": "月桥决斗",
+		"icon": "res://shuo/art/crest.png",
+		"trial": "shuo"
+	},
+	{
 		"id": "trial_demon",
 		"category": 3,
 		"title": "心魔",
 		"icon": "res://rogge_art/players/A/animations.tres",
 		"trial": "demon"
-	},
-	{
-		"id": "trial_shuo",
-		"category": 3,
-		"title": "月桥决斗 · 练习",
-		"icon": "res://shuo/art/crest.png",
-		"trial": "shuo"
 	},
 	{
 		"id": "power_tide",

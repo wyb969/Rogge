@@ -24,8 +24,6 @@ const BEAST_DELAYS: = [55.0, 60.0, 65.0]
 var _bosses_cleared: Dictionary = {}
 var _endless_trial: = false
 const KNIGHT_BOSS: = preload("res://scenes/knight_boss.tscn")
-var stage_duelist: Node2D
-var _duel_scene: PackedScene
 
 signal boss_defeated
 signal stage_advanced(stage: int)
@@ -436,10 +434,8 @@ func handle_level_up(level: int):
 func _guardian_scene() -> PackedScene:
 	if stage == 5: return WIND_BOSS
 	if stage >= 3: return BEAST_BOSS
-	if stage != 2: return boss
-	if get_parent().diagnostic_mode == "knight": return KNIGHT_BOSS
-	if _duel_scene == null: _duel_scene = load("res://shuo/encounter.tscn")
-	return _duel_scene
+	if stage == 2: return KNIGHT_BOSS
+	return boss
 
 func spawn_boss() -> void :
 	if _run_closed or _rest_open:
@@ -459,7 +455,6 @@ func spawn_boss() -> void :
 	var scene := _guardian_scene()
 	for role in count:
 		var boss_instance: Node2D = scene.instantiate()
-		if scene == _duel_scene: stage_duelist = boss_instance
 		if boss_instance.has_method("configure_stage"):
 			boss_instance.configure_stage(stage)
 		if stage == 5:
@@ -470,9 +465,6 @@ func spawn_boss() -> void :
 		boss_instance.boss_defeated.connect(_on_boss_defeated.bind(boss_instance))
 		_world_root().add_child(boss_instance)
 		boss_instance.apply_difficulty_health(get_parent().run_difficulty.health_scale)
-		RunDiagnostics.mark("boss_spawn", {"stage": stage, "role": role}, true)
-		# Shuo's rig places its feet relative to the player in _ready.
-		if boss_instance == stage_duelist: continue
 		var offset: = 220.0 * Vector2.RIGHT.rotated(randf_range(0, TAU))
 		if stage >= 2:
 			var camera: = get_viewport().get_camera_2d()
@@ -485,6 +477,7 @@ func spawn_boss() -> void :
 				offset = Vector2(side_distance * (-1.0 if randf() < 0.5 else 1.0), randf_range(-20.0, 20.0))
 		boss_instance.global_position = player.global_position + offset
 		boss_instance.reset_physics_interpolation()
+		RunDiagnostics.mark("boss_spawn", {"stage": stage, "role": role}, true)
 
 func request_wind_attack(member: Node2D, role: int) -> bool:
 	if not _active_bosses.has(member) or member.is_dying:
@@ -505,26 +498,13 @@ func release_wind_attack(member: Node2D, role: int) -> void :
 		_wind_attacker = null
 		_wind_turn = 1 - role
 
-func _close_stage_duel() -> void:
-	if not is_instance_valid(stage_duelist): return
-	_active_bosses.erase(stage_duelist)
-	stage_duelist.close_arena()
-	stage_duelist.queue_free()
-	stage_duelist = null
-
-func fail_stage_duel() -> void:
-	get_parent().trials.offer_stage_rematch(stage_duelist)
-	_close_stage_duel()
-	_clear_minions()
-
 func _on_boss_defeated(dead_boss: Node2D = null) -> void :
 	if _rest_open or _bosses_cleared.has(stage):
 		return
 	if dead_boss != null:
 		if not _active_bosses.has(dead_boss):
 			return
-		if dead_boss == stage_duelist: _close_stage_duel()
-		else: _active_bosses.erase(dead_boss)
+		_active_bosses.erase(dead_boss)
 	enemy_killed_num += 1
 	_grant_kill_shield()
 	_drop_necklace_orb(dead_boss)
@@ -579,9 +559,6 @@ func _enter_stage(next_stage: int) -> void :
 	_refresh_stage_label()
 	stage_advanced.emit(stage)
 	_show_stage_banner(stage)
-	# Read the large duel atlases during the transition, outside combat.
-	if stage == 2: _guardian_scene()
-	else: _duel_scene = null
 
 	var transition_generation: = _spawn_generation
 	await get_tree().create_timer(1.15).timeout
@@ -793,7 +770,6 @@ func stop_run() -> void :
 	timer.stop()
 	get_node("Elite").stop()
 	_wind_attacker = null
-	_close_stage_duel()
 	_active_bosses.clear()
 
 func start_run() -> void :

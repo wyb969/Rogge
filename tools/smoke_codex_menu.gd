@@ -56,11 +56,12 @@ func run() -> void:
 			var body: String=DATA.description(entry)
 			expect(body.length()>15,"detailed description "+entry.id)
 			if lang=="en":expect(zh.search(body)==null and zh.search(L10n.text(entry.title))==null,"English entry translated "+entry.id)
-			if entry.id == "shuo": expect(entry.category == 2 and body.contains("12"), "stage two explains the early Break threshold")
+			if entry.id == "knight": expect(entry.category == 2 and body.contains("armor" if lang == "en" else "霸体"), "stage two explains interrupt resistance")
 			if entry.id == "trial_demon": expect(entry.category == 3 and body.contains("counter" if lang == "en" else "反击"), "the final trial explains dash counters")
-			if entry.id == "trial_shuo": expect(entry.category == 3 and body.contains("24"), "practice keeps its own Break threshold")
+			if entry.id == "trial_shuo": expect(entry.category == 3 and body.contains("24"), "duel uses the endgame Break threshold")
 	expect(seen.has("trial_demon"),"inner demon has a trial entry")
-	expect(seen.has("shuo") and seen.has("trial_shuo") and not seen.has("knight"), "Shuo replaces the knight while the practice rules remain separate")
+	expect(seen.has("knight") and seen.has("trial_shuo") and not seen.has("shuo"), "the knight is the second boss, Shuo is a single trial")
+	expect(seen.keys().find("trial_wooden") < seen.keys().find("trial_shuo") and seen.keys().find("trial_shuo") < seen.keys().find("trial_demon"), "trial order matches the campaign")
 	var retired := ["solar_flare","kienzan","kamehameha","portal_gun","errand_box","micro_cell","small_light","air_cannon","big_light"]
 	for id in main.game.equipment_panel.EQUIP_DEFS:
 		expect(seen.has(id) == (id not in retired),"codex only lists available equipment "+id)

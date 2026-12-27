@@ -1,5 +1,5 @@
 import {compile,ACT,END,HZ,W,H,NAMES as chineseNames,clamp} from './score.mjs';
-import {start,step} from './trial.mjs';
+import {start,step,clearedTrial} from './trial.mjs';
 import {surround} from './night.mjs';
 import {painter} from './dance.mjs';
 import {cue,music,sound} from './bells.mjs';
@@ -155,6 +155,10 @@ function finish(){
   const verdict=!won?ui('心灯已熄','Lights out'):g.lights===3?ui('无伤渡过','Untouched'):g.chapter===-1?ui('千灯渡尽','All clear'):ui('此幕已过','Act clear');
   const detail=zh ? sec+' 秒  ·  擦弹 '+g.graze+' 次  ·  受击 '+(3-g.lights)+' 次' : sec+' s  ·  Grazes '+g.graze+'  ·  Hits '+(3-g.lights);
   const list=g.demo?[[g.chapter<0?ui('亲自挑战','Play now'):ui('练习这一幕','Practice act'),()=>begin(g.chapter)],[ui('再看一次','Replay'),restart]]:[];
+  if(host.config.afterDemon && clearedTrial(g)){
+    host.clearTrial(window);
+    list.push([ui('返回结算','Back to results'),()=>host.leave(window)]);
+  }
   if(!g.demo){
     if(won&&g.chapter>=0&&act<2)list.push([ui('练习下一幕','Next act'),()=>begin(act+1)]);
     list.push([won?ui('再来一次','Play again'):ui('重新挑战','Retry'),restart]);
@@ -309,7 +313,7 @@ try{
   const best=JSON.parse(localStorage.getItem('lantern-best'));
   if(Array.isArray(best)&&Number.isInteger(best[0])&&best[0]>=0&&best[0]<=END){record=best[0];recordGrazes=Number(best[1])||0;}
 }catch{}
-$('leave').textContent = host.config.afterShuo ? ui('← 返回结算','← Results') : ui('← 返回 ROGGE','← ROGGE');
+$('leave').textContent = host.config.afterDemon ? ui('← 返回结算','← Results') : ui('← 返回 ROGGE','← ROGGE');
 $('leave').onclick = () => host.leave(window);
 home();
 requestAnimationFrame(loop);

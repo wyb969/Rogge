@@ -1448,8 +1448,6 @@ Rampaging Lizard,Rampaging Lizard,狂奔巨蜥
 "The first Boss tracks you before charging. Dodge sideways after the warning locks, then attack during recovery. Watch for chained charges in phase two.","The first Boss tracks you before charging. Dodge sideways after the warning locks, then attack during recovery. Watch for chained charges in phase two.",第一关首领以追踪蓄力和冲锋压迫玩家。预警锁定后横向闪避，在冲锋后的硬直反击；二阶段要注意连续冲锋。
 钢铁骑士,Iron Knight,钢铁骑士
 Iron Knight,Iron Knight,钢铁骑士
-第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。,Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。
-Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,Stage 2 boss. Stronger gear raises Shuo's HP. Bursts of damage strengthen his guard. More max HP and armor raise his attack. Dodge behind him once the red warning locks. Avoid the second cut and the lightning strike. Build 12 Break for a 2s opening.,第二关首领。朔的生命随你的装备输出提升，连击时防御增强。他的攻击随你的生命上限和减伤提升。等红区锁定后绕背，避开第二刀和雷箭落点。累计 12 点破防值，朔会虚弱 2 秒。
 潮汐巨象,Tidal Colossus,潮汐巨象
 Tidal Colossus,Tidal Colossus,潮汐巨象
 水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。,"The water guardian uses tidal charges, bubble impacts and channels. Leave red zones and attack during recovery. Defeat it to earn Tidal Renewal.",水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。
@@ -1966,8 +1964,6 @@ Finish the run or keep your gear and enter Free Trials.","击败了鸣雷将 · 
 可以通关结算，或带着本局装备继续自由试炼。"
 月桥决斗,Moonbridge Duel,月桥决斗
 Moonbridge Duel,Moonbridge Duel,月桥决斗
-月桥决斗 · 练习,Moonbridge Practice,月桥决斗 · 练习
-Moonbridge Practice,Moonbridge Practice,月桥决斗 · 练习
 月桥决斗 · 鸣雷将,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
 Moonbridge Duel · Shuo,Moonbridge Duel · Shuo,月桥决斗 · 鸣雷将
 鸣雷将 · 朔,Shuo,鸣雷将 · 朔
@@ -2054,14 +2050,6 @@ Skip · Face the Inner Demon,Skip · Face the Inner Demon,放弃本次试炼 · 
 Your demon takes a fresh draw of half your gear each time you retry.,Your demon takes a fresh draw of half your gear each time you retry.,每次再战，心魔都会重新抽取一半装备。
 装备已归还。,Your gear has been returned.,装备已归还。
 Your gear has been returned.,Your gear has been returned.,装备已归还。
-"成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-最后一个对手，是你自己。","You held the line for 60 seconds. You can move and dash again.
-Your last opponent is yourself.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-最后一个对手，是你自己。"
-"You held the line for 60 seconds. You can move and dash again.
-Your last opponent is yourself.","You held the line for 60 seconds. You can move and dash again.
-Your last opponent is yourself.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
-最后一个对手，是你自己。"
 "心魔：你赢了。往后，还怕我吗？
 我：怕。可我会带着你走。","Demon: You've won. Do you still fear me?
 You: Yes. And I'll take you with me.","心魔：你赢了。往后，还怕我吗？
@@ -2113,3 +2101,35 @@ All gear returns after the fight.,All gear returns after the fight.,战斗结束
 开战,Fight,开战
 Fight,Fight,开战
 Skip,Skip,跳过
+钢铁骑士会冲刺接二连斩，半血后追加第三刀。每刀都会重新锁定方向，等红区定住再闪避。金光亮起时进入霸体，仍会受伤，但无法被打断或击退。趁起手蓄力或收招时控制他。,"The Iron Knight dashes into two slashes and adds a third at half HP. Each swing retargets. Dodge after the warning locks. Golden armor prevents interrupts and knockback, but damage still lands. Use control during his first windup or recovery.",钢铁骑士会冲刺接二连斩，半血后追加第三刀。每刀都会重新锁定方向，等红区定住再闪避。金光亮起时进入霸体，仍会受伤，但无法被打断或击退。趁起手蓄力或收招时控制他。
+"The Iron Knight dashes into two slashes and adds a third at half HP. Each swing retargets. Dodge after the warning locks. Golden armor prevents interrupts and knockback, but damage still lands. Use control during his first windup or recovery.","The Iron Knight dashes into two slashes and adds a third at half HP. Each swing retargets. Dodge after the warning locks. Golden armor prevents interrupts and knockback, but damage still lands. Use control during his first windup or recovery.",钢铁骑士会冲刺接二连斩，半血后追加第三刀。每刀都会重新锁定方向，等红区定住再闪避。金光亮起时进入霸体，仍会受伤，但无法被打断或击退。趁起手蓄力或收招时控制他。
+"成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+累计 24 点破防值，让朔陷入 2 秒虚弱。","You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+累计 24 点破防值，让朔陷入 2 秒虚弱。"
+"You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Build 24 Break to expose Shuo for 2 seconds.","You held the line for 60 seconds. Movement and dashing are back.
+Next is Moonbridge Duel. Keep your gear and guardian powers.
+Build 24 Break to expose Shuo for 2 seconds.","成功抵挡 60 秒怪潮，移动与冲刺已恢复。
+下一站是月桥决斗。保留全部装备和神兽技能。
+累计 24 点破防值，让朔陷入 2 秒虚弱。"
+进入月桥决斗,Enter Moonbridge Duel,进入月桥决斗
+Enter Moonbridge Duel,Enter Moonbridge Duel,进入月桥决斗
+放弃本次试炼 · 进入月桥决斗,Skip · Enter Moonbridge Duel,放弃本次试炼 · 进入月桥决斗
+Skip · Enter Moonbridge Duel,Skip · Enter Moonbridge Duel,放弃本次试炼 · 进入月桥决斗
+"击败了鸣雷将 · 朔！用时 %.1f 秒。
+下一战，直面心魔。它会夺走你一半的装备。","You defeated Shuo in %.1f seconds!
+Your Inner Demon awaits. It will take half your gear.","击败了鸣雷将 · 朔！用时 %.1f 秒。
+下一战，直面心魔。它会夺走你一半的装备。"
+"You defeated Shuo in %.1f seconds!
+Your Inner Demon awaits. It will take half your gear.","You defeated Shuo in %.1f seconds!
+Your Inner Demon awaits. It will take half your gear.","击败了鸣雷将 · 朔！用时 %.1f 秒。
+下一战，直面心魔。它会夺走你一半的装备。"
+进入弹幕挑战,Face the Lanterns,进入弹幕挑战
+Face the Lanterns,Face the Lanterns,进入弹幕挑战
+弹幕挑战通过！三幕千灯，平安渡过。,Lanterns cleared! You made it through all three acts.,弹幕挑战通过！三幕千灯，平安渡过。
+Lanterns cleared! You made it through all three acts.,Lanterns cleared! You made it through all three acts.,弹幕挑战通过！三幕千灯，平安渡过。

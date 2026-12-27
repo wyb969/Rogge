@@ -60,6 +60,14 @@ func run() -> void:
 			paused=false
 			expect(boss.control_immunity_left==left,"pause does not consume immunity")
 			boss._tick_environment_control(left)
+			if stage == 2:
+				expect(is_zero_approx(boss.control_immunity_left),"knight attack does not refresh shared immunity")
+				# The live attack chain can outlast the generic timer. Wait for its
+				# first real recovery frame without forcing a state or clearing armor.
+				for tick in 60:
+					if not boss.is_control_immune(): break
+					boss._physics_process(0.1)
+				expect(not boss.is_control_immune(),"knight ends its protected sequence")
 			boss.apply_electric_stun(1)
 			expect(boss.electric_stun_left>0 and not boss.is_control_immune(),"can be controlled after immunity expires")
 			boss._tick_environment_control(1)

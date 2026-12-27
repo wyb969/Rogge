@@ -109,7 +109,6 @@ func _ready() -> void :
 			"--practice-pike": await _launch_run(&"cloud_pike")
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
 			"--practice-knight": await _launch_run(&"knight")
-			"--practice-shuo-2": await _launch_run(&"shuo_stage_two")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
 			"--practice-shuo-27": await _launch_run(&"balance_random")
 			# A real high-speed roll for the chase test. Reroll still picks a new kit.
@@ -144,13 +143,15 @@ func _ready() -> void :
 func _start_pursuit() -> void:
 	await _launch_run(&"balance_random", {}, 1799)
 
-func _open_lantern(after_shuo := false) -> void:
-	if not lantern.open(after_shuo): return
+func _open_lantern(after_demon := false) -> void:
+	if not lantern.open(after_demon): return
+	var owner_game: Node = game
 	AudioManager.stop_bgm()
-	await lantern.closed
-	if after_shuo:
+	var cleared: bool = await lantern.closed
+	if after_demon:
+		if not is_instance_valid(owner_game) or owner_game != game: return
 		AudioManager.play_game_bgm(game.spawner.stage)
-		game.trials.lantern_button.grab_focus()
+		game.trials.return_from_lantern(cleared)
 	else:
 		AudioManager.play_menu_bgm()
 		menu_page.lantern_button.grab_focus()
@@ -515,7 +516,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_first_boss_debug()
 		&"blessings":
 			game.prepare_blessing_debug()
-		&"knight", &"shuo_stage_two":
+		&"knight":
 			game.prepare_knight_debug_fight()
 		&"necklace":
 			game.prepare_necklace_debug_run()

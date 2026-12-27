@@ -44,7 +44,15 @@ func _run() -> void:
 	trial.begin("wooden")
 	trial.start_attempt()
 	trial.fail("test")
-	check(trial.continue_button.text == "放弃本次试炼 · 进入心魔", "wooden skip still reaches the mirror")
+	check(trial.continue_button.text == "放弃本次试炼 · 进入月桥决斗", "wooden skip still reaches Shuo")
+	trial.continue_button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(trial.kind=="shuo" and trial.flow==trial.TrialFlow.INTRO and game.forge.cards==gear,"Shuo intro retains every card")
+	trial.start_button.pressed.emit()
+	game.player.receive_attack(1000000.0)
+	check(trial.retry_button.has_focus() and trial.settle_button==null and trial.continue_button.text=="放弃本次试炼 · 进入心魔", "Shuo loss offers retry or advance to the mirror")
+	check(trial.demon_loadout.stolen.is_empty() and game.forge.cards==gear,"no early split before leaving Moonbridge")
 	trial.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
@@ -97,7 +105,7 @@ func _run() -> void:
 			check(trial.demon_prologue==opening and trial.flow==trial.TrialFlow.INTRO,"stale signals do not change the draw")
 			await process_frame
 	trial.continue_button.pressed.emit()
-	check(trial.results.demon.passed and not trial.results.wooden.passed and game.spawner._endless_trial and not paused,"free play records exactly the completed attempts")
+	check(trial.results.demon.passed and not trial.results.wooden.passed and not trial.results.shuo.passed and game.spawner._endless_trial and not paused,"free play records exactly the completed attempts")
 	check(game.forge.cards==gear and game.forge.materials==materials,"free play uses the original build")
 	game.end_game()
 	main.queue_free()

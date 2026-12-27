@@ -128,12 +128,14 @@ func _run() -> void:
 	player.gain_jade_shield(900.0)
 	trials.elapsed = 59.98
 	trials._process(0.05)
-	check(trials.kind == "wooden" and trials._passed and paused, "wooden success unlocks the mirror duel")
+	check(trials.kind == "wooden" and trials._passed and paused, "wooden success unlocks Shuo")
 	layout(0.0, false, "wooden victory")
 	check(player.shield_level == 1, "trial victory retains equipment")
 	trials.continue_button.pressed.emit()
 	await process_frame
 	await process_frame
+	check(trials.kind=="shuo" and player.shield == 0.0 and player.shield_level == 1, "Shuo starts without horde shield")
+	check(await preload("res://tools/demon_trial_fixture.gd").through_shuo(trials), "Shuo victory leads to the equipment split")
 	check(preload("res://tools/demon_trial_fixture.gd").win(trials), "mirror duel ends with gear restored")
 	check(player.shield_level == 1, "the borrowed gear has returned")
 	trials.continue_button.pressed.emit()

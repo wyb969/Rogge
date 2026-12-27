@@ -1,5 +1,6 @@
 extends SceneTree
 var failures: Array[String] = []
+var checks := 0
 
 func _init() -> void :
 	call_deferred("_run")
@@ -11,7 +12,10 @@ func _run() -> void :
 	await process_frame
 	await process_frame
 	main.get_node("mainUI/Control/MenuCenter/VBoxContainer/DebugButton").pressed.emit()
-	main._launch_run(&"knight")
+	var entry: Button = main.debug_page.box.get_node("DebugKnightButton")
+	main.debug_page.ensure_control_visible(entry)
+	_expect(entry.is_visible_in_tree() and not entry.disabled, "knight is accessible from the real Debug page")
+	entry.pressed.emit()
 	await process_frame
 	await process_frame
 	await physics_frame
@@ -20,7 +24,9 @@ func _run() -> void :
 	var player: Node = game.player
 	for name in ["HandWeapon", "CircleWeapon", "Weapon", "DroneController", "MolotovController", "FreezeController"]:
 		game.get_node(name).process_mode = Node.PROCESS_MODE_DISABLED
+	game.weather.stop()
 	player.set_physics_process(false)
+	player.velocity=Vector2.ZERO
 	player.player_health = 10000.0
 	var knight: Node
 	for node in get_nodes_in_group("EnemyGroup"):
@@ -59,6 +65,7 @@ func _run() -> void :
 	knight._physics_process(0.1)
 	_expect(is_zero_approx(knight.attack_angle) and player.player_health == hp, "dash warning locks aim and causes no damage")
 	knight._physics_process(1.0)
+	_expect_armor(knight,player)
 	player.global_position = Vector2(180, 0)
 	player.hurt_lock = 0.0
 	knight._physics_process(0.4)
@@ -68,6 +75,8 @@ func _run() -> void :
 	_expect(player.player_health == hp - 80.0, "dash cannot hit twice")
 	knight._physics_process(0.5)
 	_expect(knight.attack_state == knight.AttackState.SLASH_WINDUP, "dash chains into a warned sword attack")
+	_expect(knight.global_position.is_equal_approx(Vector2(284,0)), "rush stops at the warned endpoint")
+	_expect_armor(knight,player)
 
 	knight.global_position = Vector2.ZERO
 	player.global_position = Vector2(70, 0)
@@ -96,9 +105,15 @@ func _run() -> void :
 	knight._physics_process(1.0)
 	knight._physics_process(0.01)
 	_expect(player.player_health == hp, "dodging behind the boss avoids the locked sword sector")
-
-
-
+	knight._physics_process(0.2)
+	_expect(knight.swing==2 and knight.attack_state==knight.AttackState.SLASH_WINDUP, "opening sword miss still chains into a second warning")
+	_expect(knight.slash_contains(Vector2(-150,0)) and not knight.slash_contains(Vector2(-151,0)), "heavy finish turns once and reaches its new boundary")
+	player.global_position=Vector2(65,0)
+	knight._physics_process(0.8)
+	knight._physics_process(0.3)
+	_expect(player.player_health==hp and not knight.is_control_immune(), "second warning cannot track a late sidestep")
+	_check_sequence(knight, player, [75,95])
+	_check_pursuit(knight, player)
 
 	var body_origin: = Vector2(0, -8)
 	var max_body_offset: = 0.0
@@ -123,15 +138,20 @@ func _run() -> void :
 	_expect(knight.slash_windup_seconds() >= 0.45 and knight.dash_windup_seconds() >= 0.6, "phase two keeps readable warning times")
 	knight._physics_process(1.2)
 	_expect(knight.attack_state == knight.AttackState.APPROACH, "phase transition resumes attacks")
+	_check_sequence(knight, player, [90,90,115])
+	knight._begin_dash()
+	knight._physics_process(1)
+	_expect(knight.is_control_immune(),"final hit test starts inside the protected dash")
 
 	var result: = {"victory": false}
 	game.game_over.connect( func(stats: Dictionary) -> void : result["victory"] = stats.get("victory", false))
 	knight.apply_hit({"damage": 100000.0})
+	_expect(knight.is_dying and not knight.is_control_immune(), "lethal damage ends the attack and removes armor")
 	await create_timer(1.3, true, false, true).timeout
 	_expect( not result["victory"] and game.rest_hub.visible and paused, "defeating stage-two knight opens the rest gate to stage three")
 	_expect(is_equal_approx(Engine.time_scale, 1.0), "boss death restores time scale")
 	if failures.is_empty():
-		print("KNIGHT BOSS OK: debug entry, music, warned dash/slash, geometry, two phases, invulnerability and third-stage rest gate")
+		print("KNIGHT BOSS OK: %d checks, rush, two/three-hit chains, armored attacks, active dodge, counter windows and rest gate" % checks)
 	else:
 		for failure in failures:
 			push_error(failure)
@@ -139,5 +159,78 @@ func _run() -> void :
 	quit(0 if failures.is_empty() else 1)
 
 func _expect(ok: bool, message: String) -> void :
+	checks += 1
 	if not ok:
 		failures.append(message)
+
+func _expect_armor(knight: Node, player: Node) -> void:
+	var state: int = knight.attack_state
+	var health: float = knight.boss_current_health
+	_expect(knight.is_control_immune() and knight.sprite_2d.material==knight._armor_outline, "gold edge and armor are synchronized")
+	knight.apply_terrain_impulse(Vector2(350,0))
+	knight.apply_electric_stun(0.8)
+	knight.set_poison_exposure(true,0.5,Color.WHITE)
+	_expect(not knight.bind_ghost() and not knight.encase_in_blade_ice(RefCounted.new()) and not knight.catch_blood_vortex(player),"armor rejects bind, ice and vortex")
+	_expect(knight.attack_state==state and knight.electric_stun_left==0 and knight.terrain_impulse.left==0 and knight.poison_slow==1, "attack continues through shock, knockback and slow")
+	knight.apply_hit({"damage":1.0,"from_status":true})
+	_expect(knight.boss_current_health==health-1 and knight.attack_state==state, "armor still takes damage")
+
+func _check_sequence(knight: Node, player: Node, damages: Array) -> void:
+	knight.global_position=Vector2.ZERO
+	player.global_position=Vector2(70,0)
+	player.hurt_lock=0
+	var normal: Material = knight.sprite_2d.material
+	var initial: int = knight.slash_count
+	knight._begin_slash()
+	for i in damages.size():
+		var hp: float=player.player_health
+		_expect(knight.attack_state==knight.AttackState.SLASH_WINDUP and knight.state_left>=0.45, "all swings give a separate readable warning")
+		_expect(knight.is_control_immune()==(i>0), "first windup is interruptible, linked attacks are protected")
+		knight._physics_process(knight.state_left+0.001)
+		_expect(player.player_health==hp and knight.slash_count==initial+i+1,"windup is harmless")
+		_expect_armor(knight,player)
+		player.hurt_lock=maxf(0.0,player.hurt_lock-0.45)
+		knight._physics_process(0.01)
+		_expect(player.player_health==hp-damages[i], "swing %d in phase %d connects" % [i+1,knight.phase])
+		knight._physics_process(0.32)
+		_expect(player.player_health==hp-damages[i], "swing cannot hit twice")
+	_expect(knight.attack_state==knight.AttackState.RECOVER and knight.state_left>=0.6, "finite chain leaves a punish window")
+	_expect(knight.sprite_2d.material==normal and not knight.is_control_immune(), "recovery restores the original material and control")
+	knight.apply_electric_stun(0.2)
+	_expect(knight.electric_stun_left>0, "control works in recovery")
+	knight._physics_process(0.3)
+
+func _check_pursuit(knight: Node, player: Node) -> void:
+	knight.global_position=Vector2.ZERO
+	player.global_position=Vector2(75,0)
+	knight._begin_slash()
+	knight._physics_process(1.0)
+	player.global_position=Vector2(-240,0)
+	player.velocity=Vector2.UP*100
+	knight._physics_process(0.3)
+	_expect(knight.attack_state==knight.AttackState.DASH_WINDUP and knight.is_control_immune(), "the knight can chase between swings")
+	var locked: float = Vector2(-240,-24).angle()
+	_expect(is_equal_approx(knight.attack_angle,locked),"rush samples the target's motion only at warning start")
+	player.velocity=Vector2.ZERO
+	knight._physics_process(1.0)
+	_expect(is_equal_approx(knight.attack_angle,locked),"turning after the warning cannot redirect the rush")
+	var distance: float=knight.dash_distance_left
+	paused=true
+	knight._physics_process(0.3)
+	paused=false
+	_expect(knight.dash_distance_left==distance and knight.is_control_immune(), "pause freezes armored movement")
+	player.global_position=Vector2(-240,85)
+	var hp: float=player.player_health
+	knight._physics_process(0.6)
+	_expect(knight.swing==2 and knight.attack_state==knight.AttackState.SLASH_WINDUP and player.player_health==hp, "sidestep avoids chase and chase does not restart the combo")
+	knight._physics_process(1.0)
+	knight._physics_process(0.4)
+	_expect(knight.attack_state==knight.AttackState.RECOVER, "chase ends after the finisher")
+	player.global_position=knight.global_position+Vector2.RIGHT*65
+	for round_index in 2:
+		knight._physics_process(1.0)
+		knight._physics_process(0.6)
+		_expect(knight.attack_state==(knight.AttackState.SLASH_WINDUP if round_index==0 else knight.AttackState.DASH_WINDUP), "close pressure still alternates slash and dash")
+		knight.apply_electric_stun(0.1)
+		_expect(knight.attack_state==knight.AttackState.RECOVER, "initial warning remains interruptible")
+		knight._physics_process(0.2)

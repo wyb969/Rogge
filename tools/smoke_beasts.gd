@@ -146,10 +146,11 @@ func _run() -> void :
 			game.trials.continue_button.pressed.emit()
 			await process_frame
 			await process_frame
-			_expect(game.trials.results.wooden.passed and game.trials.kind == "demon" and paused, "wooden victory opens the mirror duel")
+			_expect(game.trials.results.wooden.passed and game.trials.kind == "shuo" and paused, "wooden victory opens Moonbridge")
+			_expect(await preload("res://tools/demon_trial_fixture.gd").through_shuo(game.trials), "Moonbridge victory opens the mirror duel")
 			_expect(preload("res://tools/demon_trial_fixture.gd").win(game.trials), "win the mirror duel")
 			game.trials.continue_button.pressed.emit()
-			_expect(game.trials.results.demon.passed and game.trials.flow == game.trials.TrialFlow.DONE and not game.trials.results.has("shuo"), "no second Shuo duel")
+			_expect(game.trials.results.demon.passed and game.trials.flow == game.trials.TrialFlow.DONE and game.trials.results.shuo.passed, "Moonbridge and mirror victories are both recorded")
 			_expect(spawner._endless_trial and powers.finish_button.visible and not paused, "the demon leads to free trial with earned powers")
 		spawner.timer.stop()
 		spawner.get_node("Elite").stop()

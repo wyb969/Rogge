@@ -1,7 +1,7 @@
 {
-  "mode": "verify",
-  "commit": "bc1e41119f6c078693215be30caa5bc9c6866bb3",
-  "tree": "0b95df481295c8164eaf012cfc62a6fb3bfe0fcc",
-  "version": "20261228-154200",
+  "mode": "publish",
+  "commit": "4f7a7043930572a38dff21e6239ee4284e6a8d0a",
+  "tree": "2212db1baf3683e94fa701877740c60a4cc5e941",
+  "version": "20261228-192735",
   "checks_sha256": "38f6e0b9553a3165c8adc5d58a34a1e81c7b0e469e1786868f3fb567b7124106"
 }

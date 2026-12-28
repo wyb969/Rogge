@@ -1,5 +1,8 @@
 # ROGGE 开发交接
+
 ## 20261228-154200 召唤三卡和天穹试驾
+
+[公开试玩](https://ybwangrogger.itch.io/rogue-white) 的 HTML 通道已在北京时间 2026-12-28 16:01 确认切换到本版，build **2931692**。发布源码 [bc1e411](https://github.com/wyb969/Rogge/commit/bc1e41119f6c078693215be30caa5bc9c6866bb3) 在 `feature/rogge-summons-20261228` 分支。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/52251851783) 以 Godot 4.7.2 执行 86 组 Web 导出包检查，全部通过。修复后本地重复运行 16 次心魔装备测试，未再出现多边形绘制错误。部分短测试关闭时仍有资源引用提示。未实测线上浏览器和手机帧率。
 
 接续 itch 上的 `c6058fe`（20261228-123800）。保留首领踩雷、战斗火花和心魔其他装备。入口为主菜单 Debug → 天穹试驾，命令行可用 `-- --zh --practice-atlas`。试驾时三卡各 7 级，对手为钢铁骑士。普通对局由开局抽取、升级、宝箱或锻造获得。登机使用 F 或屏幕下方按钮，原有神兽键 E 保留。
 

@@ -1,0 +1,267 @@
+# Do not change this workflow to request a release.
+# Run publishing/rogge/preflight.py --prepare first. Only request.json triggers CI.
+name: ROGGE Web checks and itch.io release
+
+on:
+  push:
+    branches: [automation/rogge-itch-release]
+    paths: [publishing/rogge/request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rogge-itch-release
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    name: Check Rogge upload configuration
+    if: github.repository == 'wyb969/Rogge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Report configuration status without accessing the game
+        env:
+          CONFIGURED: ${{ secrets.BUTLER_API_KEY != '' }}
+        run: |
+          if [[ "$CONFIGURED" == true ]]; then
+            echo 'Rogge upload credential configured.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Rogge upload credential missing. Add BUTLER_API_KEY in Rogge Actions secrets before publishing. Verification can proceed.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  check:
+    name: Validate ROGGE Web export
+    if: github.repository == 'wyb969/Rogge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      package: ${{ steps.plan.outputs.package }}
+      version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - name: Check out release tools at the triggering commit
+        uses: actions/checkout@v4
+        with:
+          path: automation
+          sparse-checkout: publishing/rogge
+          persist-credentials: false
+
+      - name: Validate release request and test list
+        id: plan
+        run: |
+          python3 automation/publishing/rogge/plan.py
+          echo "package=ROGGE-web-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: Check out pinned ROGGE release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.plan.outputs.commit }}
+          path: game
+          persist-credentials: false
+
+      - name: Verify exact source, tree and game version
+        env:
+          ROGGE_COMMIT: ${{ steps.plan.outputs.commit }}
+          ROGGE_TREE: ${{ steps.plan.outputs.tree }}
+          BUILD_VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git -C game rev-parse HEAD)" = "$ROGGE_COMMIT"
+          test "$(git -C game rev-parse 'HEAD^{tree}')" = "$ROGGE_TREE"
+          grep -Fxq "config/version=\"$BUILD_VERSION\"" game/project.godot
+          grep -Fxq 'variant/thread_support=false' game/export_presets.cfg
+
+      - name: Cache matching Godot and Web template
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/rogge-godot
+            ~/.local/share/godot/export_templates/4.7.2.stable
+          key: rogge-godot-4.7.2-linux-cadd3204-web-f298490b
+
+      - name: Install official Godot 4.7.2 and matching Web template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable'
+          mkdir -p "$RUNNER_TEMP/rogge-godot" "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          curl --fail --location --retry 3 "$base/Godot_v4.7.2-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/godot.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/rogge-godot"
+          curl --fail --location --retry 3 "$base/Godot_v4.7.2-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $RUNNER_TEMP/templates.tpz" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/templates.tpz" templates/version.txt templates/web_nothreads_release.zip -d "$RUNNER_TEMP/template-extract"
+          test "$(cat "$RUNNER_TEMP/template-extract/templates/version.txt")" = '4.7.2.stable'
+          cp "$RUNNER_TEMP/template-extract/templates/web_nothreads_release.zip" "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          chmod +x "$RUNNER_TEMP/rogge-godot/Godot_v4.7.2-stable_linux.x86_64"
+          rm "$RUNNER_TEMP/templates.tpz"
+
+      - name: Import and export browser build
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot_bin="$RUNNER_TEMP/rogge-godot/Godot_v4.7.2-stable_linux.x86_64"
+          "$godot_bin" --version
+          mkdir -p web-build release-evidence
+          "$godot_bin" --headless --rendering-method gl_compatibility --audio-driver Dummy --path game --editor --import --quit > release-evidence/import-warmup.log 2>&1
+          "$godot_bin" --headless --rendering-method gl_compatibility --audio-driver Dummy --path game --editor --import --quit > release-evidence/import.log 2>&1
+          "$godot_bin" --headless --rendering-method gl_compatibility --audio-driver Dummy --path game --export-release Web "$GITHUB_WORKSPACE/web-build/index.html" > release-evidence/export.log 2>&1
+
+      - name: Test exported PCK with the same checks as local preflight
+        env:
+          ROGGE_COMMIT: ${{ steps.plan.outputs.commit }}
+          BUILD_VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          python3 automation/publishing/rogge/check_pack.py --root "$GITHUB_WORKSPACE" \
+            --godot "$RUNNER_TEMP/rogge-godot/Godot_v4.7.2-stable_linux.x86_64" \
+            --commit "$ROGGE_COMMIT" --version "$BUILD_VERSION"
+
+      - name: Preserve test results and the checked build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.plan.outputs.package }}
+          path: release-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Record verification result
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          count=$(wc -l < automation/publishing/rogge/checks.txt)
+          echo "ROGGE $VERSION passed $count Web export checks." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == verify ]]; then
+            echo 'Verification only. No itch upload requested.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    name: Publish verified ROGGE package
+    needs: check
+    if: github.repository == 'wyb969/Rogge' && needs.check.result == 'success' && needs.check.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ITCH_TARGET: ybwangrogger/rogue-white:html
+      BUILD_VERSION: ${{ needs.check.outputs.version }}
+      ROGGE_COMMIT: ${{ needs.check.outputs.commit }}
+    steps:
+      - name: Require an independent Rogge upload credential
+        env:
+          CONFIGURED: ${{ secrets.BUTLER_API_KEY != '' }}
+        run: |
+          if [[ "$CONFIGURED" != true ]]; then
+            echo '::error::Set BUTLER_API_KEY in wyb969/Rogge Actions secrets before publishing.'
+            exit 1
+          fi
+      - name: Retrieve verified package from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.check.outputs.package }}
+          path: checked
+
+      - name: Validate the package and unpack only the tested Web files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p web-build release-evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json, os, zipfile
+          folder = Path('checked')
+          version = os.environ['BUILD_VERSION']
+          info = json.loads((folder / 'release-info.json').read_text())
+          if (info['source_commit'], info['version'], info['target']) != (os.environ['ROGGE_COMMIT'], version, os.environ['ITCH_TARGET']):
+              raise SystemExit('Unexpected ROGGE package')
+          manifest = json.loads((folder / 'web-manifest.json').read_text())
+          with zipfile.ZipFile(folder / f'ROGGE-{version}-web.zip') as z:
+              if sorted(z.namelist()) != sorted(manifest) or not {'index.html','index.js','index.pck','index.wasm'} <= set(manifest):
+                  raise SystemExit('Incomplete or unexpected Web files')
+              for name, meta in manifest.items():
+                  if not name.startswith('index.') or Path(name).name != name:
+                      raise SystemExit('Invalid file name')
+                  data = z.read(name)
+                  if len(data) != meta['bytes'] or hashlib.sha256(data).hexdigest() != meta['sha256']:
+                      raise SystemExit('File failed integrity check: ' + name)
+                  (Path('web-build') / name).write_bytes(data)
+          PY
+
+      - name: Install official itch Butler
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default -o "$RUNNER_TEMP/butler.zip"
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" version
+
+      - name: Update existing ROGGE html channel
+        shell: bash
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$BUTLER_API_KEY" || { echo 'Missing BUTLER_API_KEY'; exit 1; }
+          test "$ITCH_TARGET" = 'ybwangrogger/rogue-white:html'
+          "$RUNNER_TEMP/butler/butler" --json status ybwangrogger/rogue-white | tee release-evidence/itch-before.jsonl
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          values=[json.loads(s) for s in Path('release-evidence/itch-before.jsonl').read_text().splitlines() if s.strip()]
+          result=next(v['value'] for v in values if v.get('type')=='result')
+          channel=next(c for c in result['channels'] if c['name']=='html')
+          if result['target']!='ybwangrogger/rogue-white' or channel['uploadId']!=20115514:
+              raise SystemExit('Existing ROGGE html channel changed; stop for inspection.')
+          head = channel.get('head') or {}
+          if head.get('userVersion')==os.environ['BUILD_VERSION'] and head.get('state')=='completed':
+              Path('release-evidence/already-current').touch()
+          PY
+          if [[ -f release-evidence/already-current ]]; then
+            echo "Version $BUILD_VERSION is already current. No duplicate upload." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          "$RUNNER_TEMP/butler/butler" --json push web-build "$ITCH_TARGET" --userversion "$BUILD_VERSION" | tee release-evidence/itch-push.jsonl
+          # Only compare the current HTML channel version after publishing.
+          python3 - <<'PY'
+          import json, os, subprocess, time
+          from pathlib import Path
+          butler=Path(os.environ['RUNNER_TEMP'])/'butler/butler'
+          version=os.environ['BUILD_VERSION']
+          for attempt in range(16):
+              reply=subprocess.run([str(butler),'--json','status',os.environ['ITCH_TARGET']],check=True,capture_output=True,text=True,timeout=45)
+              Path('release-evidence/itch-after.jsonl').write_text(reply.stdout)
+              values=[json.loads(line) for line in reply.stdout.splitlines() if line.strip()]
+              status=next(v['value'] for v in values if v.get('type')=='result')
+              channel=next(c for c in status['channels'] if c['name']=='html')
+              if status['target'] not in ('ybwangrogger/rogue-white',os.environ['ITCH_TARGET']) or channel['uploadId']!=20115514:
+                  raise RuntimeError('Unexpected itch target or HTML channel')
+              head=channel.get('head') or {}
+              current=head.get('userVersion')
+              print('itch HTML current version:', current, flush=True)
+              if current == version and head.get('state') == 'completed':
+                  print('ITCH VERSION VERIFIED', version, 'BUILD', head.get('id'), flush=True)
+                  break
+              if attempt == 15: raise RuntimeError('Version is not current yet')
+              time.sleep(15)
+          PY
+
+      - name: Save itch receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROGGE-itch-${{ needs.check.outputs.version }}-${{ github.run_attempt }}
+          path: release-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Release summary
+        run: |
+          echo "ROGGE $BUILD_VERSION requested for wyb969/Rogge@$ROGGE_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Play at https://ybwangrogger.itch.io/rogue-white' >> "$GITHUB_STEP_SUMMARY"

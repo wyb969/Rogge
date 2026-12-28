@@ -1,39 +1,18 @@
 # ROGGE itch 发布流程
 
-当前试玩：<https://ybwangrogger.itch.io/rogue-white>。
+[试玩页](https://ybwangrogger.itch.io/rogue-white) · [发布操作说明](../publishing/rogge/README.md) · [Rogge Actions](https://github.com/wyb969/Rogge/actions)
 
-## 发布位置和权限
+本分支是 Rogge 的独立发布入口。构建和只读核验均在 `wyb969/Rogge` 的 `automation/rogge-itch-release` 分支执行。以后使用本分支的操作说明。历史记录中的旧工作流链接仅供追溯。
 
-ROGGE 源码仍位于 `wyb969/Rogge`。当前 Butler 密钥为 **`wyb969/PixelFishing` 仓库的 Actions Secret `BUTLER_API_KEY`**，由该仓库 Actions 直接使用。GitHub Secrets 不支持取回原值；不要尝试在日志、构件或聊天里输出它。
+## 当前版本
 
-独立发布配置位于 `wyb969/PixelFishing` 的 `automation/rogge-itch-release` 分支：
+2026-12-28 天穹召唤套装，网页版 **20261228-154200**，HTML 通道 build **2931692**，源码 [bc1e411](https://github.com/wyb969/Rogge/commit/bc1e41119f6c078693215be30caa5bc9c6866bb3)。迁移流程不改变线上构建。检查清单见 [checks.txt](../publishing/rogge/checks.txt)，包含召唤卡、天穹抓取、心魔装备和流程等 86 组。
 
-<https://github.com/wyb969/PixelFishing/blob/automation/rogge-itch-release/.github/workflows/publish-rogge-itch.yml>
+## 发布记录要求
 
-该分支中的工作流固定 ROGGE 的完整提交 SHA 和版本，目标固定为 `ybwangrogger/rogue-white:html`，先检查已有 upload id `20115514`。它与 PixelFishing 默认分支的游戏发布任务分开。
+记录源码、版本、构建编号、验证结果与实际覆盖范围。检查线上文件时，使用对应发布任务的 Web 清单比对，不能用另一次本地导出的 PCK 哈希替代。网页试玩和真机测试需单独记录。
 
-## 下次更新
-
-1. 在 ROGGE 正确开发分支完成改动，按范围运行聚焦检查，使用北京时间 `yyyyMMdd-HHmmss` 更新 `project.godot` 版本，将源码提交推到 GitHub。
-2. 检查发布工作流分支是否有其他未完成修改或正在执行的任务。
-3. 在发布工作流文件中更新 `ROGGE_COMMIT` 为完整源码 SHA、`BUILD_VERSION` 为同一源码中的版本。常规发布只改这两个值；新增功能时同步调整聚焦检查名单和摘要数量。如果升级引擎，则另行更新引擎、模板和官方哈希。
-4. 提交并推送到 `automation/rogge-itch-release`。只有该分支中这个工作流文件的 push 会触发任务。文件没有进入默认分支，暂不依赖默认分支的 Run workflow 按钮。
-5. Actions 使用 Godot 4.7 与匹配 Web 模板重新导出，检查实际 PCK，保存 Web ZIP、哈希清单和日志，再由 Butler 更新原来的 `html` channel。
-6. 查看 Actions 成功结果和 Butler build id。Butler 接受上传后可能仍处于 queued/processing，不能立刻宣称网页已切换。
-7. 读取itch主页并等待当前build的iframe：提取中通常有 `load_url/html_url`，就绪后也可能直接出现在转义的 `data-iframe` 中。下载PCK、WASM、JS，与 **Actions构建清单** 比对。不同机器重建的 PCK 可能具有不同字节顺序/缓存结果，不要用另一个本地导出的 PCK 哈希代替 CI 清单。
-8. 更新 `docs/AI_HANDOFF.md` 和发布报告。标明真实浏览器/物理设备试玩是否执行。
-
-GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发布信息应进入 ROGGE Git；临时云端路径和 artifact 不替代源码仓库。
-
-## 验证边界
-
-当前发布流程运行 76 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。本轮增加 `smoke_web_hitches`，检查菜单预热、雨天光晕、地雷路径判定和多事件帧耗时记录。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
-
-现存脚本退出时的 ObjectDB / resources-in-use 警告保留在报告中，与运行中脚本/解析错误分开。若出现新运行时错误或检查断言失败，发布任务必须停止；不得将其混同于已知退出警告忽略。
-
-发布只替换当前通道的最新版本。Butler 构建历史可供回退；“页面只有一个当前上传项”不要求删除这些历史记录。上传游戏也不会自动修改商店文案、封面或字体。
-
-## 最新发布记录
+## 历史发布记录
 
 2026-12-13 版本 **20261213-234146** 对应 build **2698740**，源码 `5ee0bcc`。重制六关、首领、主菜单、锻造与胜负音乐，区分武器命中、护盾与场地伤害，锻造落锤音画同步。75 组导出包检查通过，线上 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49129529383) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49130113548) · [验证记录](validation/itch-sound-20261213-234146.json)。
 

@@ -30,6 +30,7 @@ var light_thorn: Node2D
 var ghost_dash: Node2D
 var turtle_school: Node2D
 var pocket_school: Node2D
+var summons: Node2D
 var dimension_lab: Node2D
 var blood_vortex: Node2D
 var draw_slash: Node2D
@@ -75,6 +76,9 @@ func _create_weapon_controllers() -> void:
 	add_child(turtle_school)
 	pocket_school = preload("res://script/pocket_school.gd").new()
 	add_child(pocket_school)
+	summons = preload("res://script/summon_squad.gd").new()
+	summons.name = "SummonSquad"
+	add_child(summons)
 	dimension_lab = preload("res://script/dimension_lab.gd").new()
 	dimension_lab.name = "DimensionLab"
 	add_child(dimension_lab)

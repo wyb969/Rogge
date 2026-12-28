@@ -93,6 +93,7 @@ func _physics_process(delta: float) -> void:
 func close() -> void:
 	if _closed: return
 	_closed = true
+	if is_instance_valid(summons): summons.clear_combat_effects()
 	variety._running = false
 	if is_instance_valid(boss.player) and boss.player.mirror_status == target:
 		boss.player.mirror_status = null

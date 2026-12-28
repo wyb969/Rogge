@@ -108,6 +108,7 @@ func _ready() -> void :
 			"--practice-maul": await _launch_run(&"star_maul")
 			"--practice-pike": await _launch_run(&"cloud_pike")
 			"--practice-monsters": await _launch_run(&"tactical_enemies")
+			"--practice-atlas": await _launch_run(&"atlas")
 			"--practice-knight": await _launch_run(&"knight")
 			"--practice-shuo": await _launch_run(&"trial_shuo")
 			"--practice-shuo-27": await _launch_run(&"balance_random")
@@ -434,6 +435,9 @@ func _on_game_track_changed(title: String) -> void :
 	var index: int = AudioManager.adventure_music.track_index + 1
 	button.text = L10n.text("试听：%s（%d/8）· 下一首") % [L10n.text(title), index]
 
+func _on_debug_atlas_pressed() -> void:
+	await _launch_run(&"atlas")
+
 func _on_debug_knight_pressed() -> void :
 	await _launch_run(&"knight")
 
@@ -516,6 +520,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_first_boss_debug()
 		&"blessings":
 			game.prepare_blessing_debug()
+		&"atlas":
+			game.prepare_summon_debug()
 		&"knight":
 			game.prepare_knight_debug_fight()
 		&"necklace":

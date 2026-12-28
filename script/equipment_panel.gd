@@ -30,6 +30,7 @@ var _active_combo_borders: Array[Control] = []
 var _combo_clock := 0.0
 var _border_tick_left := 0.0
 
+const SUMMONS := preload("res://script/summon_stats.gd")
 const EQUIP_DEFS: = {
 	"light_thorn": {"title": "光之荆棘", "icon": "res://rogge_art/icons/skills-equipment/light-thorn.png", "start_level": 0, "max_level": 5},
 	"ice_wave": {"title": "冰刃波", "icon": "res://rogge_art/icons/skills-equipment/ice-wave.png", "start_level": 0, "max_level": 5},
@@ -112,6 +113,18 @@ const EQUIP_DEFS: = {
 	"right_fist": {
 		"title": "右拳", "icon": "res://rogge_art/dragon/right_fist-icon.png", "start_level": 0, "max_level": 5,
 		"tip": "橙色右拳出手较慢，能震退附近的普通敌人。等敌人聚到身边再迎上去。"
+	},
+	"summon_bastion": {
+		"title": "磐石", "icon": "res://assest/summon/bastion.png", "start_level": 0, "max_level": SUMMONS.MAX_RANK,
+		"tip": "缓慢移动，嘲讽周围敌人并承受攻击。升级提升生命、减伤、驻场时间和嘲讽半径。4级起每级降低范围内敌人3个百分点的护甲，离开即恢复。"
+	},
+	"summon_lance": {
+		"title": "穿云", "icon": "res://assest/summon/lance.png", "start_level": 0, "max_level": SUMMONS.MAX_RANK,
+		"tip": "朝敌人最密集的方向发射穿透激光。升级提高伤害、射程和光束宽度，缩短射击间隔。4至7级每级加一枚跟踪导弹，命中时爆炸。"
+	},
+	"summon_halo": {
+		"title": "萤火", "icon": "res://assest/summon/halo.png", "start_level": 0, "max_level": SUMMONS.MAX_RANK,
+		"tip": "每2秒治疗范围内的友军，并为机器人提供减伤和驻场延长。升级提高治疗量和范围。4级起每级使范围内的机器人额外增伤3%。"
 	},
 	"dragon_amp": {
 		"title": "乔峰的音响", "icon": "res://rogge_art/dragon/dragon_amp-icon.png", "start_level": 0, "max_level": 1,
@@ -392,7 +405,7 @@ func refresh_combo_borders() -> void:
 		if not is_instance_valid(border): continue
 		var group := COMBOS.group_for(id)
 		var active := crimson_active if group == "crimson" else (growth if group == "growth" else arsenal)
-		if group == "fists" or COMBOS.PAIRS.has(group):
+		if group in ["fists", "sky_atlas"] or COMBOS.PAIRS.has(group):
 			active = true
 			for member in COMBOS.members_for(group):
 				if get_level(member) == 0: active = false

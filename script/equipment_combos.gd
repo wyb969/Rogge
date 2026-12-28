@@ -1,5 +1,10 @@
 extends RefCounted
 
+const SUMMON_MEMBERS := preload("res://script/summon_stats.gd").IDS
+const SUMMON_COLOR := Color("#c5f84d")
+const SUMMON_TITLE := "天穹套装"
+const SUMMON_BONUS := "驾驶天穹 · 喷射飞跃 · 四连抱摔"
+const SUMMON_HINT := "集齐磐石、穿云、萤火后，按 F 或点天穹按钮登机。冲刺变飞跃，自动抓取附近敌人或首领，左右连摔四次，每摔震伤周围敌人。"
 const FIST_MEMBERS: Array[String] = ["left_fist", "right_fist"]
 const FIST_TITLE := "双拳连打"
 const FIST_HINT := "左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。"
@@ -45,7 +50,7 @@ static func owned_count(panel: Node, members: Array[String]) -> int:
 const SETS := {
 	"dragon": DRAGON_MEMBERS, "pocket": POCKET_MEMBERS, "dimension": DIMENSION_MEMBERS,
 	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS,
-	"fists": FIST_MEMBERS
+	"fists": FIST_MEMBERS, "sky_atlas": SUMMON_MEMBERS
 }
 const PAIRS := {
 	"prism": {
@@ -81,6 +86,7 @@ static func completes_set(panel: Node, added: String) -> String:
 
 static func color_for(group: String) -> Color:
 	if PAIRS.has(group): return PAIRS[group].color
+	if group == "sky_atlas": return SUMMON_COLOR
 	if group == "fists": return GamePalette.SKILL_THUNDER
 	if group == "dragon": return DRAGON_COLOR
 	if group == "pocket": return POCKET_COLOR
@@ -92,6 +98,7 @@ static func hint_for(id: String) -> String:
 	var group := group_for(id)
 	if PAIRS.has(group): return L10n.text(PAIRS[group].hint)
 	match group:
+		"sky_atlas": return L10n.text(SUMMON_HINT)
 		"fists": return L10n.text(FIST_HINT)
 		"dragon": return L10n.text(DRAGON_HINT)
 		"pocket": return L10n.text(POCKET_HINT)

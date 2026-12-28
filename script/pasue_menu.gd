@@ -91,6 +91,9 @@ var upgrade_pool: = [
 	}, 
 	{"id": "left_fist", "title": "左拳", "desc": "", "icon": "res://rogge_art/dragon/left_fist-icon.png", "max_level": 5},
 	{"id": "right_fist", "title": "右拳", "desc": "", "icon": "res://rogge_art/dragon/right_fist-icon.png", "max_level": 5},
+	{"id":"summon_bastion", "title":"磐石", "desc":"", "icon":"res://assest/summon/bastion.png", "max_level":CodexData.FORGE.SUMMONS.MAX_RANK, "forge_max_level":CodexData.FORGE.SUMMONS.MAX_RANK},
+	{"id":"summon_lance", "title":"穿云", "desc":"", "icon":"res://assest/summon/lance.png", "max_level":CodexData.FORGE.SUMMONS.MAX_RANK, "forge_max_level":CodexData.FORGE.SUMMONS.MAX_RANK},
+	{"id":"summon_halo", "title":"萤火", "desc":"", "icon":"res://assest/summon/halo.png", "max_level":CodexData.FORGE.SUMMONS.MAX_RANK, "forge_max_level":CodexData.FORGE.SUMMONS.MAX_RANK},
 	{"id": "dragon_amp", "title": "乔峰的音响", "desc": "", "icon": "res://rogge_art/dragon/dragon_amp-icon.png", "max_level": 1, "forge_max_level": CodexData.FORGE.AMP_MAX_LEVEL},
 	{
 		"id": "drone_up", 
@@ -401,7 +404,7 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
 		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
-		if id in game.forge.STATS.MELEE or id == "dragon_amp":
+		if id in game.forge.STATS.MELEE or id == "dragon_amp" or id in _DRAFT_SETS.SUMMON_MEMBERS:
 			result.desc = PREVIEW.build(game, id).desc
 			if id == "dragon_amp": result.desc += "\n" + L10n.text(game.forge.STATS.AMP_FORGE_TIP)
 			if result.get("awakening",false): result.desc += "\n" + result.short_desc

@@ -33,6 +33,15 @@ func observed(id: String) -> Dictionary:
 	var p: Node = game.player
 	var level: int = game.equipment_panel.get_level(id)
 	match id:
+		"summon_bastion":
+			var s: Dictionary = game.summons.profiles[id]
+			return {"机体生命":s.hp, "自身减伤":s.dr * 100, "存活时间":s.life, "嘲讽半径":s.range, "削减护甲":s.shred * 100, "重召触发间隔":s.cd}
+		"summon_lance":
+			var s: Dictionary = game.summons.profiles[id]
+			return {"激光伤害":s.dmg, "射击间隔":s.rate, "射程":s.range, "光束宽度":s.width, "齐射枚数":s.missiles, "导弹间隔":s.rocketCd, "导弹伤害":s.rocketDmg, "爆炸半径":s.rocketRadius, "重召触发间隔":s.cd}
+		"summon_halo":
+			var s: Dictionary = game.summons.profiles[id]
+			return {"每次回复":s.heal, "增幅半径":s.range, "额外减伤":s.armor * 100, "驻场延长":s.extra, "机体增伤":s.buff * 100, "重召触发间隔":s.cd}
 		"twin_fangs", "star_maul", "cloud_pike":
 			var stats: Dictionary = game.melee_weapons.stats_for(id,level)
 			return {"单次伤害":stats.damage,"攻击距离":stats.get("range",0),"作用半径":stats.get("radius",0),"触发间隔":stats.interval}
@@ -108,7 +117,7 @@ func _run() -> void:
 		await fresh()
 		# Real character progression must be included in axe/book previews.
 		game.current_level = 7
-		for _step in 3:
+		for _step in (12 if id in ["summon_bastion", "summon_lance", "summon_halo"] else 3):
 			var before_speed: float = game.player.SPEED
 			var data: Dictionary = PREVIEW.build(game,id)
 			expect(not data.rows.is_empty() and data.desc.contains("→"), id+" has a numeric comparison")

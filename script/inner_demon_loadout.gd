@@ -91,6 +91,9 @@ static func _refresh(game: Node) -> void:
 static func _restore_classic(game: Node, id: String, rank: int) -> void:
 	# Practice runs use the original controller formulas. Replaying the game's
 	# upgrade handler would issue rewards and increase the next wave's threat.
+	if id in preload("res://script/summon_stats.gd").IDS:
+		game.summons.set_forged_stats(id,rank,game.summons.stats_for(id,rank))
+		return
 	if STATS.PASSIVES.has(id):
 		game.player.set(STATS.PASSIVES[id],rank)
 	elif STATS.SINGLE_SPELLS.has(id):

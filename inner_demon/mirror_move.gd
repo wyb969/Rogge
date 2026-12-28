@@ -8,6 +8,7 @@ var shape := Shape.SWEEP
 var origin: Vector2
 var aim: Vector2
 var end: Vector2
+var landing := 0.0
 var radius := 91.0
 var half_angle := 1.18
 var windup := 0.60
@@ -32,6 +33,7 @@ func contains(point: Vector2) -> bool:
 	var d := point-origin
 	if shape == Shape.SWEEP:
 		return d.length()<=radius and (d.is_zero_approx() or absf(aim.angle_to(d))<=half_angle)
+	if landing>0: return point.distance_to(end)<=landing
 	var along := d.dot(aim)
 	return along>=0 and along<=origin.distance_to(end) and absf(d.cross(aim))<=radius
 
@@ -42,6 +44,9 @@ func paint(c: Node2D,t: float,released: bool) -> void:
 	var a := c.to_local(origin)
 	if shape == Shape.DASH:
 		var b := c.to_local(end)
+		if landing>0:
+			c.draw_circle(b,landing,Color(HOT,0.12*alpha))
+			c.draw_arc(b,landing,0,TAU,40,hot,2)
 		if not released:
 			ART.lane(c,a,b,radius,t,true,true)
 		else:

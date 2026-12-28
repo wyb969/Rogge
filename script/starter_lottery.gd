@@ -4,14 +4,14 @@ signal loadout_claimed(loadout: Dictionary)
 
 const MAX_REROLLS := 3
 const JACKPOT_CHANCE := 30.0
-const JACKPOTS := ["growth", "arsenal", "crimson"]
+const JACKPOTS := ["growth", "arsenal", "crimson", "sky_atlas"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
 # Ghost Dash is valid as a weapon, but requires player input.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
 	"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist",
-	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring"]
+	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring", "summon_lance"]
 var loadout: Dictionary = {}
 var rerolls_left := MAX_REROLLS
 var _reroll: Button
@@ -54,12 +54,17 @@ static func _make_loadout(perk: String, group: String) -> Dictionary:
 			cards.append(id)
 			if cards.size() == 3: break
 	# Repair only the guaranteed slot, after the set and all other cards are fixed.
-	# A dash-only start cannot complete another jackpot by changing a single card.
+	# Two non-attacking summons and Ghost Dash may have rolled together.
 	if not has_auto_attack(perk) and not has_auto_attack(backup) and not cards.any(has_auto_attack):
 		weapons.erase("ghost_dash")
 		if group == "growth":
 			backup = weapons.pick_random()
 		elif group.is_empty():
+			var others := cards.slice(1) + [perk]
+			weapons = weapons.filter(func(id):
+				if id in others: return false
+				var family := COMBOS.group_for(id)
+				return family not in JACKPOTS or not COMBOS.members_for(family).all(func(member): return member == id or member in others))
 			cards[0] = weapons.pick_random()
 	return {"cards": cards, "group": group, "backup": backup, "perk": perk, "tiers": {}}
 
@@ -211,7 +216,7 @@ func _reveal() -> void:
 	_reel_panels[3].visible = crimson
 	_fit()
 	for i in loadout.cards.size():
-		if crimson or dimension or loadout.group in ["dragon","pocket"]: _reel_panels[i].modulate = Color.WHITE
+		if crimson or dimension or loadout.group in ["dragon","pocket","sky_atlas"]: _reel_panels[i].modulate = Color.WHITE
 		_stopped_reel(i)
 		names.append(item_name(loadout.cards[i]))
 		tier_labels[i].text = "+1"
@@ -221,13 +226,16 @@ func _reveal() -> void:
 	if jackpot:
 		foil.set_shader_parameter("crimson", crimson)
 		foil.set_shader_parameter("dimension", dimension)
-		foil.set_shader_parameter("toon",loadout.group in ["dragon","pocket"])
+		foil.set_shader_parameter("toon",loadout.group in ["dragon","pocket","sky_atlas"])
 		foil.set_shader_parameter("toon_tint",COMBOS.color_for(loadout.group))
 		_panel.material = foil
 		for reel in _reel_panels: reel.material = foil
 	_title.text = L10n.text("开局装备已就绪")
 	if jackpot:
 		_title.text = L10n.text("生机套装！") if loadout.group == "growth" else L10n.text("军械套装！")
+	if loadout.group == "sky_atlas":
+		_title.text = L10n.text(COMBOS.SUMMON_TITLE)
+		_title.add_theme_color_override("font_color",COMBOS.SUMMON_COLOR)
 	if crimson:
 		_title.text = L10n.text(COMBOS.CRIMSON_TITLE)
 		_title.add_theme_color_override("font_color", COMBOS.CRIMSON_COLOR.lightened(0.38))
@@ -245,6 +253,7 @@ func _reveal() -> void:
 	if loadout.group == "dragon": _detail.text += "\n" + L10n.text(COMBOS.DRAGON_BONUS)
 	if loadout.group == "pocket": _detail.text += "\n" + L10n.text(COMBOS.POCKET_BONUS)
 	if dimension: _detail.text += "\n" + L10n.text(COMBOS.DIMENSION_BONUS)
+	if loadout.group == "sky_atlas": _detail.text += "\n" + L10n.text(COMBOS.SUMMON_BONUS)
 	if crimson: _detail.text += "\n" + L10n.text(COMBOS.CRIMSON_BONUS)
 	if loadout.backup != "":
 		_detail.text += "\n" + L10n.text("随行武器：%s") % (item_name(loadout.backup)+" +1")

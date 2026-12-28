@@ -43,6 +43,10 @@ var health: float = 10
 var damage: float = 2
 var is_elite: bool = false
 var _death_started: bool = false
+var summon_taunter: Node2D
+var summon_shred := 0.0
+var summon_grabber: Node2D
+var summon_grip: RefCounted
 var _hit_flash_left: = 0.0
 var _game_ref: WeakRef
 var _motion_surface: Node
@@ -379,6 +383,32 @@ func _apply_crowd_motion(delta: float) -> void:
 		_blast_left = maxf(0.0, _blast_left - delta)
 		queue_redraw()
 
+func _summon_pilot() -> CharacterBody2D:
+	return player_reference
+
+func _summon_can_grab() -> bool:
+	return not _death_started and health > 0 and not pocket_rolling and is_in_group("EnemyGroup")
+
+func _summon_capture() -> Node2D:
+	clear_terrain_impulse()
+	_cancel_controlled_attack()
+	contact_timer = maxf(contact_timer, 0.35)
+	return sprite_2d
+
+func _summon_place(pos: Vector2) -> void:
+	# Shells collide only with one another. Stacking an airborne captive
+	# against the horde would block the arm before it crossed the pilot.
+	global_position = pos
+
+func _begin_taunt() -> void:
+	# Pull ranged and tactical units into the group too. Disarm any old
+	# telegraph once on acquisition, never on the periodic aura refresh.
+	if is_dashing or dash_windup > 0 or shot_windup > 0 or slam_windup > 0 or slam_time_left > 0 or (tactical_ai != null and tactical_ai.committed):
+		_cancel_controlled_attack()
+
+func _prey_position() -> Vector2:
+	return summon_taunter.bastion_position() if is_instance_valid(summon_taunter) else player_reference.global_position
+
 func _physics_process(delta: float) -> void :
 	if _death_started or not is_instance_valid(player_reference):
 		return
@@ -391,7 +421,7 @@ func _physics_process(delta: float) -> void :
 		if pocket_small_left<=0: pocket_restore()
 	if pocket_rolling: return
 	if _tick_environment_control(delta):
-		if _has_action_art:
+		if _has_action_art and summon_grip == null:
 			_apply_move_juice(delta)
 		return
 	if solar_blind_left>0:
@@ -406,13 +436,28 @@ func _physics_process(delta: float) -> void :
 
 	var previous_velocity := velocity
 	var was_committed: bool = is_dashing or dash_windup>0 or slam_windup>0 or slam_time_left>0 or shot_windup>0 or contact_recovery_left>0 or is_frozen() or (tactical_ai != null and tactical_ai.committed)
-	var to_player: = player_reference.global_position - global_position
+	var drawn := false
+	if summon_taunter != null:
+		drawn = is_instance_valid(summon_taunter) and summon_taunter.bastion_alive()
+		if not drawn:
+			summon_taunter = null
+			summon_shred = 0.0
+	var dest: Vector2 = summon_taunter.bastion_position() if drawn else player_reference.global_position
+	var to_player: = dest - global_position
 	var dist: = to_player.length()
 	var dir: = to_player / dist if dist > 0.001 else Vector2.ZERO
 	var move_speed: = speed
 	move_speed *= status_move_scale()
 
-	if tactical_ai!=null:
+	if drawn:
+		# Tank contact uses the same speed, surfaces, knockback and cooldowns
+		# as an ordinary chase. A ranged monster closes in rather than kiting.
+		if recovering:
+			contact_recovery_left = maxf(0.0, contact_recovery_left - delta)
+			velocity = Vector2.ZERO
+		else:
+			_steer_chaser(dir, move_speed if dist > _contact_reach() * 0.65 else 0.0)
+	elif tactical_ai!=null:
 		tactical_ai.steer(self,delta,dir,dist,move_speed)
 	else:
 		match archetype:
@@ -448,7 +493,7 @@ func _physics_process(delta: float) -> void :
 			knockback = (end - other.global_position).normalized() * 10.0
 
 	if is_instance_valid(player_reference):
-		_try_contact(end.distance_to(player_reference.global_position))
+		_try_contact(end.distance_to(dest))
 	if tactical_ai != null and tactical_ai.committed:
 		_face(tactical_ai.facing, false)
 	elif dash_windup > 0.0 or is_dashing:
@@ -633,10 +678,10 @@ func _fire_projectile(dir: Vector2) -> void :
 
 func _try_contact(dist: float) -> void :
 	if ghost_bound or blood_vortex_source != null or electric_stun_left>0: return
-	if tactical_ai!=null and (tactical_ai.committed or tactical_ai.recovery>0): return
+	if tactical_ai!=null and (tactical_ai.committed or tactical_ai.recovery>0) and not is_instance_valid(summon_taunter): return
 	if _death_started or _blast_left > 0.0 or is_queued_for_deletion() or (archetype == EnemyData.Archetype.DASHER and (dash_windup > 0.0 or contact_recovery_left > 0.0)):
 		return
-	if archetype == EnemyData.Archetype.RANGED:
+	if archetype == EnemyData.Archetype.RANGED and not is_instance_valid(summon_taunter):
 		return
 	if contact_timer > 0.0 or not is_instance_valid(player_reference):
 		return
@@ -652,10 +697,14 @@ func _try_contact(dist: float) -> void :
 		cd = 0.4
 	if dist > radius:
 		return
-	if not player_reference.has_method("receive_attack"):
+	if is_instance_valid(summon_taunter):
+		_show_strike(summon_taunter.bastion_position() - global_position)
+		summon_taunter.hurt_bastion(dmg)
+	elif player_reference.has_method("receive_attack"):
+		_show_strike(player_reference.global_position - global_position)
+		player_reference.receive_attack(dmg, self)
+	else:
 		return
-	_show_strike(player_reference.global_position - global_position)
-	player_reference.receive_attack(dmg, self)
 	contact_timer = cd
 	if archetype == EnemyData.Archetype.DASHER:
 
@@ -813,7 +862,9 @@ func _update_statuses(delta: float) -> void :
 				sprite_2d.modulate = Color.WHITE
 
 func _mitigate(raw: float) -> float:
-	var dealt: = raw * (1.0 - clampf(defense, 0.0, 0.75))
+	var armor := clampf(defense, 0.0, 0.75)
+	if summon_shred > 0 and is_instance_valid(summon_taunter): armor = maxf(0.0, armor - summon_shred)
+	var dealt := raw * (1.0 - armor)
 	if raw > 0.0:
 		dealt = maxf(dealt, 1.0)
 	return dealt
@@ -997,6 +1048,7 @@ func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -
 	health -= dealt
 	if health <= 0:
 		_death_started = true
+		if summon_grip != null: summon_grip.detach()
 		if blade_ice != null: blade_ice.release(self)
 		var feedback: = JUICE.find(self)
 		if feedback != null:
@@ -1108,7 +1160,7 @@ func _tick_electric_stun(delta: float) -> bool:
 	return true
 
 func apply_terrain_impulse(push: Vector2) -> void:
-	if _death_started: return
+	if _death_started or summon_grip != null: return
 	_cancel_controlled_attack()
 	terrain_impulse.start(push*crowd_control_scale()*(1.0+0.3*_surface_ice()),0.28,lerpf(42,32,clampf(body_scale-1,0,1)))
 	set_process(true)
@@ -1119,7 +1171,7 @@ func _tick_environment_control(delta: float) -> bool:
 		blade_ice.tick(self, delta)
 		velocity = Vector2.ZERO
 		return true
-	if ghost_bound:
+	if ghost_bound or summon_grip != null:
 		velocity = Vector2.ZERO
 		return true
 	if terrain_impulse.left > 0 and terrain_impulse.tick(self,delta): return true
@@ -1145,7 +1197,7 @@ func clear_terrain_impulse() -> void:
 
 func travel_through_portal(exit: Vector2, direction: Vector2) -> bool:
 	if _death_started or is_elite or has_method("configure_guardian") or has_method("vulnerable"): return false
-	if blade_ice != null or ghost_bound or blood_vortex_source != null: return false
+	if summon_grip != null or blade_ice != null or ghost_bound or blood_vortex_source != null: return false
 	var arrival := global_transform
 	arrival.origin = exit
 	if test_move(arrival,Vector2.ZERO,null,0.08,true): return false
@@ -1177,7 +1229,7 @@ func pocket_restore() -> void:
 	_apply_body_scale()
 
 func pocket_launch(big: bool) -> bool:
-	if not _ordinary_theme_target() or pocket_rolling or ghost_bound or blade_ice != null or blood_vortex_source != null: return false
+	if summon_grip != null or not _ordinary_theme_target() or pocket_rolling or ghost_bound or blade_ice != null or blood_vortex_source != null: return false
 	_cancel_controlled_attack()
 	clear_terrain_impulse()
 	pocket_enemy_mask = get_collision_mask_value(4)

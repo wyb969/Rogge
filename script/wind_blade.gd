@@ -1,9 +1,17 @@
 extends "res://script/enemy_projectile.gd"
 
+var bastion: Node2D
 var _swirl: = 0.0
 var _redraw_left: = 0.0
 
 func _physics_process(delta: float) -> void :
+	if live and is_instance_valid(bastion) and bastion.bastion_alive():
+		var at: Vector2 = bastion.bastion_position()
+		var near := Geometry2D.get_closest_point_to_segment(at, global_position, global_position + velocity * delta)
+		if near.distance_squared_to(at) <= 18.0 * 18.0:
+			bastion.hurt_bastion(damage)
+			queue_free()
+			return
 	super._physics_process(delta)
 	_swirl += delta * 19
 	_redraw_left -= delta

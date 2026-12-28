@@ -43,11 +43,16 @@ func check_starter() -> void:
 			var loadout := STARTER.draw_loadout(perk, n * 0.25)
 			groups[loadout.group] = groups.get(loadout.group, 0) + 1
 			check(loadout.cards.size() >= 3, "starter hand is complete")
+			var owned: Array = loadout.cards + [perk, loadout.backup]
+			for group in STARTER.JACKPOTS:
+				var complete := STARTER.COMBOS.members_for(group).all(func(id): return id in owned)
+				check(complete == (loadout.group == group), "only the rolled starter set is present: " + group)
+			check(owned.any(STARTER.has_auto_attack), "usable auto attack after an opening roll")
 			check(loadout.backup == "" or loadout.backup in active, "retired backup weapon")
 			for id in loadout.cards:
 				check(id in active, "retired starter card " + id)
 				seen[id] = true
-		check(groups == {"":280, "growth":40, "arsenal":40, "crimson":40}, "70% mixed and 10% per active set for " + perk)
+		check(groups == {"":280, "growth":30, "arsenal":30, "crimson":30, "sky_atlas":30}, "70% mixed and 7.5% per active set for " + perk)
 	check(seen == active, "all live starter cards reachable")
 	var starter := STARTER.new()
 	root.add_child(starter)
@@ -124,8 +129,8 @@ func _run() -> void:
 		if id in RETIRED: continue
 		active[id] = true
 		icons[STARTER.EQUIPMENT[id].icon] = true
-	check(active.size() == 37, "expected 37 available cards after retiring three sets")
-	for id in ["left_fist", "right_fist", "dragon_amp"]:
+	check(active.size() == 40, "expected 40 available cards with the summon trio")
+	for id in ["left_fist", "right_fist", "dragon_amp", "summon_bastion", "summon_lance", "summon_halo"]:
 		check(id in active, "unrelated equipment preserved " + id)
 	var codex := {}
 	for entry in load("res://script/codex_data.gd").entries():

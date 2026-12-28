@@ -96,6 +96,7 @@ func _ready() -> void:
 	reset_physics_interpolation()
 
 func close_arena(restore_world := true) -> void:
+	_reset_control_guard()
 	if not _active: return
 	_active = false
 	set_physics_process(false)
@@ -127,8 +128,31 @@ func _on_rush_timer_timeout() -> void:
 	pass
 
 func is_control_immune() -> bool:
-	# Only stance breaks can interrupt an attack in this duel.
+	# Ordinary control never interrupts the duel. The Atlas arm explicitly
+	# cancels the rig and transfers its local feet instead of freezing its AI.
 	return true
+
+func _summon_can_grab() -> bool:
+	return vulnerable() and control_immunity_left <= 0.0 and rig.ability != Rig.AWAKEN \
+		and (stance == Stance.FIGHT or stance == Stance.WEAK)
+
+func _summon_capture() -> Node2D:
+	voice.stop()
+	intent = -1
+	origin = feet
+	_run = Vector2.ZERO
+	_last_target = Vector2.INF
+	if stance == Stance.FIGHT:
+		rig.begin(Rig.IDLE)
+		rig.stride = 0
+		rest = 18
+	_layout_pose()
+	return rig
+
+func _summon_place(pos: Vector2) -> void:
+	feet = (pos - board.anchor) / Bridge.UNIT
+	origin = feet
+	_layout_pose()
 
 func exposed() -> bool:
 	return stance == Stance.WEAK
@@ -216,6 +240,7 @@ func _fall() -> void:
 func start_defeat_sequence() -> void:
 	if is_dying: return
 	is_dying = true
+	_reset_control_guard()
 	remove_from_group("EnemyGroup")
 	collision_shape_2d.set_deferred("disabled",true)
 	voice.stop()
@@ -231,7 +256,7 @@ func _layout_pose() -> void:
 	global_position = board.to_world(feet)
 	rig.position = Bridge.FOOT - Vector2(side*rig.root_x()*Bridge.UNIT,0)
 	rig.scale = Vector2(side,1)*Bridge.UNIT
-	rig.z_index = 3 if feet.y<=board.player_on_bridge().y+6 else 5
+	rig.z_index = 12 if summon_grip != null else (3 if feet.y<=board.player_on_bridge().y+6 else 5)
 	rig.queue_redraw()
 
 func _cast(move: int) -> void:
@@ -364,19 +389,20 @@ func _attack(p: Vector2) -> void:
 	if swing>=0 and swing!=_spent_cue:
 		_spent_cue = swing
 		if not arrow: board.impact(1.1 if rig.ability in Rig.CUTS else .55)
-	var blocked: bool = player.is_dash_invulnerable() or player.arsenal_shield_active
+	var drawn := _drawn_to_bastion()
+	var blocked: bool = not drawn and (player.is_dash_invulnerable() or player.arsenal_shield_active)
 	# A direct arrow can leave 0.45s of hurt immunity. Do not let it suppress
 	# the later control pulse, or use that pulse to bypass the damage timer.
-	if player.hurt_lock>0.0 and not rig.follows_arrow(swing): blocked = true
+	if not drawn and player.hurt_lock>0.0 and not rig.follows_arrow(swing): blocked = true
 	var target := (p-origin)*Vector2(side,1)
 	var raw := rig.try_hit(target,blocked,_last_target)
 	_last_target = target
 	if raw<=0: return
 	var discharge := arrow and swing==1
 	board.impact(1.65 if discharge else (.9 if arrow else 2.2))
-	if player.hurt_lock<=0.0:
-		player.receive_attack(STATS.strike(raw,MELEE_SCALE[phase],arrow,duel.force),self)
-	if discharge and _active and player.player_health>0:
+	if drawn or player.hurt_lock<=0.0:
+		_strike_prey(STATS.strike(raw,MELEE_SCALE[phase],arrow,duel.force))
+	if discharge and not drawn and _active and player.player_health>0:
 		player.apply_electric_stun(STUN_SECONDS)
 		if player.electric_stun_left>0 and not _shock.visible:
 			_sprite_was_visible = player.animated_sprite_2d.visible
@@ -423,9 +449,32 @@ func _posture_tick() -> void:
 			rig.modulate.a = 1.0-smoothstep(18.0,43.0,float(stance_tick))
 			if stance_tick==44: boss_defeated.emit()
 
+var _was_drawn := false
+
 func _tick() -> void:
 	duel.tick()
-	if player.dashing or player.electric_stun_left>0:
+	# Duel clocks are fixed at 60 Hz, including the control-break timer.
+	if summon_grip != null:
+		control_time += 1.0 / 60.0
+		if control_time >= CONTROL_LIMIT - 0.000001:
+			summon_grip.detach()
+			control_immunity_left = CONTROL_IMMUNITY
+			control_time = 0.0
+		else:
+			if _shock.visible:
+				if player.electric_stun_left <= 0: _clear_shock()
+				else: _shock.queue_redraw()
+			board.advance()
+			return
+	else:
+		control_time = 0.0
+		control_immunity_left = maxf(0.0, control_immunity_left - 1.0 / 60.0)
+	var drawn := _drawn_to_bastion()
+	# A sweep may not interpolate from the player to an unrelated decoy.
+	if _was_drawn != drawn:
+		_last_target = Vector2.INF
+		_was_drawn = drawn
+	if drawn or player.dashing or player.electric_stun_left>0:
 		_run = Vector2.ZERO
 	else:
 		_run = _run.lerp(player.velocity.limit_length(player.effective_move_speed()),0.18)
@@ -438,7 +487,7 @@ func _tick() -> void:
 		elif streak>0 and rig.ability!=Rig.AWAKEN:
 			streak -= 1
 			decay_in = 10
-		var p := board.player_on_bridge()
+		var p := (_prey_position() - board.anchor) / Bridge.UNIT if drawn else board.player_on_bridge()
 		if rig.ability==Rig.IDLE: _approach(p)
 		else: _attack(p)
 	if not _active: return # A lethal hit can close this arena synchronously.

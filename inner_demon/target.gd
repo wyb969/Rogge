@@ -26,12 +26,16 @@ class Push:
 
 var host: Node
 var victim: CharacterBody2D
+var summon_taunter: Node2D
+var summon_shred := 0.0
+var summon_grabber: Node2D
+var summon_grip: RefCounted
 var sprite_2d: AnimatedSprite2D
 var health: float:
 	get: return victim.player_health if is_instance_valid(victim) else 0.0
 var movement_scale: float:
 	get:
-		if blade_ice != null or ghost_bound or is_instance_valid(blood_vortex_source): return 0.0
+		if summon_grip != null or blade_ice != null or ghost_bound or is_instance_valid(blood_vortex_source): return 0.0
 		if pocket_rolling or solar_blind_left > 0.0: return 0.0
 		if _blast.left > 0.0 or _airflow.left > 0.0: return 0.0
 		return status_move_scale()
@@ -80,11 +84,34 @@ func vulnerable() -> bool:
 		and host.boss.vulnerable() and health > 0.0 \
 		and not victim.is_dash_invulnerable() and not victim.arsenal_shield_active
 
+func _summon_pilot() -> CharacterBody2D:
+	return null
+
+func _summon_can_grab() -> bool:
+	return vulnerable() and not victim.movement_locked and not pocket_rolling
+
+func _summon_capture() -> Node2D:
+	_cancel_push()
+	victim.clear_terrain_impulse()
+	solar_blind_left = 0.0
+	return sprite_2d
+
+func _summon_place(pos: Vector2) -> void:
+	if not vulnerable() or victim.movement_locked:
+		summon_grip.detach()
+		return
+	victim.move_and_collide(pos - victim.global_position)
+	global_position = victim.global_position
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(victim):
 		close()
 		return
 	global_position = victim.global_position
+	if summon_grip != null and (not vulnerable() or victim.movement_locked): summon_grip.detach()
+	if summon_taunter != null and (not is_instance_valid(summon_taunter) or not summon_taunter.bastion_alive()):
+		summon_taunter = null
+		summon_shred = 0.0
 	if pocket_small_left > 0.0:
 		if pocket_small_left <= delta: pocket_restore()
 		else: pocket_small_left -= delta
@@ -107,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
 		return
-	if ghost_bound or pocket_rolling: return
+	if summon_grip != null or ghost_bound or pocket_rolling: return
 	var motion := _airflow.step(delta) + _gravity.step(delta, false)
 	if _blast.left > 0.0: motion = _blast.step(delta)
 	if not vulnerable() or victim.movement_locked or victim.terrain_impulse.left > 0.0: return
@@ -119,6 +146,12 @@ func _physics_process(delta: float) -> void:
 		var elapsed := minf(delta, solar_blind_left)
 		solar_blind_left -= elapsed
 		victim.move_and_collide(solar_heading * victim.effective_move_speed() * status_move_scale() * elapsed)
+	elif is_instance_valid(summon_taunter):
+		# A human retains directional control and dash immunity. Even a
+		# starting hero can run against the tow without buying speed.
+		var offset: Vector2 = summon_taunter.bastion_position() - victim.global_position
+		if offset.length_squared() > 24.0 * 24.0:
+			victim.move_and_collide(offset.limit_length(minf(42.0, victim.effective_move_speed() * 0.32) * delta))
 	global_position = victim.global_position
 
 func status_move_scale() -> float:
@@ -160,7 +193,7 @@ func pocket_restore() -> void:
 		sprite_2d.scale = _unshrunk_scale
 
 func pocket_launch(big: bool) -> bool:
-	if not vulnerable() or victim.movement_locked or pocket_rolling: return false
+	if summon_grip != null or not vulnerable() or victim.movement_locked or pocket_rolling: return false
 	if ghost_bound or blade_ice != null or is_instance_valid(blood_vortex_source): return false
 	_cancel_push()
 	victim.clear_terrain_impulse()
@@ -188,7 +221,7 @@ func pocket_land() -> void:
 	if is_instance_valid(sprite_2d): sprite_2d.visible = _sprite_was_visible
 
 func travel_through_portal(exit: Vector2, direction: Vector2) -> bool:
-	if not vulnerable() or victim.movement_locked or pocket_rolling: return false
+	if summon_grip != null or not vulnerable() or victim.movement_locked or pocket_rolling: return false
 	if ghost_bound or blade_ice != null or is_instance_valid(blood_vortex_source): return false
 	# Test the whole path with the player's collision mask, including thin walls.
 	if victim.test_move(victim.global_transform, exit - victim.global_position): return false
@@ -304,13 +337,16 @@ func encase_in_blade_ice(ice: RefCounted) -> bool:
 	return true
 
 func apply_terrain_impulse(push: Vector2) -> void:
-	if not vulnerable(): return
+	if summon_grip != null or not vulnerable(): return
 	victim.apply_terrain_impulse(push)
 	_launched = true
 
 func close() -> void:
 	if _closed: return
 	_closed = true
+	if summon_grip != null: summon_grip.detach()
+	summon_taunter = null
+	summon_shred = 0.0
 	set_physics_process(false)
 	remove_from_group(&"mirror_target")
 	_shape.set_deferred("disabled", true)

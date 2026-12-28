@@ -21,6 +21,10 @@ var line: Line2D
 var rush_ready_time: float = 0.6
 
 var is_dying: bool = false
+var summon_taunter: Node2D
+var summon_shred := 0.0
+var summon_grabber: Node2D
+var summon_grip: RefCounted
 var base_sprite_scale: Vector2 = Vector2(8, 8)
 var sprite_tint: Color = Color.WHITE
 var fight_stage: int = 1
@@ -94,7 +98,7 @@ func bind_poses(art: String, zoom: float, foot_y: float) -> void:
 
 func pose_action() -> StringName:
 	if is_dying: return &"defeat"
-	if ghost_bound or electric_stun_left > 0 or terrain_impulse.left > 0: return &"stun"
+	if summon_grip != null or ghost_bound or electric_stun_left > 0 or terrain_impulse.left > 0: return &"stun"
 	return [&"approach", &"charge_warn", &"charge", &"recover"][charge_state]
 
 func _ready() -> void :
@@ -138,8 +142,39 @@ func lock_seconds() -> float:
 
 	return 1.1 if _chain_warning else LOCK_SECONDS
 
+func _summon_pilot() -> CharacterBody2D:
+	return player
+
+func _summon_can_grab() -> bool:
+	return not is_dying and boss_current_health > 0 and not is_control_immune() and is_in_group("EnemyGroup")
+
+func _summon_capture() -> Node2D:
+	clear_terrain_impulse()
+	_cancel_controlled_attack()
+	return sprite_2d
+
+func _summon_place(pos: Vector2) -> void:
+	# Stage bosses have a terrain mask. Preserve solid boundaries, but no
+	# collider scale, layer, warning, or damage redirection belongs to the arm.
+	if collision_mask == 0:
+		global_position = pos
+	else:
+		move_and_collide(pos - global_position)
+
+func _drawn_to_bastion() -> bool:
+	return is_instance_valid(summon_taunter) and summon_taunter.bastion_alive()
+
+func _prey_position() -> Vector2:
+	return summon_taunter.bastion_position() if _drawn_to_bastion() else player.global_position
+
+func _strike_prey(amount: float) -> void:
+	if _drawn_to_bastion():
+		summon_taunter.hurt_bastion(amount)
+	else:
+		player.receive_attack(amount, self)
+
 func _aim_charge() -> void :
-	var direction: Vector2 = player.global_position - global_position
+	var direction: Vector2 = _prey_position() - global_position
 	charge_direction = direction.normalized() if direction.length_squared() > 0.001 else _last_charge_direction
 	_last_charge_direction = charge_direction
 	_distance_left = clampf(direction.length() + 60, MIN_CHARGE_DISTANCE, 420)
@@ -187,10 +222,10 @@ func _physics_process(delta: float) -> void :
 	_contact_left = maxf(0, _contact_left - delta)
 	match charge_state:
 		ChargeState.WAIT:
-			update_facing_direction(player.global_position)
+			update_facing_direction(_prey_position())
 			velocity = Vector2.ZERO
 			if not rush_timer.is_stopped():
-				var offset: = player.global_position - global_position
+				var offset: = _prey_position() - global_position
 				velocity = offset.normalized() * (72 if enraged() else 58) * poison_slow if offset.length() > 135 else offset.normalized().orthogonal() * 22 * poison_slow
 				if is_instance_valid(player.environment): velocity += player.environment.surface.wind_velocity(0.3)
 				move_and_collide(velocity * delta)
@@ -218,7 +253,7 @@ func _physics_process(delta: float) -> void :
 			if collision != null or _distance_left <= 0.001 or _state_left <= 0:
 				stop_charge()
 		ChargeState.RECOVER:
-			update_facing_direction(player.global_position)
+			update_facing_direction(_prey_position())
 			_state_left = maxf(0, _state_left - delta)
 			if _state_left <= 0:
 				charge_state = ChargeState.WAIT
@@ -231,7 +266,7 @@ func _physics_process(delta: float) -> void :
 	_try_contact_damage()
 
 func _try_contact_damage() -> void :
-	if charge_state != ChargeState.CHARGE: return
+	if charge_state != ChargeState.CHARGE or _drawn_to_bastion(): return
 	if _contact_left > 0 or player.is_dash_invulnerable() or player.hurt_lock > 0: return
 	if not is_instance_valid(_hurt_area): _hurt_area = player.get_node_or_null("Area2D")
 	if _hurt_area != null and _hurt_area.overlaps_body(self):
@@ -239,13 +274,13 @@ func _try_contact_damage() -> void :
 		_contact_left = CONTACT_INTERVAL
 
 func _try_charge_sweep(before: Vector2, after: Vector2) -> void :
-	if _contact_left > 0 or player.is_dash_invulnerable() or player.hurt_lock > 0: return
-	if rush_feedback != null and rush_feedback.sweep_hits(before, after, player.global_position):
-		player.receive_attack(get_touch_damage(), self)
+	if _contact_left > 0 or (not _drawn_to_bastion() and (player.is_dash_invulnerable() or player.hurt_lock > 0)): return
+	if rush_feedback != null and rush_feedback.sweep_hits(before, after, _prey_position()):
+		_strike_prey(get_touch_damage())
 		_contact_left = CONTACT_INTERVAL
 
 func start_charge_attack(chained: bool = false) -> void :
-	if ghost_bound or blood_vortex_source != null or electric_stun_left>0: return
+	if summon_grip != null or ghost_bound or blood_vortex_source != null or electric_stun_left>0: return
 	if is_dying or not is_instance_valid(player) or player.player_health <= 0 or charge_state != ChargeState.WAIT:
 		return
 	rush_timer.stop()
@@ -292,7 +327,7 @@ func stop_charge() -> void :
 	is_charging = false
 	animation_player.play("idle")
 	velocity = Vector2.ZERO
-	if is_instance_valid(player): update_facing_direction(player.global_position)
+	if is_instance_valid(player): update_facing_direction(_prey_position())
 	charge_state = ChargeState.RECOVER
 	_state_left = 0.34 if _combo_left > 0 else (0.8 if enraged() else 0.64)
 
@@ -330,7 +365,11 @@ func apply_hit(hit_data: Dictionary) -> void :
 		crit_multiplier = critical_player.roll_critical_multiplier(hit_data)
 	damage_value *= crit_multiplier
 	if blade_ice != null: damage_value += blade_ice.break_damage(self, hit_data)
-	if not damage_is_final: damage_value = _guard_damage(damage_value)
+	if not damage_is_final:
+		# Bosses have burst guards, not enemy_shell's flat defense field.
+		# Apply vulnerability before the encounter guard, never to final hits.
+		if summon_shred > 0 and _drawn_to_bastion(): damage_value *= 1.0 + summon_shred
+		damage_value = _guard_damage(damage_value)
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
 	if damage_value > 0 and not hit_data.get("from_status", false):
@@ -550,7 +589,7 @@ func _tick_electric_stun(delta: float) -> bool:
 	return true
 
 func apply_terrain_impulse(push: Vector2) -> void:
-	if is_dying or is_control_immune(): return
+	if is_dying or summon_grip != null or is_control_immune(): return
 	_cancel_controlled_attack()
 	terrain_impulse.start(push*0.28,0.28,34)
 
@@ -558,6 +597,9 @@ func is_control_immune() -> bool:
 	return control_immunity_left>0
 
 func _reset_control_guard() -> void:
+	if summon_grip != null: summon_grip.detach()
+	summon_taunter = null
+	summon_shred = 0.0
 	blood_vortex_source = null
 	ghost_bound = false
 	if blade_ice != null: blade_ice.release(self)
@@ -574,13 +616,14 @@ func _tick_environment_control(delta: float) -> bool:
 		control_immunity_left=maxf(0,control_immunity_left-step)
 		return false
 	var duration := maxf(electric_stun_left,terrain_impulse.left)
-	if ghost_bound or blood_vortex_source != null: duration = maxf(duration,step)
+	if summon_grip != null or ghost_bound or blood_vortex_source != null: duration = maxf(duration,step)
 	if blade_ice != null: duration = maxf(duration, blade_ice.left)
 	if duration>0 or poison_slow<1:
 		control_time+=step if poison_slow<1 else minf(step,duration)
 		if control_time>=CONTROL_LIMIT-0.000001:
 			control_time=0
 			control_immunity_left=CONTROL_IMMUNITY
+			if summon_grip != null: summon_grip.detach()
 			blood_vortex_source = null
 			ghost_bound = false
 			if blade_ice != null: blade_ice.release(self)
@@ -595,7 +638,7 @@ func _tick_environment_control(delta: float) -> bool:
 		blade_ice.tick(self, delta)
 		velocity = Vector2.ZERO
 		return true
-	if ghost_bound:
+	if summon_grip != null or ghost_bound:
 		velocity = Vector2.ZERO
 		return true
 	if terrain_impulse.tick(self,delta): return true

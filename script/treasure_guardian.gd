@@ -19,7 +19,7 @@ func _ready() -> void:
 	death_signal.connect(_show_open_lid)
 
 func pose_action() -> StringName:
-	if ghost_bound or electric_stun_left > 0 or terrain_impulse.left > 0: return &"stun"
+	if summon_grip != null or ghost_bound or electric_stun_left > 0 or terrain_impulse.left > 0: return &"stun"
 	if warning_left > 0: return &"slam_warn"
 	if impact_left > 0: return &"slam"
 	return &"approach"
@@ -57,7 +57,7 @@ func configure_guardian(hp: float, attack_damage: float) -> void :
 func _physics_process(delta: float) -> void :
 	if _death_started:
 		return
-	if ghost_bound or blood_vortex_source != null or electric_stun_left>0 or terrain_impulse.left>0:
+	if summon_grip != null or ghost_bound or blood_vortex_source != null or electric_stun_left>0 or terrain_impulse.left>0:
 		_update_statuses(delta)
 		if not _death_started: _tick_environment_control(delta)
 		return
@@ -71,11 +71,12 @@ func _physics_process(delta: float) -> void :
 				# The warning travels with the guardian on wind and ice, but
 				# movement later in this tick must not shift the spent impact.
 				_impact_center = global_position
-				if is_instance_valid(player_reference) and _impact_center.distance_to(player_reference.global_position) <= SLAM_RADIUS:
-					player_reference.receive_attack(slam_damage, self)
+				if is_instance_valid(player_reference) and _impact_center.distance_to(_prey_position()) <= SLAM_RADIUS:
+					if is_instance_valid(summon_taunter): summon_taunter.hurt_bastion(slam_damage)
+					else: player_reference.receive_attack(slam_damage, self)
 		else:
 			attack_left -= delta
-			if attack_left <= 0.0 and is_instance_valid(player_reference) and global_position.distance_to(player_reference.global_position) < 130.0:
+			if attack_left <= 0.0 and is_instance_valid(player_reference) and global_position.distance_to(_prey_position()) < 130.0:
 				warning_left = GUARDIAN_WINDUP
 	super._physics_process(delta)
 	queue_redraw()

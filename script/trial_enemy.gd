@@ -73,7 +73,7 @@ func _process(delta: float) -> void :
 func _physics_process(delta: float) -> void :
 	if is_dying or not is_instance_valid(director) or not director.active_fight() or not is_instance_valid(player) or player.player_health <= 0:
 		return
-	if ghost_bound or is_control_immune():
+	if summon_grip != null or ghost_bound or is_control_immune():
 		if _tick_environment_control(delta): return
 	else:
 		control_time = 0.0
@@ -84,6 +84,22 @@ func _physics_process(delta: float) -> void :
 		_step_speed()
 	_update_title()
 	queue_redraw()
+
+func _summon_can_grab() -> bool:
+	return vulnerable() and director.active_fight() and super._summon_can_grab()
+
+func _summon_capture() -> Node2D:
+	var visual := super._summon_capture()
+	trial_state = TrialState.RECOVER
+	left = maxf(left, 0.35)
+	_lock_audio.stop()
+	_attack_audio.stop()
+	queue_redraw()
+	return visual
+
+func _drawn_to_bastion() -> bool:
+	# The speed duel's only opening requires dodging the slash in person.
+	return kind != "speed" and super._drawn_to_bastion()
 
 func bind_ghost() -> bool:
 	if not vulnerable() or not super.bind_ghost(): return false
@@ -96,7 +112,7 @@ func bind_ghost() -> bool:
 func _step_power(delta: float) -> void :
 	match trial_state:
 		TrialState.ROAM:
-			var offset: = player.global_position - global_position
+			var offset: = _prey_position() - global_position
 			velocity = offset.normalized() * 28 * poison_slow if offset.length() > 155 else Vector2.ZERO
 			move_and_slide()
 			if left <= 0:
@@ -104,7 +120,7 @@ func _step_power(delta: float) -> void :
 				left = TRACK_SECONDS
 				_beep_left = 0
 		TrialState.TRACK:
-			aim_angle = (player.global_position - global_position).angle()
+			aim_angle = (_prey_position() - global_position).angle()
 			_beam_origin = global_position
 			_beep_left -= delta
 			if _beep_left <= 0:
@@ -167,9 +183,9 @@ func _step_speed() -> void :
 
 func teleport_near_player() -> void :
 	var angle: = float(randi() % 8) * PI / 4.0
-	global_position = player.global_position + Vector2.from_angle(angle) * 90.0
+	global_position = _prey_position() + Vector2.from_angle(angle) * 90.0
 	reset_physics_interpolation()
-	aim_angle = (player.global_position - global_position).angle()
+	aim_angle = (_prey_position() - global_position).angle()
 	_dashed = player.is_dash_invulnerable()
 	_exposed = false
 	_hit_landed = false
@@ -185,10 +201,10 @@ func attack_contains(point: Vector2) -> bool:
 	return offset.length() <= SLASH_RADIUS and absf(wrapf(offset.angle() - aim_angle, - PI, PI)) <= SLASH_HALF_ANGLE
 
 func _try_attack() -> void :
-	if _hit_landed or not attack_contains(player.global_position) or player.is_dash_invulnerable():
+	if _hit_landed or not attack_contains(_prey_position()) or (not _drawn_to_bastion() and player.is_dash_invulnerable()):
 		return
 	_hit_landed = true
-	player.receive_attack(100.0 if kind == "power" else 95.0, self)
+	_strike_prey(100.0 if kind == "power" else 95.0)
 
 func vulnerable() -> bool:
 	return kind == "power" or (trial_state == TrialState.RECOVER and _exposed)
@@ -204,6 +220,7 @@ func start_defeat_sequence() -> void :
 	if is_dying:
 		return
 	is_dying = true
+	_reset_control_guard()
 	_lock_audio.stop()
 	_attack_audio.stop()
 	_hud.hide()
@@ -240,7 +257,7 @@ func _draw() -> void :
 	draw_set_transform(Vector2.ZERO)
 	if kind == "power":
 		if trial_state == TrialState.TRACK:
-			var target: Vector2 = player.global_position - global_position
+			var target: Vector2 = _prey_position() - global_position
 			var t := clampf(1.0 - left / TRACK_SECONDS, 0, 1)
 			var aim := target.normalized() if not target.is_zero_approx() else Vector2.RIGHT
 			DANGER_ART.lane(self, Vector2.ZERO, aim * LASER_LENGTH, LASER_HALF_WIDTH, t, false, true)

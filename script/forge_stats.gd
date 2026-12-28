@@ -1,6 +1,10 @@
 extends RefCounted
 ## One skill rank drives both the live controller and its forge preview.
+const SUMMONS := preload("res://script/summon_stats.gd")
 const AWAKEN := {
+	"summon_bastion":"磐石每次出场首次降至30%生命时，免疫伤害2秒。",
+	"summon_lance":"激光沿原轨迹追加一次50%伤害的追射。",
+	"summon_halo":"治疗时，机器人额外恢复最大生命的8%。",
 	"pickup_up":"冲刺吸引附近的经验币。", "speed_up":"冲刺冷却缩短 25%。",
 	"regen_up":"生命低于一半时触发双重回复。", "shield_up":"护盾完全挡住攻击时立即刷新冲刺。",
 	"lifesteal_up":"生命低于一半时，吸血额外恢复已损生命的 2%。",
@@ -43,6 +47,7 @@ static func _weapon_group(g: Node, id: String) -> Node:
 
 static func profile(g: Node, id: String, count: int, power: float, peak: float) -> Dictionary:
 	if count <= 0: return {}
+	if id in SUMMONS.IDS: return SUMMONS.spec(SUMMONS.IDS.find(id), count)
 	if peak < 0.0: peak = power / count
 	var p: Node = g.player
 	var stats: Dictionary
@@ -134,6 +139,9 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 	if not AWAKEN.has(id) and id != "dragon_amp":
 		if count >= 9: p.orange_weapons[id] = count
 		else: p.orange_weapons.erase(id)
+	if id in SUMMONS.IDS:
+		g.summons.set_forged_stats(id, mini(count, SUMMONS.MAX_RANK), data)
+		return
 	if PASSIVES.has(id):
 		p.set(PASSIVES[id],count)
 		if count > 0: p.forged_passives[id] = data
@@ -209,6 +217,12 @@ static func describe(g: Node, id: String, count: int, power: float, peak := -1.0
 	var data := preload("res://script/equipment_combos.gd").combat_stats(id,profile(g,id,count,power,peak),crimson)
 	if id == "dragon_amp":
 		return L10n.text("近战 +%s%%") % CardNumbers.number(data.bonus * 100) + " · %ss" % CardNumbers.number(data.interval)
+	if id == "summon_bastion":
+		return L10n.text("生命 %s") % data.hp + (" · " + L10n.text("削防 %s%%") % roundi(data.shred * 100) if count >= 4 else "")
+	if id == "summon_lance":
+		return L10n.text("激光 %s伤") % data.dmg + (" · " + L10n.text("导弹 ×%s") % data.missiles if data.missiles else "")
+	if id == "summon_halo":
+		return L10n.text("回复 %s生命") % data.heal + (" · " + L10n.text("增伤 %s%%") % roundi(data.buff * 100) if count >= 4 else "")
 	if data.has("lo"): return "%s %d–%d" % [L10n.text("基础伤害"), data.lo, data.hi]
 	if data.has("chance"):
 		return "%s %s%% · ×%s" % [L10n.text("暴击率"), CardNumbers.number(100.0 * data.chance),CardNumbers.number(data.crit)]

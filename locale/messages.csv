@@ -2125,3 +2125,41 @@ Your Inner Demon awaits. It will take half your gear.","击败了鸣雷将 · �
 Face the Lanterns,Face the Lanterns,进入弹幕挑战
 弹幕挑战通过！三幕千灯，平安渡过。,Lanterns cleared! You made it through all three acts.,弹幕挑战通过！三幕千灯，平安渡过。
 Lanterns cleared! You made it through all three acts.,Lanterns cleared! You made it through all three acts.,弹幕挑战通过！三幕千灯，平安渡过。
+天穹试驾,Atlas Test,天穹试驾
+登机,Pilot,登机
+天穹,Atlas,天穹
+磐石,Bastion,磐石
+穿云,Lance,穿云
+萤火,Halo,萤火
+天穹套装,Atlas Set,天穹套装
+驾驶天穹 · 喷射飞跃 · 四连抱摔,Pilot Atlas · Jet leap · Quad slam,驾驶天穹 · 喷射飞跃 · 四连抱摔
+集齐磐石、穿云、萤火后，按 F 或点天穹按钮登机。冲刺变飞跃，自动抓取附近敌人或首领，左右连摔四次，每摔震伤周围敌人。,"Equip Bastion, Lance and Halo. Press F or tap Atlas to pilot the mech. Dash becomes a jet leap. Atlas grabs a nearby foe or boss and slams it four times, dealing area damage on each impact.",集齐磐石、穿云、萤火后，按 F 或点天穹按钮登机。冲刺变飞跃，自动抓取附近敌人或首领，左右连摔四次，每摔震伤周围敌人。
+集齐磐石、穿云、萤火，天穹取三卡最低等级。按 F 或点天穹登机，高额减伤并自动开炮。冲刺改为飞跃，落地震伤周围敌人。自动抓起敌人或首领左右连摔四次，每次造成范围伤害，最后一摔加重50%。回收后冷却22秒。9级飞跃落地范围扩大，伤害翻倍。,"Equip Bastion, Lance and Halo. Atlas takes the lowest of the three ranks. Press F or tap Atlas to pilot it with heavy armor and automatic cannon fire. Dash becomes a jet leap that damages foes on landing. Atlas automatically grabs a foe or boss and slams it four times, alternating sides. Every slam deals area damage. The final slam hits 50% harder. Cooldown after withdrawal is 22 seconds. At Lv.9, the landing blast covers a larger area and deals double damage.",集齐磐石、穿云、萤火，天穹取三卡最低等级。按 F 或点天穹登机，高额减伤并自动开炮。冲刺改为飞跃，落地震伤周围敌人。自动抓起敌人或首领左右连摔四次，每次造成范围伤害，最后一摔加重50%。回收后冷却22秒。9级飞跃落地范围扩大，伤害翻倍。
+缓慢移动，嘲讽周围敌人并承受攻击。升级提升生命、减伤、驻场时间和嘲讽半径。4级起每级降低范围内敌人3个百分点的护甲，离开即恢复。,"Moves slowly and draws enemy fire. Upgrades increase health, damage reduction, duration and taunt radius. Starting at Lv.4, each rank removes 3 percentage points of armor from nearby enemies. Armor returns on leaving the area.",缓慢移动，嘲讽周围敌人并承受攻击。升级提升生命、减伤、驻场时间和嘲讽半径。4级起每级降低范围内敌人3个百分点的护甲，离开即恢复。
+朝敌人最密集的方向发射穿透激光。升级提高伤害、射程和光束宽度，缩短射击间隔。4至7级每级加一枚跟踪导弹，命中时爆炸。,"Fires a piercing laser through dense groups. Upgrades raise damage, range, beam width and firing speed. Each rank from Lv.4 to Lv.7 adds one homing missile that explodes on impact.",朝敌人最密集的方向发射穿透激光。升级提高伤害、射程和光束宽度，缩短射击间隔。4至7级每级加一枚跟踪导弹，命中时爆炸。
+每2秒治疗范围内的友军，并为机器人提供减伤和驻场延长。升级提高治疗量和范围。4级起每级使范围内的机器人额外增伤3%。,"Heals allies every 2 seconds. Robots in range take less damage and stay longer. Upgrades improve healing and range. From Lv.4, each rank adds 3% damage to nearby robots.",每2秒治疗范围内的友军，并为机器人提供减伤和驻场延长。升级提高治疗量和范围。4级起每级使范围内的机器人额外增伤3%。
+嘲讽聚怪，4级起削减护甲。,Taunt foes. Shred armor from Lv.4.,嘲讽聚怪，4级起削减护甲。
+激光穿透，4级起追加导弹。,Pierce foes. Add missiles at Lv.4.,激光穿透，4级起追加导弹。
+治疗友军，4级起为机体增伤。,Heal allies. Boost robot damage from Lv.4.,治疗友军，4级起为机体增伤。
+磐石每次出场首次降至30%生命时，免疫伤害2秒。,"Once per deployment, gain 2s of immunity at 30% HP.",磐石每次出场首次降至30%生命时，免疫伤害2秒。
+激光沿原轨迹追加一次50%伤害的追射。,Repeat each beam at 50% damage.,激光沿原轨迹追加一次50%伤害的追射。
+治疗时，机器人额外恢复最大生命的8%。,Each heal restores 8% extra max HP to robots.,治疗时，机器人额外恢复最大生命的8%。
+召唤卡最多12级，请减少副卡等级。,Summon cards cap at Lv.12. Use lower-rank materials.,召唤卡最多12级，请减少副卡等级。
+生命 %s,HP %s,生命 %s
+削防 %s%%,Shred %s%%,削防 %s%%
+导弹 ×%s,Missiles ×%s,导弹 ×%s
+增伤 %s%%,DMG +%s%%,增伤 %s%%
+机体生命,Robot HP,机体生命
+自身减伤,Damage reduction,自身减伤
+嘲讽半径,Taunt radius,嘲讽半径
+削减护甲,Armor shred,削减护甲
+射程,Range,射程
+光束宽度,Beam width,光束宽度
+齐射枚数,Missiles per salvo,齐射枚数
+导弹间隔,Salvo interval,导弹间隔
+导弹伤害,Missile damage,导弹伤害
+增幅半径,Aura radius,增幅半径
+额外减伤,Extra mitigation,额外减伤
+驻场延长,Extra duration,驻场延长
+机体增伤,Robot damage bonus,机体增伤
+重召触发间隔,Respawn Interval,重召触发间隔

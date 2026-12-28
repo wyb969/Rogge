@@ -10,6 +10,18 @@ const POWERS = preload("res://script/beast_powers.gd")
 const TRIALS = preload("res://script/trials.gd")
 const CATEGORIES = ["装备", "怪物", "首领", "试炼", "技能与组合"]
 const CARDS = {
+	"summon_bastion": {
+		"summary": "嘲讽聚怪，4级起削减护甲。",
+		"detail": EQUIPMENT.EQUIP_DEFS.summon_bastion.tip
+	},
+	"summon_lance": {
+		"summary": "激光穿透，4级起追加导弹。",
+		"detail": EQUIPMENT.EQUIP_DEFS.summon_lance.tip
+	},
+	"summon_halo": {
+		"summary": "治疗友军，4级起为机体增伤。",
+		"detail": EQUIPMENT.EQUIP_DEFS.summon_halo.tip
+	},
 	"axe_up": {
 		"summary": "回旋斧穿过敌群，往返各命中一次。",
 		"detail": "斧头沿投掷路径往返，同一轮去程和回程分别命中。升级提高基础伤害与飞行速度；不会附带汽油瓶的范围燃烧。"
@@ -366,6 +378,14 @@ const EXTRA = [
 		"icon": "res://rogge_art/icons/skills-equipment/A057.png"
 	},
 	{
+		"id": "combo_sky_atlas",
+		"category": 4,
+		"title": EQUIPMENT.COMBOS.SUMMON_TITLE,
+		"icon": "res://assest/summon/atlas.png",
+		"detail": "集齐磐石、穿云、萤火，天穹取三卡最低等级。按 F 或点天穹登机，高额减伤并自动开炮。冲刺改为飞跃，落地震伤周围敌人。自动抓起敌人或首领左右连摔四次，每次造成范围伤害，最后一摔加重50%。回收后冷却22秒。9级飞跃落地范围扩大，伤害翻倍。",
+		"frames": 1
+	},
+	{
 		"id": "combo_growth",
 		"category": 4,
 		"title": "生机组合",
@@ -462,7 +482,9 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 				return body + ("\n\n" + combo if not combo.is_empty() else "")
 			if entry.id == "dragon_amp" and PREVIEW.rank_for(game,entry.id) >= FORGE.AMP_MAX_LEVEL:
 				return body + "\n" + L10n.text("战曲间隔已缩至12秒。")
-			if entry.id in FORGE.MELEE or entry.id == "dragon_amp":
+			if entry.id in FORGE.SUMMONS.IDS and PREVIEW.rank_for(game,entry.id) >= cap:
+				return body + "\n" + L10n.text("已达到最高等级") + "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
+			if entry.id in FORGE.MELEE or entry.id == "dragon_amp" or entry.id in FORGE.SUMMONS.IDS:
 				body += "\n\n" + L10n.text("当前构筑 · 下一次升级") + "\n" + str(PREVIEW.build(game,entry.id).desc)
 			else:
 				var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
@@ -472,7 +494,7 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 		body += "\n\n" + (L10n.text("最高等级：%d") % cap if cap>0 else L10n.text("可继续升级，具体数值随当前构筑变化。"))
 		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap:
 			body += "\n"+L10n.text("已达到最高等级")
-			if entry.id in FORGE.FISTS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
+			if entry.id in FORGE.FISTS or entry.id in FORGE.SUMMONS.IDS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
 		else: body += "\n\n"+L10n.text("当前构筑 · 下一次升级")+"\n"+str(PREVIEW.build(game,entry.id).desc)
 	return body
 
@@ -499,6 +521,7 @@ static func compact_stats(rows: Array) -> String:
 	return "\n".join(lines)
 
 const DRAFT_LINES = {
+	"summon_bastion":"生命 %s", "summon_lance":"激光 %s伤", "summon_halo":"回复 %s生命",
 	"left_fist":"快拳 %s伤", "right_fist":"重拳 %s伤", "dragon_amp":"近战 +%s%%",
 	"twin_fangs":"挥斩 %s伤",
 	"star_maul":"重砸 %s伤",

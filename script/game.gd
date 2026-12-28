@@ -241,6 +241,7 @@ func _reset_skill_controllers() -> void :
 	if ghost_dash: ghost_dash.reset()
 	if turtle_school: turtle_school.reset()
 	if pocket_school: pocket_school.reset()
+	if summons: summons.reset()
 	if dimension_lab: dimension_lab.reset()
 	if blood_vortex: blood_vortex.reset()
 	if draw_slash: draw_slash.reset()
@@ -348,6 +349,9 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 		"small_light", "air_cannon", "big_light":
 			var rank := int(equipment_panel.get_level(upgrade_id))+1
 			pocket_school.set_forged_stats(upgrade_id,rank,pocket_school.stats_for(upgrade_id,rank))
+		"summon_bastion", "summon_lance", "summon_halo":
+			var rank := int(equipment_panel.get_level(upgrade_id)) + 1
+			summons.set_forged_stats(upgrade_id,rank,summons.stats_for(upgrade_id,rank))
 		"portal_gun", "errand_box", "micro_cell":
 			var rank := int(equipment_panel.get_level(upgrade_id)) + 1
 			dimension_lab.set_forged_stats(upgrade_id,rank,dimension_lab.stats_for(upgrade_id,rank))
@@ -375,6 +379,7 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 		"drone_up", "molotov_up", "freeze_up", "lightning_ring", 
 		"wind_emblem", "echo_ember", 
 		"poison_trail", 
+		"summon_lance",
 		"portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "banana_fan", "black_hole", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "light_thorn", "critical_glasses", "bomb", "silver_knife", "cross_blade", "holy_water", "thorn_whip", "rune_bolt", "pulse_aura",
 		"twin_fangs", "star_maul", "cloud_pike",
 	]:
@@ -767,6 +772,12 @@ func prepare_blessing_debug() -> void :
 		target.global_position = player.global_position + offset
 		target.set_physics_process(false)
 	variety.notify(L10n.text("点击左侧四个图标：体验祝福特效、音效与全图拾取"))
+
+func prepare_summon_debug() -> void:
+	prepare_knight_debug_fight()
+	for id in preload("res://script/summon_stats.gd").IDS:
+		for i in 7: _on_upgrade_selected(id)
+	summons.request_board()
 
 func prepare_knight_debug_fight() -> void :
 	current_level = 5

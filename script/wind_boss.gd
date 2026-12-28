@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void :
 		coordinator.release_wind_attack(self, role)
 
 func _move_in_role(_delta: float) -> void :
-	var offset: = player.global_position - global_position
+	var offset: = _prey_position() - global_position
 	var distance: = offset.length()
 	var dir: = offset.normalized() if distance > 0.01 else Vector2.RIGHT
 	var orbit: = dir.orthogonal() * _orbit_sign
@@ -98,14 +98,14 @@ func roaming_seconds() -> float:
 	return 0.3 if phase == 2 else 0.5
 
 func begin_attack() -> void :
-	update_facing_direction(player.global_position)
+	update_facing_direction(_prey_position())
 	shapes.clear()
 	dive = false
 	_extra_dives = 0
 	_move_name = L10n.text("风刃扇击") if role == Role.RANGED else L10n.text("俯冲突袭")
 	_orbit_sign = (1.0 if role == Role.RANGED else -1.0) * (1.0 if pattern_index % 2 == 0 else -1.0)
 	if role == Role.RANGED:
-		var aim: = (player.global_position - global_position).normalized()
+		var aim: = (_prey_position() - global_position).normalized()
 		if aim.is_zero_approx():
 			aim = Vector2.DOWN
 		var count: = 5 if phase == 2 else 3
@@ -114,7 +114,7 @@ func begin_attack() -> void :
 			shapes.append({"kind": "lane", "a": global_position + dir * 20, "b": global_position + dir * 365, "width": 18.0})
 	else:
 		_extra_dives = 1 if phase == 2 else 0
-		_prepare_dive(player.global_position)
+		_prepare_dive(_prey_position())
 	pattern_index += 1
 	_attack_hit = false
 	_start_warning()
@@ -134,6 +134,7 @@ func _fire_wind_blades() -> void :
 			container = get_parent()
 		container.add_child(blade)
 		var dir: Vector2 = (shape.b - shape.a).normalized()
+		if _drawn_to_bastion(): blade.bastion = summon_taunter
 		blade.launch(shape.a, dir, 165.0 if phase == 2 else 145.0, 58.0 if phase == 2 else 48.0, ROLE_COLORS[role])
 
 
@@ -142,7 +143,7 @@ func _fire_wind_blades() -> void :
 
 func _hit() -> void :
 	_attack_hit = true
-	player.receive_attack(88.0 if phase == 2 else 74.0, self)
+	_strike_prey(88.0 if phase == 2 else 74.0)
 
 func apply_hit(data: Dictionary) -> void :
 	var before: = phase

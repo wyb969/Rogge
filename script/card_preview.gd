@@ -1,5 +1,6 @@
 extends RefCounted
 
+const SUMMONS := preload("res://script/summon_stats.gd")
 const GHOST_DASH := preload("res://script/ghost_dash.gd")
 const BLOOD_VORTEX := preload("res://script/blood_vortex.gd")
 const DRAW_SLASH := preload("res://script/draw_slash.gd")
@@ -21,6 +22,7 @@ static func _row(rows: Array[Dictionary], label: String, before: float, after: f
 	rows.append(CardNumbers.change(label,before,after,unit,relative,cost))
 
 static func rank_for(game: Node, id: String) -> int:
+	if id in SUMMONS.IDS: return game.summons.levels.get(id,0)
 	match id:
 		"axe_up": return game.hand_weapon.level
 		"circle_up": return game.circle_weapon.card_level
@@ -64,6 +66,24 @@ static func build(game: Node, id: String) -> Dictionary:
 		if game.equipment_panel.get_level(member) + (1 if member == id else 0) <= 0: growth_after = false
 	var next_heal_scale: float = player.healing_multiplier * (COMBOS.HEAL_MULTIPLIER if growth_after else 1.0)
 	match id:
+		"summon_bastion", "summon_lance", "summon_halo":
+			var i := SUMMONS.IDS.find(id)
+			var before := SUMMONS.spec(i, maxi(1, rank))
+			var after := SUMMONS.spec(i, next)
+			var fields := [
+				[["hp","机体生命"], ["dr","自身减伤","%"], ["life","存活时间","s"], ["range","嘲讽半径"], ["shred","削减护甲","%"]],
+				[["dmg","激光伤害"], ["rate","射击间隔","s"], ["range","射程"], ["width","光束宽度"], ["missiles","齐射枚数"], ["rocketCd","导弹间隔","s"], ["rocketDmg","导弹伤害"], ["rocketRadius","爆炸半径"]],
+				[["heal","每次回复"], ["range","增幅半径"], ["armor","额外减伤","%"], ["extra","驻场延长","s"], ["buff","机体增伤","%"]]
+			]
+			for field in fields[i]:
+				var key: String = field[0]
+				var unit: String = field[2] if field.size() > 2 else ""
+				var missile := key.begins_with("rocket") or key == "missiles"
+				if missile and next < 4: continue
+				var scale := 100.0 if unit == "%" else 1.0
+				var base: float = 0.0 if rank == 0 or (missile and rank < 4) else before[key] * scale
+				_row(rows, field[1], base, after[key] * scale, unit, unit != "%" and key != "missiles")
+			_row(rows, "重召触发间隔", before.cd if rank else 0, after.cd, "s")
 		"speed_up":
 			var after: float = player.move_speed_for(player.SPEED+player.SPEED_CARD_BONUS,COMBOS.MOVE_MULTIPLIER if growth_after else 1.0)
 			_row(rows,"移速",player.effective_move_speed(),after)

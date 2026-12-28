@@ -175,7 +175,7 @@ func _trail(delta: float) -> void:
 
 func _hunt(delta: float) -> void:
 	var before := global_position
-	var offset := player.global_position-global_position
+	var offset := _prey_position()-global_position
 	var distance := offset.length()
 	var reach := move.preferred_distance()
 	var speed := maxf(176.0,player.effective_move_speed()+48.0)
@@ -192,14 +192,17 @@ func _hunt(delta: float) -> void:
 		_lock()
 
 func _lock() -> void:
-	var target: Vector2 = player.global_position
+	var target: Vector2 = _prey_position()
 	# A short lead is sampled once. No turning or extending after the red tell.
-	if not player.dashing and move.shape == MOVE.Shape.DASH:
+	if not _drawn_to_bastion() and not player.dashing and move.shape == MOVE.Shape.DASH:
 		target += (player.velocity*0.16).limit_length(23.0)
 	var pass_distance := 0.0
 	if move.shape == MOVE.Shape.DASH and arsenal.ghost_dash.level > 0:
 		arsenal.ghost_dash.begin_pass()
 		pass_distance = arsenal.ghost_dash.pass_distance
+	if move.shape == MOVE.Shape.DASH and arsenal.summons.piloting:
+		pass_distance = 170.0
+		move.landing = 120.0 if arsenal.summons.rank >= 9 else 80.0
 	move.lock(global_position,target,pass_distance)
 	_dodged_tell = false
 	_facing_left = move.aim.x<0
@@ -216,15 +219,22 @@ func _release() -> void:
 	mirror.play(_clip("dash" if move.shape==MOVE.Shape.DASH else "cast"),1.65)
 	AudioManager.attacks.release(2 if move.shape==MOVE.Shape.SWEEP else 4)
 	# Innate hit once at release. Ghost Dash separately scans the actual pass.
-	var inside := move.contains(player.global_position)
-	if player.is_dash_invulnerable() and (inside or _dodged_tell):
+	var distracted := _drawn_to_bastion()
+	var inside := move.contains(_prey_position())
+	if not distracted and player.is_dash_invulnerable() and (inside or _dodged_tell):
 		_counter()
 		return
 	if move.shape == MOVE.Shape.DASH:
+		if arsenal.summons.piloting:
+			left = 0.72
+			arsenal.summons.echo_flight = true
 		_dash_cooldown = arsenal.player.dash_base_cooldown()
 		arsenal.player.begin_mirror_dash(move.aim)
-		if not vulnerable(): return
+		if not vulnerable() or arsenal.summons.echo_flight: return
 	if not inside: return
+	if distracted:
+		summon_taunter.hurt_bastion(roundf(_base_damage))
+		return
 	var old_hp: float = player.player_health
 	# Direct attacks also benefit from stolen on-hit passives, even when
 	# the draw contained no weapon. The counter remains fixed damage.
@@ -253,10 +263,22 @@ func _counter() -> void:
 	apply_hit({"damage":damage,"damage_is_final":true,"direction":-move.aim})
 
 func _recover(seconds: float) -> void:
+	arsenal.summons.echo_flight = false
 	arsenal.player.end_mirror_dash(false)
 	state = State.RECOVER
 	left = seconds
 	mirror.play(_clip("hurt" if _counter_left>0 else "idle"))
+
+func atlas_arm_available() -> bool:
+	return vulnerable() and state in [State.HUNT, State.RECOVER] and summon_grip==null and not ghost_bound \
+		and blade_ice==null and not is_instance_valid(blood_vortex_source) and electric_stun_left<=0 and terrain_impulse.left<=0
+
+func _summon_can_grab() -> bool:
+	return vulnerable() and not arsenal.summons.echo_flight and not arsenal.summons.grabbing() and super._summon_can_grab()
+
+func _summon_capture() -> Node2D:
+	super._summon_capture()
+	return mirror
 
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()
@@ -288,6 +310,11 @@ func _physics_process(delta: float) -> void:
 	_last_player = player.global_position
 	_was_dashing = player.dashing
 	if is_dying or _tick_environment_control(delta): return
+	# Keep the warning centered where the arm will actually reach.
+	if arsenal.summons._warned: return
+	if arsenal.summons.grabbing():
+		if state != State.RECOVER: _recover(0.38)
+		return
 	left -= delta
 	match state:
 		State.HUNT: _hunt(delta)
@@ -296,10 +323,12 @@ func _physics_process(delta: float) -> void:
 		State.STRIKE:
 			if move.shape==MOVE.Shape.DASH:
 				var before := global_position
-				global_position = move.origin.lerp(move.end,1.0-pow(maxf(0,left/STRIKE_SECONDS),2))
+				global_position = move.origin.lerp(move.end,1.0-pow(maxf(0,left/(0.72 if arsenal.summons.echo_flight else STRIKE_SECONDS)),2))
 				if arsenal.player.dashing and arsenal.ghost_dash.level > 0:
 					arsenal.ghost_dash.sweep(before,global_position)
-				if left<=0: arsenal.player.end_mirror_dash(true)
+				if left<=0:
+					arsenal.player.end_mirror_dash(true)
+					if arsenal.summons.echo_flight: arsenal.summons.land(global_position)
 			if left<=0: _recover(0.33 if phase==2 else 0.53)
 		State.RECOVER:
 			if left<=0:
@@ -309,7 +338,7 @@ func _physics_process(delta: float) -> void:
 
 func _guard_damage(amount: float) -> float:
 	if arsenal.player.arsenal_shield_active: return 0.0
-	return _guard.absorb(amount,_counter_left>0)
+	return _guard.absorb(arsenal.summons.pilot_hit(amount),_counter_left>0)
 
 func vulnerable() -> bool:
 	return _active and not is_dying and director.active_fight()
@@ -349,6 +378,7 @@ func start_defeat_sequence() -> void:
 	queue_redraw()
 
 func close_arena(restore_world := true) -> void:
+	_reset_control_guard()
 	if not _active: return
 	_active = false
 	if is_instance_valid(arsenal): arsenal.close()

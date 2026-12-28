@@ -129,9 +129,9 @@ func _physics_process(delta: float) -> void :
 	state_left -= delta
 	match attack_state:
 		AttackState.APPROACH:
-			var offset: = player.global_position - global_position
+			var offset: = _prey_position() - global_position
 			attack_angle = offset.angle()
-			update_facing_direction(player.global_position)
+			update_facing_direction(_prey_position())
 			var reach := offset.length()
 			if reach > 90.0:
 				var speed := 122.0 if phase == 2 else 96.0
@@ -158,7 +158,7 @@ func _physics_process(delta: float) -> void :
 			var before: = global_position
 			var collision: = move_and_collide(dir * step)
 			dash_distance_left -= before.distance_to(global_position)
-			if not attack_hit and Geometry2D.get_closest_point_to_segment(player.global_position, before, global_position).distance_to(player.global_position) <= DASH_HALF_WIDTH + PLAYER_RADIUS:
+			if not attack_hit and Geometry2D.get_closest_point_to_segment(_prey_position(), before, global_position).distance_to(_prey_position()) <= DASH_HALF_WIDTH + PLAYER_RADIUS:
 				_hit_player(95.0 if phase == 2 else 80.0)
 			if dash_distance_left <= 0.5 or collision != null or state_left <= 0.0:
 				velocity = Vector2.ZERO
@@ -169,7 +169,7 @@ func _physics_process(delta: float) -> void :
 				slash_count += 1
 				_set_state(AttackState.SLASH, 0.28 if _finishing() else 0.20)
 		AttackState.SLASH:
-			if not attack_hit and slash_contains(player.global_position):
+			if not attack_hit and slash_contains(_prey_position()):
 				_hit_player(FINISH_DAMAGE[phase - 1] if _finishing() else (90.0 if phase == 2 else 75.0))
 			if state_left <= 0.0:
 				_next_strike()
@@ -201,7 +201,7 @@ func _next_strike() -> void:
 		return
 	# At most one rush per sequence. A player who gets clear after the rush
 	# earns a punish window, even if the knight still has swings available.
-	var gap := global_position.distance_to(player.global_position)
+	var gap := global_position.distance_to(_prey_position())
 	if gap > FINISH_RADIUS and not _used_dash:
 		_begin_dash(swing + 1)
 	elif gap > FINISH_RADIUS + 32.0:
@@ -213,8 +213,8 @@ func _begin_dash(next_swing := 1) -> void :
 	if next_swing == 1: _set_armor(false)
 	swing = next_swing
 	_used_dash = true
-	var offset: = player.global_position - global_position
-	if not player.dashing: offset += (player.velocity * 0.24).limit_length(38.0)
+	var offset: = _prey_position() - global_position
+	if not _drawn_to_bastion() and not player.dashing: offset += (player.velocity * 0.24).limit_length(38.0)
 	attack_angle = offset.angle()
 	dash_distance = clampf(offset.length() + 44.0, 130.0, DASH_MAX_DISTANCE)
 	dash_distance_left = dash_distance
@@ -226,8 +226,8 @@ func _begin_slash(next_swing := 0) -> void :
 		_used_dash = false
 		_set_armor(false)
 	swing = maxi(1, next_swing)
-	attack_angle = (player.global_position - global_position).angle()
-	update_facing_direction(player.global_position)
+	attack_angle = (_prey_position() - global_position).angle()
+	update_facing_direction(_prey_position())
 	_set_state(AttackState.SLASH_WINDUP, slash_windup_seconds())
 
 func slash_contains(world_point: Vector2) -> bool:
@@ -236,7 +236,7 @@ func slash_contains(world_point: Vector2) -> bool:
 
 func _hit_player(amount: float) -> void :
 	attack_hit = true
-	player.receive_attack(amount, self)
+	_strike_prey(amount)
 
 func apply_hit(hit_data: Dictionary) -> void :
 	super.apply_hit(hit_data)
@@ -315,6 +315,9 @@ func _build_boss_hud() -> void :
 
 func _layout_boss_hud() -> void :
 	preload("res://script/boss_hud_layout.gd").fit(_health_panel,health_bar,_title)
+
+func _summon_can_grab() -> bool:
+	return attack_state != AttackState.PHASE_SHIFT and super._summon_can_grab()
 
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()

@@ -9,8 +9,10 @@ const VORTEX := preload("res://script/blood_vortex_fx.gd")
 const ELITE := preload("res://shaders/rainbow_outline.tres")
 const GUN_SAMPLES := {
 	1: preload("res://assest/weaponR1.png"),
+	3: preload("res://assest/summon/units.png"),
 	6: preload("res://assest/muzzle.png"),
 	9: preload("res://assest/beams.png"),
+	11: preload("res://assest/summon/effects.png"),
 }
 var _gun := Sprite2D.new()
 var _ink := MultiMeshInstance2D.new()

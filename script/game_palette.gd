@@ -122,13 +122,13 @@ static func icon_accent(id: String) -> Color:
 	match id:
 		"poison_trail":
 			return POISON
-		"axe_up", "right_fist", "bomb", "molotov_up", "echo_ember":
+		"summon_bastion", "axe_up", "right_fist", "bomb", "molotov_up", "echo_ember":
 			return ENEMY_ORANGE
 		"circle_up":
 			return BOOK_TAN
 		"gun_up":
 			return UI_GREY_BORDER
-		"left_fist", "drone_up", "speed_up", "wind_emblem", "banana_fan", "pickup_up":
+		"summon_lance", "left_fist", "drone_up", "speed_up", "wind_emblem", "banana_fan", "pickup_up":
 			return PLAYER_CYAN
 		"dragon_amp", "lightning_ring":
 			return SKILL_THUNDER
@@ -138,7 +138,7 @@ static func icon_accent(id: String) -> Color:
 			return VOID
 		"freeze_up":
 			return ICE
-		"monster_necklace", "regen_up", "lifesteal_up":
+		"summon_halo", "monster_necklace", "regen_up", "lifesteal_up":
 			return SKILL_TIDE
 		_:
 			return UI_GREY_BORDER

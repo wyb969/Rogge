@@ -39,6 +39,21 @@ const DASH_DURATION: = 0.14
 const DASH_GRACE_SECONDS: = 0.5
 const DASH_COOLDOWN: = 3.0
 const DASH_SHADOW_INTERVAL: = 0.035
+var atlas: Node2D
+var atlas_air := 0.0
+var _atlas_queued := false
+const ATLAS_JUMP := 0.72
+
+func _atlas_held() -> bool:
+	return is_instance_valid(mirror_status) and is_instance_valid(mirror_status.summon_grabber)
+
+func exit_atlas() -> void:
+	atlas = null
+	_atlas_queued = false
+	if atlas_air > 0.0:
+		_cancel_dash()
+		velocity = Vector2.ZERO
+
 var ghost_dash: Node
 var _ghost_dash_left := 0.0
 var _ghost_dash_speed := 0.0
@@ -446,6 +461,8 @@ func is_dash_invulnerable() -> bool:
 	return dashing or dash_grace_left > 0
 
 func _cancel_dash() -> void :
+	atlas_air = 0.0
+	_atlas_queued = false
 	_ghost_dash_left = 0.0
 	dashing = false
 	_dash_ghost_distance = 0.0
@@ -508,7 +525,7 @@ func _tick_visuals(delta: float) -> void :
 	stretch += Vector2(-0.05,0.08)*terrain_impulse.height_ratio()
 	stretch += Vector2(0.18,-0.15)*terrain_impulse.landing_strength()
 	animated_sprite_2d.scale = animated_sprite_2d.scale.lerp(_visual_base_scale * stretch, 1.0 - exp( - delta * 25))
-	animated_sprite_2d.rotation = signf(terrain_impulse.push.x)*0.12*terrain_impulse.height_ratio()
+	if not _atlas_held(): animated_sprite_2d.rotation = signf(terrain_impulse.push.x)*0.12*terrain_impulse.height_ratio()
 
 func speed_up(val: float):
 	SPEED += val
@@ -540,6 +557,11 @@ func _physics_process(delta: float) -> void :
 		MobileInput.clear_move()
 		MobileInput.clear_dash()
 		return
+	if _atlas_held():
+		velocity = Vector2.ZERO
+		_stop_locomotion()
+		MobileInput.clear_dash()
+		return
 	if terrain_impulse.tick(self,delta):
 		_stop_locomotion()
 		MobileInput.clear_dash()
@@ -569,13 +591,29 @@ func _physics_process(delta: float) -> void :
 
 		if not MobileInput.dash_move_vector.is_zero_approx():
 			dash_input_direction = MobileInput.dash_move_vector
-	if want_dash and can_dash:
-		_start_dash(dash_input_direction)
+	if (want_dash or _atlas_queued) and can_dash:
+		if is_instance_valid(atlas) and atlas.grabbing():
+			_atlas_queued = true
+		else:
+			_atlas_queued = false
+			_start_dash(dash_input_direction)
+	if atlas_air > 0.0 and is_instance_valid(atlas):
+		var step := minf(delta,atlas_air)
+		global_position += dash_direction * (170.0 * step / ATLAS_JUMP)
+		atlas_air -= step
+		if atlas_air <= 0.00001:
+			atlas_air = 0
+			_on_dashing_timer_timeout()
+			dash_grace_left = 0.22
+			if is_instance_valid(atlas): atlas.land(global_position)
+		return
 
 	if dashing:
 		velocity = dash_direction * (_ghost_dash_speed if _ghost_dash_left > 0.0 else DASH_SPEED)
 	else:
 		max_speed = effective_move_speed()
+		if is_instance_valid(atlas):
+			max_speed = maxf(max_speed,atlas.pilot_speed()) * (0.35 if atlas.grabbing() else 1.0)
 		if is_instance_valid(mirror_status):
 			max_speed *= mirror_status.movement_scale
 			if max_speed == 0: velocity = Vector2.ZERO
@@ -637,6 +675,13 @@ func _start_dash(input_direction: Vector2) -> void :
 	else:
 		dash_direction = last_move_direction
 
+	if is_instance_valid(atlas):
+		atlas_air = ATLAS_JUMP
+		velocity = Vector2.ZERO
+		can_dasing_timer.start(DASH_COOLDOWN * cooldown_scale)
+		shadow_timer.stop()
+		_emit_dash_skills()
+		return
 	if is_instance_valid(ghost_dash) and ghost_dash.level > 0:
 		ghost_dash.begin_pass()
 		_ghost_dash_left = DASH_DURATION
@@ -760,7 +805,11 @@ func receive_attack(amount: float, _source: Node = null) -> void :
 		return
 	hurt_lock = HURT_INVULNERABILITY
 	play_hit_tween()
-	var taken: = amount * (1.0 - clampf(damage_reduction, 0.0, 0.6)) * beast_damage_scale
+	var reduction := clampf(damage_reduction,0,0.6)
+	if is_instance_valid(mirror_status):
+		reduction = maxf(0,reduction-mirror_status.summon_shred)
+	if is_instance_valid(atlas): amount = atlas.pilot_hit(amount)
+	var taken := amount * (1.0-reduction) * beast_damage_scale
 	var absorbed: = minf(shield, taken)
 	shield -= absorbed
 	var hp_loss: = taken - absorbed

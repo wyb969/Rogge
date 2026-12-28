@@ -67,7 +67,7 @@ func run() -> void:
 		expect(seen.has(id) == (id not in retired),"codex only lists available equipment "+id)
 	for id in ["combo_dragon","combo_dimension","combo_pocket"]:
 		expect(not seen.has(id),"retired set absent from codex "+id)
-	for id in ["combo_crimson","combo_growth","combo_arsenal","combo_prism","combo_storm","combo_miasma"]:
+	for id in ["combo_crimson","combo_growth","combo_arsenal","combo_sky_atlas","combo_prism","combo_storm","combo_miasma"]:
 		expect(seen.has(id),"available set stays in codex "+id)
 	main.get_node("mainUI/Control/MenuCenter/VBoxContainer/CodexButton").pressed.emit()
 	await settle()

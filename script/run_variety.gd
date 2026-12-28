@@ -159,6 +159,7 @@ func clear_combat_effects() -> void :
 	if game.get("ghost_dash") != null: game.ghost_dash.clear_combat_effects()
 	if game.get("turtle_school") != null: game.turtle_school.clear_combat_effects()
 	if game.get("pocket_school") != null: game.pocket_school.clear_combat_effects()
+	if game.get("summons") != null: game.summons.clear_combat_effects()
 	if game.get("dimension_lab") != null: game.dimension_lab.clear_combat_effects()
 	if game.get("blood_vortex") != null: game.blood_vortex.clear_combat_effects()
 	if game.get("draw_slash") != null: game.draw_slash.clear_combat_effects()

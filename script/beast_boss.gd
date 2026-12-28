@@ -86,7 +86,7 @@ func dive_speed() -> float:
 	return DIVE_SPEEDS[element] * (1.18 if phase == 2 else 1.0)
 
 func _reposition(_delta: float, weight: float = 1.0) -> void :
-	var offset: = player.global_position - global_position
+	var offset: = _prey_position() - global_position
 	var distance: = offset.length()
 	var dir: = offset / distance if distance > 0.001 else Vector2.RIGHT
 	var preferred: float = STANDOFFS[element]
@@ -113,7 +113,7 @@ func _process(delta: float) -> void :
 			if element == 3: sprite_2d.rotation = progress * TAU * 2
 			elif element == 1: sprite_2d.position.y -= sin(progress * PI) * 14
 			elif element == 0: sprite_2d.rotation = sin(progress * PI) * signf(dive_end.x - dive_start.x) * 0.14
-		else: sprite_2d.rotation = lerp_angle(sprite_2d.rotation, 0, minf(1, delta * 14))
+		elif summon_grip == null: sprite_2d.rotation = lerp_angle(sprite_2d.rotation, 0, minf(1, delta * 14))
 		_tick_terrain_visual(delta,sprite_2d.position)
 	queue_redraw()
 
@@ -144,15 +144,15 @@ func _advance_battle(delta: float) -> void:
 				var before: = global_position
 				global_position = global_position.move_toward(dive_end, dive_speed() * delta)
 				attack_visual.set_dive_segment(before, global_position)
-				if not _attack_hit and Geometry2D.get_closest_point_to_segment(player.global_position, before, global_position).distance_to(player.global_position) <= 30.0:
+				if not _attack_hit and Geometry2D.get_closest_point_to_segment(_prey_position(), before, global_position).distance_to(_prey_position()) <= 30.0:
 					_hit()
-			elif not _attack_hit and attack_contains(player.global_position):
+			elif not _attack_hit and attack_contains(_prey_position()):
 				_hit()
 			if state_left <= 0.0:
 				shapes.clear()
 				if dive and _extra_dives > 0:
 					_extra_dives -= 1
-					_prepare_dive(player.global_position)
+					_prepare_dive(_prey_position())
 					_start_warning()
 					state_left = warning_seconds()
 				else:
@@ -175,7 +175,7 @@ func begin_attack() -> void :
 	shapes.clear()
 	dive = false
 	_extra_dives = 0
-	var target: = player.global_position
+	var target: = _prey_position()
 	var aim: = (target - global_position).normalized()
 	if aim.is_zero_approx():
 		aim = Vector2.DOWN
@@ -286,7 +286,7 @@ func attack_contains(point: Vector2) -> bool:
 
 func _hit() -> void :
 	_attack_hit = true
-	player.receive_attack(65.0 + float(element) * 8.0 + (15.0 if phase == 2 else 0.0), self)
+	_strike_prey(65.0 + float(element) * 8.0 + (15.0 if phase == 2 else 0.0))
 
 func apply_hit(data: Dictionary) -> void :
 	super.apply_hit(data)
@@ -357,6 +357,9 @@ func _build_hud() -> void :
 
 func _layout_hud() -> void :
 	preload("res://script/boss_hud_layout.gd").fit(_hud,health_bar,_title,_action_label)
+
+func _summon_can_grab() -> bool:
+	return state != State.PHASE and super._summon_can_grab()
 
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()

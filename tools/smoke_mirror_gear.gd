@@ -41,6 +41,7 @@ func _run() -> void:
 	await _physical()
 	await _schools()
 	await _passives()
+	await _summons()
 	for id in game.equipment_panel.EQUIP_DEFS:
 		check(seen.has(id), "missing equipment exercise: " + id)
 	game.end_game()
@@ -48,7 +49,7 @@ func _run() -> void:
 	root.get_node("AudioManager").stop_bgm()
 	for i in 3: await process_frame
 	for failure in failures: push_error(failure)
-	print("MIRROR GEAR ",seen.size()," cards, ",checks," checks, failures=",failures.size())
+	print(("PASS " if failures.is_empty() else "FAIL "),"MIRROR GEAR ",seen.size()," cards, ",checks," checks, failures=",failures.size())
 	quit(0 if failures.is_empty() else 1)
 
 func _spawn(ranks: Dictionary, distance := 46.0) -> void:
@@ -227,3 +228,37 @@ func _passives() -> void:
 	rig._physics_process(rig.player.regen_interval())
 	check(boss.boss_current_health>hp, "regeneration heals the demon")
 	await _finish(false)
+
+func _summons() -> void:
+	await _spawn({"summon_lance":7},80)
+	var s: Node = rig.summons
+	check(s.rank==0 and not s.piloting and s.bots[1].lv==7,"only the stolen launcher")
+	for i in 87: await physics_frame
+	check(s.launched==4 and s.beams==1 and s.landed>0,"borrowed laser and homing missiles")
+	await _finish()
+	await _spawn({"summon_bastion":7,"summon_halo":7},86)
+	s = rig.summons
+	check(rig.target.summon_taunter==s and is_equal_approx(rig.target.summon_shred,0.12),"hostile taunt and armor debuff")
+	var before: float = s.bots[0].hp
+	boss.apply_hit({"damage":100,"direction":Vector2.RIGHT,"source":hero})
+	check(s.bots[0].hp<before,"Bastion takes a share of demon damage")
+	var health: float = boss.boss_current_health
+	for i in 124: await physics_frame
+	check(s.heals>0 and boss.boss_current_health>health,"hostile Halo restores actual boss health")
+	await _finish(false)
+	await _spawn({"summon_bastion":7,"summon_lance":7,"summon_halo":7},100)
+	s = rig.summons
+	check(s.rank==7 and s.piloting and not game.summons.piloting,"complete stolen set pilots automatically")
+	check(s.pilot_hit(100)<20,"hostile cockpit armor")
+	for i in 42: await physics_frame
+	check(s._warned and s.catches==0,"hostile grapple has a windup")
+	hero.dash_grace_left = 0.55
+	for i in 28: await physics_frame
+	check(not s._warned and s.catches==0,"dodge consumes the entire warning")
+	hero.dash_grace_left = 0.0
+	for i in 42: await physics_frame
+	check(s._warned and s.catches==0,"second attempt needs a fresh warning")
+	for i in 165: await physics_frame
+	check(s.catches>=1 and s.slams>=4 and s.launched>=4,"enemy Atlas full grapple sequence and rockets")
+	await _finish()
+	check(hero.mirror_status==null and hero.atlas==null and hero.animated_sprite_2d.visible,"normal player restored")

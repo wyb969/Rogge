@@ -1,5 +1,17 @@
 # ROGGE development rules
 
+## itch.io releases and master
+
+Use [Rogge’s own release branch](https://github.com/wyb969/Rogge/tree/automation/rogge-itch-release) for every itch update. Only `wyb969/Rogge` Actions may publish to `ybwangrogger/rogue-white:html` (upload ID `20115514`), using that repository’s `BUTLER_API_KEY`. Never fall back to PixelFishing or another repository. Keep the automation branch separate from the game. See [the release procedure](docs/ITCH_PUBLISH.md).
+
+1. Fetch the latest remote `master` and `automation/rogge-itch-release`. Prepare a game commit that can fast-forward `master`. Give each changed build a unique Beijing-time `yyyyMMdd-HHmmss` in `project.godot` and push the candidate to a Rogge development branch. Record the current master SHA and pin the candidate’s full SHA.
+2. In the release worktree run `python3 publishing/rogge/preflight.py --repo <game-worktree> --ref <candidate-sha> --godot <godot-binary> --prepare`. After all checks pass, verify the generated commit, tree, version and test-list digest. Recheck the remote master before publishing. Push only `publishing/rogge/request.json` to the automation branch for this request. The generated mode defaults to `publish`. Use it only for an authorized upload. Set `verify` before pushing for build-only checks. For a read-only live check change only `publishing/rogge/live.json` with the expected version and build ID.
+3. Wait for the Rogge release run and confirm the HTML channel’s current head is `completed`. Match its build ID and `userVersion` to the release receipt and pinned source. If an upload was skipped, confirm the original receipt maps to the same game inputs. Never advance master on a failed, pending or unverified release.
+4. Once confirmed, fast-forward remote `master` to the exact tested game commit. Check the expected old SHA and preserve concurrent changes. Never force-push or merge the automation branch. If the branches diverge, reconcile and retest before releasing changed inputs. Report any unresolved mismatch.
+5. Fetch again and verify master’s version and game files against the live release source. All game and export inputs must match. The only permitted later differences are reviewed documentation files excluded from the build, such as `AGENTS.md`, `docs/ITCH_PUBLISH.md` and `docs/AI_HANDOFF.md`. Record the source SHA, master SHA, itch version, build ID and Actions run. Documentation-only edits and verification requests must never trigger an upload.
+
+## Project conventions
+
 - Read `docs/AI_HANDOFF.md` before changing the project. Check the actual branch, worktree and `git status`; the default branch may lag gameplay development. Code and reproducible evidence take precedence over old conversation summaries.
 - Use Godot 4.7 and matching export templates. Give export commands an explicit output path; the preset paths came from an older machine. Native checks use `gl_compatibility`; do not assume the project configuration already selects it.
 - Preserve existing asset paths, scene names, `.uid` files and meaningful `.import` settings. Historical spellings such as `assest/`, `pasue_menu.gd` and `PasueMenu.tscn` are referenced by the project. Avoid broad renames or formatting of recovered scripts.

@@ -1,4 +1,11 @@
 # ROGGE 开发交接
+
+## 2026-12-28 独立发布与主分支同步
+
+每次更新 itch 遵循 [AGENTS.md](../AGENTS.md) 和 [发布手册](ITCH_PUBLISH.md)，只使用 Rogge 的 [发布分支](https://github.com/wyb969/Rogge/tree/automation/rogge-itch-release)。先核对线上构建，再将 `master` 快进到对应的游戏源码，最后比对远端。历史任务链接仅供追溯。
+
+迁移时的线上版本为 `20261228-154200`，构建号 `2931692`，游戏源码 `bc1e411`。[独立构建](https://github.com/wyb969/Rogge/actions/runs/52259053166) 通过全部 86 组检查并跳过上传。[只读核验](https://github.com/wyb969/Rogge/actions/runs/52262447025) 确认了当前通道和构建。下次正式发布时再核实实际写入回执。
+
 ## 20261228-154200 召唤三卡和天穹试驾
 
 接续 itch 上的 `c6058fe`（20261228-123800）。保留首领踩雷、战斗火花和心魔其他装备。入口为主菜单 Debug → 天穹试驾，命令行可用 `-- --zh --practice-atlas`。试驾时三卡各 7 级，对手为钢铁骑士。普通对局由开局抽取、升级、宝箱或锻造获得。登机使用 F 或屏幕下方按钮，原有神兽键 E 保留。

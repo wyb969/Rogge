@@ -1,18 +1,46 @@
 # ROGGE itch 发布流程
 
-[试玩页](https://ybwangrogger.itch.io/rogue-white) · [发布操作说明](../publishing/rogge/README.md) · [Rogge Actions](https://github.com/wyb969/Rogge/actions)
+[试玩页](https://ybwangrogger.itch.io/rogue-white) · [Rogge Actions](https://github.com/wyb969/Rogge/actions) · [发布工具说明](https://github.com/wyb969/Rogge/blob/automation/rogge-itch-release/publishing/rogge/README.md)
 
-本分支是 Rogge 的独立发布入口。构建和只读核验均在 `wyb969/Rogge` 的 `automation/rogge-itch-release` 分支执行。以后使用本分支的操作说明。历史记录中的旧工作流链接仅供追溯。
+每次更新均使用 `wyb969/Rogge` 仓库的 `automation/rogge-itch-release` 分支和仓库密钥 `BUTLER_API_KEY`，只更新 `ybwangrogger/rogue-white:html`，核对上传编号 `20115514`。密钥缺失或认证失败时，在 Rogge 中解决，禁止借用其他仓库。不要在聊天、源码或日志中记录密钥值。保留商店设置和构建历史。
 
-## 当前版本
+## 准备发布
 
-2026-12-28 天穹召唤套装，网页版 **20261228-154200**，HTML 通道 build **2931692**，源码 [bc1e411](https://github.com/wyb969/Rogge/commit/bc1e41119f6c078693215be30caa5bc9c6866bb3)。迁移流程不改变线上构建。检查清单见 [checks.txt](../publishing/rogge/checks.txt)，包含召唤卡、天穹抓取、心魔装备和流程等 86 组。
+1. 获取远端 `master` 和发布分支最新状态，记录 `master` 的完整提交号。检查是否有未完成的发布。将本次游戏改动与最新主分支整合，在 `project.godot` 设置唯一的北京时间版本号 `yyyyMMdd-HHmmss`。将候选提交推到 Rogge 开发分支，记录完整提交号。确认候选包含当前主分支，发布成功后可以直接快进。
+2. 使用独立工作树操作发布分支。将 `GAME_REPO` 设为游戏工作树路径，`CANDIDATE_SHA` 设为已推送的候选提交号，`GODOT` 设为 Godot 可执行文件路径。使用匹配的 Web 导出模板，优先与 CI 使用相同版本。在发布分支根目录执行以下命令。
 
-## 发布记录要求
+```bash
+python3 publishing/rogge/preflight.py --repo "$GAME_REPO" --ref "$CANDIDATE_SHA" --godot "$GODOT" --prepare
+```
 
-记录源码、版本、构建编号、验证结果与实际覆盖范围。检查线上文件时，使用对应发布任务的 Web 清单比对，不能用另一次本地导出的 PCK 哈希替代。网页试玩和真机测试需单独记录。
+3. 预检从指定提交重新导入、导出并检查实际 PCK。完整清单见 [checks.txt](https://github.com/wyb969/Rogge/blob/automation/rogge-itch-release/publishing/rogge/checks.txt)。预检失败时不得推送旧请求。通过后核对新生成的 `commit`、`tree`、`version` 和 `checks_sha256`。准备发布前再次确认 `master` 未发生冲突变化。
+
+## 选择操作
+
+下表中的路径都相对发布分支根目录。一次只提交对应的请求文件。常规发布不修改工作流 YAML。仅修改文档不发起请求。
+
+| 操作 | 提交内容 | 结果 |
+|---|---|---|
+| 正式发布 | `publishing/rogge/request.json` 的 `mode` 为 `publish`，这是 `--prepare` 的默认值 | 仅限用户已授权更新 itch 时使用。CI 重新导出并测试，核对产物哈希后上传 |
+| 仅验证构建 | 推送前把 `request.json` 的 `mode` 改为 `verify` | 构建和检查，跳过上传 |
+| 只读核对线上版本 | 仅更新 `publishing/rogge/live.json` 中的 `version` 和整数 `build` | 查询 itch 当前通道，不构建、不上传 |
+
+## 确认上线并同步 master
+
+1. 核对 Rogge 发布任务对应的游戏提交与通道回执。确认 HTML 通道当前 `head.state` 为 `completed`，`head.id` 与本次构建号一致，`head.userVersion` 与候选游戏版本一致。若同版本跳过上传，必须核查原构建回执与对应源码，避免把同版本的不同游戏文件当作已上线。排队、处理中、失败或来源无法确认时，保留原主分支并排查。
+2. **发布流程不会自动更新主分支。** 确认上线后由执行发布的代理将远端 `master` 快进到实际构建的游戏提交。使用普通非强制推送或带原提交号校验的非强制引用更新。发布分支专用于维护发布流程，禁止将它合并到游戏主分支。
+3. 如果远端发生并发更新，先重新获取并比对。保留其他人的提交，禁止强推。若整合改变游戏或导出输入，重新预检并为新构建使用新版本号。无法完成同步时明确报告当前差异。仅验证构建或只读查询不会推进主分支。
+4. 再次获取远端 `master`，核对 `project.godot` 版本以及与发布源码的完整差异。正常发布后两者应为同一提交。此后只允许经确认不参与导出的纯文档差异，例如 `AGENTS.md`、`docs/ITCH_PUBLISH.md` 和 `docs/AI_HANDOFF.md`。游戏源码、资源、项目配置和导出输入必须零差异。核对通过后再报告同步成功。
+
+在发布记录中保留游戏提交号、远端主分支提交号、版本、itch 构建号和 Actions 链接，注明实际验证范围。需要核验网页资源时，用对应发布任务的 Web 清单比对线上 PCK、WASM 和 JS。另一次本地导出的哈希不能代替发布清单。分别说明浏览器和真机是否试玩。GitHub 构建产物默认保留 30 天。
 
 ## 历史发布记录
+
+旧任务链接仅供追溯。以后按上面的 Rogge 独立流程发布。
+
+### 2026-12-28 天穹召唤套装
+
+网页版 **20261228-154200**，HTML 通道构建号 **2931692**，游戏源码 [bc1e411](https://github.com/wyb969/Rogge/commit/bc1e41119f6c078693215be30caa5bc9c6866bb3)。迁移后 [Rogge 独立构建](https://github.com/wyb969/Rogge/actions/runs/52259053166) 的 86 组检查通过，[只读核验](https://github.com/wyb969/Rogge/actions/runs/52262447025) 确认线上构建，未重新上传。
 
 2026-12-13 版本 **20261213-234146** 对应 build **2698740**，源码 `5ee0bcc`。重制六关、首领、主菜单、锻造与胜负音乐，区分武器命中、护盾与场地伤害，锻造落锤音画同步。75 组导出包检查通过，线上 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49129529383) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49130113548) · [验证记录](validation/itch-sound-20261213-234146.json)。
 

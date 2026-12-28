@@ -146,6 +146,27 @@ func _run() -> void:
 		stains.set_process(false)
 	for i in 128: _expect(stains.stamps[i].get_instance_id()==references[i], "dense scenes reuse every slot")
 	_expect(stains.active_count==128 and stains.stamps.size()==128 and stains.multimesh.instance_count==128*BLOOD.PARTS_PER_STAIN, "pool reuse remains bounded after wraparound")
+	# The full pool can animate in two batches; gameplay ages every slot.
+	stains.advance_real(1.0/60.0)
+	var updated := 0
+	for stamp in stains.stamps:
+		if stamp.drawn_age > 0.0: updated += 1
+	_expect(updated==64, "the first 60 Hz update spreads the draw work across half the full pool")
+	stains.advance_real(1.0/60.0)
+	_expect(stains.stamps.all(func(s): return s.drawn_age>0.0 and is_equal_approx(s.age,1.0/30.0)), "both batches draw at 30 Hz and share a single real-time clock")
+	stains.advance_real(0.5)
+	_expect(stains.stamps.all(func(s): return s.drawn_age>=BLOOD.AIR_SECONDS), "after a long frame both batches reach the final pose")
+	var landed: float=stains.stamps[0].drawn_age
+	stains.advance_real(0.8)
+	_expect(stains.stamps[0].drawn_age==landed and stains.stamps[0].age>landed, "settled transforms sleep while the pickup clock advances")
+	stains.advance_real(0.9)
+	_expect(stains.stamps.all(func(s): return s.drawn_age>BLOOD.HOLD_SECONDS), "both batches catch up to the current fade without replaying missed frames")
+	if DisplayServer.get_name() != "headless":
+		var stamp: RefCounted=stains.stamps[0]
+		var pose: Transform2D=stains.multimesh.get_instance_transform_2d(1)
+		var tint: Color=stains.multimesh.get_instance_color(1)
+		_expect(pose.origin.distance_to(stamp.at+stamp.drops[0].goal)<0.01, "the landed droplet remains in world space during the fade")
+		_expect(absf(tint.a-stamp.tint.a*BLOOD.opacity_at(stamp.age)*0.84)<0.01, "the droplet fades with the original pigment opacity")
 	stains.reset()
 	stains.splat(Vector2(100,80),Color(0.7,0.2,0.4))
 	_expect(stains.multimesh.visible_instance_count == stains.PARTS_PER_STAIN, "a single stain after a reset only submits its own parts")

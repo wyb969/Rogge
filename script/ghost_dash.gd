@@ -26,7 +26,7 @@ static func stats_for(rank: int) -> Dictionary:
 func _ready() -> void:
 	add_child(_fx)
 	_query.shape = _shape
-	_query.collision_mask = 8
+	_query.collision_mask = CombatTargets.target_mask(game, 8)
 	_shape.radius = PATH_RADIUS
 	game.player.ghost_dash = self
 	set_physics_process(false)
@@ -57,7 +57,7 @@ func sweep(start: Vector2, finish: Vector2) -> void:
 			excluded.append(hit.rid)
 			var actor: Node2D = hit.collider
 			var id := actor.get_instance_id()
-			if _touched.has(id) or not actor.is_in_group("EnemyGroup") or not game.is_ancestor_of(actor): continue
+			if _touched.has(id) or not CombatTargets.accepts(actor, game) or not game.is_ancestor_of(actor): continue
 			if not actor.has_method("apply_hit") or (actor.has_method("vulnerable") and not actor.vulnerable()): continue
 			_touched[id] = true
 			var bound: bool = actor.has_method("bind_ghost") and actor.bind_ghost()
@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 		if not marks.has(id): continue
 		var mark: Dictionary = marks[id]
 		var actor = mark.actor
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"):
+		if not is_instance_valid(actor) or not CombatTargets.accepts(actor, game):
 			_release(mark)
 			marks.erase(id)
 			continue
@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 	set_physics_process(not marks.is_empty())
 
 func _deal_damage(actor: Node2D, amount: float) -> void:
-	if is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_in_group("EnemyGroup"):
+	if is_instance_valid(actor) and CombatTargets.accepts(actor, game):
 		if not actor.has_method("vulnerable") or actor.vulnerable():
 			_fx.sever(actor.global_position)
 			AudioManager.attacks.cast("ghost_dash")

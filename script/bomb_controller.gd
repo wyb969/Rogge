@@ -69,7 +69,7 @@ func clear_combat_effects() -> void:
 	_targets.clear()
 	for entry in CombatTargets._entries:
 		var actor: Node2D = entry.actor
-		if is_instance_valid(actor) and game.is_ancestor_of(actor) and actor.has_method("clear_blast_impulse"):
+		if is_instance_valid(actor) and game.is_ancestor_of(actor) and CombatTargets.accepts(actor, game) and actor.has_method("clear_blast_impulse"):
 			actor.clear_blast_impulse()
 	if _audio != null: _audio.stop()
 	_had_draw = false

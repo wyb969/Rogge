@@ -115,7 +115,7 @@ func _run() -> void:
 	molotov.upgrade()
 	_expect(is_equal_approx(molotov.throw_timer, 2.625), "upgrades shorten an already pending gasoline cooldown")
 	var description: String = game.pause_menu._molotov_desc()
-	_expect(description.contains("2.36s"), "card preview uses the controller's exact next-rank cooldown")
+	_expect(description.contains("%.3fs" % molotov.get_throw_interval(3)), "card preview uses the controller's exact next-rank cooldown")
 	molotov.reset()
 	var count: int = game.effect_container.get_child_count()
 	molotov._process(10)

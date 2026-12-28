@@ -1,5 +1,6 @@
 extends "res://script/boss.gd"
 ## One actor, one health pool. Trial cleanup owns the instance and the loadout.
+const ARSENAL := preload("res://inner_demon/arsenal.tscn")
 const MOVE := preload("res://inner_demon/mirror_move.gd")
 const HUD := preload("res://script/boss_hud_layout.gd")
 const REFLECTION := preload("res://inner_demon/mirror.gdshader")
@@ -14,11 +15,13 @@ var left := 0.85
 var phase := 1
 var director: Node
 var game: Node
-var moves: Array[MOVE] = []
+var arsenal: Node2D
+var cards: Array = []
+var _dash_cooldown := 0.0
 var move: MOVE
 var attacks := 0
 var counters := 0
-var _next := 0
+var _badge_index := -1
 var _active := false
 var _base_damage := 0.0
 var _guard := STATS.new()
@@ -46,10 +49,7 @@ func configure_trial(_value: String, host: Node) -> void:
 	game = host.game
 	set_player(game.player)
 	configure_stage(game.spawner.stage)
-	for card in host.demon_loadout.stolen:
-		moves.append(MOVE.new(card,game.equipment_panel.EQUIP_DEFS))
-	# An empty practice inventory still gets a basic, explicitly signalled cut.
-	if moves.is_empty(): moves.append(MOVE.new({"id":"","level":1},{}))
+	cards = host.demon_loadout.stolen.duplicate(true)
 
 func _ready() -> void:
 	animation_player.stop()
@@ -84,6 +84,9 @@ func _ready() -> void:
 	health_bar.init_health(health_max_value)
 	_setup_overlay()
 	_active = true
+	arsenal = ARSENAL.instantiate()
+	arsenal.configure(self)
+	add_child(arsenal)
 	_choose()
 
 func _setup_overlay() -> void:
@@ -120,14 +123,18 @@ func _fit() -> void:
 
 func refresh_language() -> void:
 	_title.text = L10n.text("心魔") + ("  II" if phase == 2 else "  I")
-	if move.icon != null:
-		_title.text += "   ·   %s  +%d" % [L10n.text(game.equipment_panel.EQUIP_DEFS[move.id].title),move.rank]
+	if not cards.is_empty():
+		var card: Dictionary = cards[_badge_index]
+		var item: Dictionary = game.equipment_panel.EQUIP_DEFS[card.id]
+		_title.text += "   ·   %s  +%d" % [L10n.text(item.title),card.level]
 
 func _choose() -> void:
 	_countered_move = false
-	move = moves[_next]
-	_next = (_next+1)%moves.size()
-	_badge.texture = move.icon
+	move = MOVE.new(attacks % 2 == 1 and _dash_cooldown <= 0)
+	# The badge cycles through the loadout. Weapons run on their own clocks.
+	if not cards.is_empty():
+		_badge_index = (_badge_index+1)%cards.size()
+		_badge.texture = load(game.equipment_panel.EQUIP_DEFS[cards[_badge_index].id].icon)
 	refresh_language()
 
 func _frame_changed() -> void:
@@ -172,6 +179,8 @@ func _hunt(delta: float) -> void:
 	var distance := offset.length()
 	var reach := move.preferred_distance()
 	var speed := maxf(176.0,player.effective_move_speed()+48.0)
+	speed += arsenal.player.SPEED - arsenal.player.initial_speed
+	speed *= arsenal.player.growth_move_multiplier
 	speed *= (1.16 if phase==2 else 1.0)*poison_slow
 	var direction := offset.normalized()
 	if distance > reach:
@@ -185,9 +194,13 @@ func _hunt(delta: float) -> void:
 func _lock() -> void:
 	var target: Vector2 = player.global_position
 	# A short lead is sampled once. No turning or extending after the red tell.
-	if not player.dashing and move.shape in [MOVE.Shape.BLAST,MOVE.Shape.LANE,MOVE.Shape.DASH]:
+	if not player.dashing and move.shape == MOVE.Shape.DASH:
 		target += (player.velocity*0.16).limit_length(23.0)
-	move.lock(global_position,target)
+	var pass_distance := 0.0
+	if move.shape == MOVE.Shape.DASH and arsenal.ghost_dash.level > 0:
+		arsenal.ghost_dash.begin_pass()
+		pass_distance = arsenal.ghost_dash.pass_distance
+	move.lock(global_position,target,pass_distance)
 	_dodged_tell = false
 	_facing_left = move.aim.x<0
 	_walk_step = false
@@ -202,19 +215,22 @@ func _release() -> void:
 	left = STRIKE_SECONDS
 	mirror.play(_clip("dash" if move.shape==MOVE.Shape.DASH else "cast"),1.65)
 	AudioManager.attacks.release(2 if move.shape==MOVE.Shape.SWEEP else 4)
-	# Hit once, at the instant of release. Moving echoes and trails are cosmetic.
+	# Innate hit once at release. Ghost Dash separately scans the actual pass.
 	var inside := move.contains(player.global_position)
-	if player.is_dash_invulnerable():
-		if inside or _dodged_tell: _counter()
+	if player.is_dash_invulnerable() and (inside or _dodged_tell):
+		_counter()
 		return
+	if move.shape == MOVE.Shape.DASH:
+		_dash_cooldown = arsenal.player.dash_base_cooldown()
+		arsenal.player.begin_mirror_dash(move.aim)
+		if not vulnerable(): return
 	if not inside: return
 	var old_hp: float = player.player_health
-	player.receive_attack(roundf(_base_damage*move.damage_scale),self)
+	# Direct attacks also benefit from stolen on-hit passives, even when
+	# the draw contained no weapon. The counter remains fixed damage.
+	arsenal.target.apply_hit({"damage":roundf(_base_damage),"direction":move.aim,"source":self})
 	if not vulnerable() or old_hp<=player.player_health: return
 	game.combat_feedback.camera_impulse(1.5,move.aim)
-	if move.heal>0.0:
-		boss_current_health = minf(health_max_value,boss_current_health+move.heal*health_max_value)
-		health_bar.set_health(boss_current_health)
 
 func _on_dash(at: Vector2) -> void:
 	_last_player = at
@@ -237,6 +253,7 @@ func _counter() -> void:
 	apply_hit({"damage":damage,"damage_is_final":true,"direction":-move.aim})
 
 func _recover(seconds: float) -> void:
+	arsenal.player.end_mirror_dash(false)
 	state = State.RECOVER
 	left = seconds
 	mirror.play(_clip("hurt" if _counter_left>0 else "idle"))
@@ -257,6 +274,7 @@ func _physics_process(delta: float) -> void:
 			boss_defeated.emit()
 		return
 	_guard.tick()
+	_dash_cooldown = maxf(0.0,_dash_cooldown-delta)
 	_counter_left = maxf(0,_counter_left-delta)
 	_trail(delta)
 	queue_redraw()
@@ -277,7 +295,11 @@ func _physics_process(delta: float) -> void:
 			if left<=0: _release()
 		State.STRIKE:
 			if move.shape==MOVE.Shape.DASH:
-				global_position = move.origin.lerp(move.ends[0],1.0-pow(maxf(0,left/STRIKE_SECONDS),2))
+				var before := global_position
+				global_position = move.origin.lerp(move.end,1.0-pow(maxf(0,left/STRIKE_SECONDS),2))
+				if arsenal.player.dashing and arsenal.ghost_dash.level > 0:
+					arsenal.ghost_dash.sweep(before,global_position)
+				if left<=0: arsenal.player.end_mirror_dash(true)
 			if left<=0: _recover(0.33 if phase==2 else 0.53)
 		State.RECOVER:
 			if left<=0:
@@ -286,9 +308,8 @@ func _physics_process(delta: float) -> void:
 				left = 0.19 if phase==2 else 0.37
 
 func _guard_damage(amount: float) -> float:
-	var guarded := _guard.absorb(amount,_counter_left>0)
-	if state==State.LOCK: guarded *= 1.0-move.guard
-	return guarded
+	if arsenal.player.arsenal_shield_active: return 0.0
+	return _guard.absorb(amount,_counter_left>0)
 
 func vulnerable() -> bool:
 	return _active and not is_dying and director.active_fight()
@@ -316,6 +337,7 @@ func _on_rush_timer_timeout() -> void:
 func start_defeat_sequence() -> void:
 	if is_dying: return
 	is_dying = true
+	arsenal.close()
 	state = State.FALL
 	left = FALL_SECONDS
 	_reset_control_guard()
@@ -329,6 +351,7 @@ func start_defeat_sequence() -> void:
 func close_arena(restore_world := true) -> void:
 	if not _active: return
 	_active = false
+	if is_instance_valid(arsenal): arsenal.close()
 	_reset_control_guard()
 	set_physics_process(false)
 	if is_instance_valid(player):

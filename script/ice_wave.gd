@@ -49,7 +49,7 @@ func _ready() -> void:
 	z_index = 13
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_query.shape = _shape
-	_query.collision_mask = 8
+	_query.collision_mask = CombatTargets.target_mask(game, 8)
 	_rng.randomize()
 	reset()
 
@@ -82,7 +82,7 @@ func cast() -> bool:
 	if _count > 0 or level == 0 or not game.variety._battle_active(): return false
 	var stats := COMBOS.combat_stats("ice_wave", _stats, game.equipment_panel.crimson_active)
 	_origin = game.player.global_position
-	var target := CombatTargets.nearest(_origin, float(stats.range) ** 2)
+	var target := CombatTargets.nearest_for(game, _origin, float(stats.range) ** 2)
 	if not is_instance_valid(target) or not game.is_ancestor_of(target): return false
 	_heading = _origin.direction_to(target.global_position)
 	if _heading.is_zero_approx(): _heading = Vector2.RIGHT
@@ -142,7 +142,7 @@ func _erupt(start: Vector2, finish: Vector2, finisher := false) -> void:
 		for contact in contacts:
 			var actor: Node2D = contact.collider
 			excluded.append(contact.rid)
-			if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+			if not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 			var id := actor.get_instance_id()
 			if _hit.has(id) and not (finisher and _shells.has(id) and not _finish_hits.has(id)): continue
 			if not game.is_ancestor_of(actor) or not actor.has_method("apply_hit"): continue
@@ -159,7 +159,7 @@ func _erupt(start: Vector2, finish: Vector2, finisher := false) -> void:
 					if other == actor or (other.has_method("vulnerable") and not other.vulnerable()): continue
 					other.apply_hit({"damage":_damage*0.55,"from_status":true,"source":self,"hitstop":false})
 					if _count == 0: return
-			if had_shell or not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+			if had_shell or not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 			if actor.has_method("encase_in_blade_ice") and _rng.randf() < _chance:
 				_freeze(actor)
 		if contacts.size() < 32: break
@@ -168,9 +168,12 @@ func _freeze(actor: Node2D) -> void:
 	var seconds := 0.85 if actor.has_method("is_control_immune") else SHELL_TIME
 	var ice := ICE.new(self, seconds, _damage * 0.60)
 	if not actor.encase_in_blade_ice(ice): return
-	var sprite: Sprite2D = actor.sprite_2d
+	var sprite: Node2D = actor.sprite_2d
 	var size := Vector2(34, 38)
-	if is_instance_valid(sprite):
+	if sprite is AnimatedSprite2D:
+		var frame: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+		if frame: size = frame.get_size() * sprite.global_scale.abs() * 1.15
+	elif sprite is Sprite2D:
 		size = sprite.get_rect().size * sprite.global_scale.abs() * 1.15
 	size = size.clamp(Vector2(30, 34), Vector2(168, 176))
 	_shells[actor.get_instance_id()] = {"actor": actor, "size": size, "start": _clock}

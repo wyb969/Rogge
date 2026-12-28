@@ -92,6 +92,7 @@ var pickup_range: float
 
 
 var melee_multiplier := 1.0
+var mirror_status: Node
 var hurt_lock: float = 0.0
 var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
@@ -404,30 +405,6 @@ func _spawn_heal_spark() -> void :
 	var feedback: = JUICE.find(self)
 	if feedback != null:
 		feedback.spray(global_position + Vector2(0, -8), Vector2.UP, GamePalette.HEAL_GREEN, 6, 46)
-		return
-	var particles: = CPUParticles2D.new()
-	particles.one_shot = true
-	particles.explosiveness = 0.9
-	particles.amount = 6
-	particles.lifetime = 0.32
-	particles.emitting = false
-	particles.direction = Vector2(0, -1)
-	particles.spread = 50.0
-	particles.gravity = Vector2(0, -30)
-	particles.initial_velocity_min = 18.0
-	particles.initial_velocity_max = 46.0
-	particles.scale_amount_min = 1.4
-	particles.scale_amount_max = 2.8
-	particles.color = GamePalette.HEAL_GREEN
-	particles.z_index = 12
-	particles.global_position = global_position + Vector2(0, -8)
-	var container: = get_tree().get_first_node_in_group("effect_container")
-	if container:
-		container.add_child(particles)
-	else:
-		add_child(particles)
-	particles.emitting = true
-	particles.finished.connect(particles.queue_free)
 
 func apply_rest_max_hp(bonus: float) -> void :
 	max_player_health += bonus
@@ -599,6 +576,9 @@ func _physics_process(delta: float) -> void :
 		velocity = dash_direction * (_ghost_dash_speed if _ghost_dash_left > 0.0 else DASH_SPEED)
 	else:
 		max_speed = effective_move_speed()
+		if is_instance_valid(mirror_status):
+			max_speed *= mirror_status.movement_scale
+			if max_speed == 0: velocity = Vector2.ZERO
 		var ice: float = environment.surface.ice_amount() if is_instance_valid(environment) else 0.0
 		var drift: Vector2 = environment.surface.wind_velocity() if is_instance_valid(environment) else Vector2.ZERO
 		acceleration = lerpf(900.0,260.0,ice)
@@ -680,6 +660,9 @@ func _start_dash(input_direction: Vector2) -> void :
 			if is_instance_valid(coin) and not coin.start_pick and not coin.is_collecting and global_position.distance_squared_to(coin.global_position) <= 230.0*230.0:
 				coin.player_body = self
 				coin.start_pickup()
+	_emit_dash_skills()
+
+func _emit_dash_skills() -> void:
 	dash_started.emit(global_position)
 	if not orange_weapons.is_empty():
 		var game := get_parent()

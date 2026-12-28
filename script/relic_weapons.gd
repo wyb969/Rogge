@@ -88,7 +88,7 @@ func cast(id: String) -> bool:
 	if not levels.has(id) or levels[id] <= 0 or not _active(): return false
 	var stats: Dictionary = forged_stats[id] if forged_stats.has(id) else stats_for(id,levels[id])
 	var origin: Vector2 = game.player.global_position
-	var target: Node2D = CombatTargets.nearest(origin,380.0*380.0)
+	var target: Node2D = CombatTargets.nearest_for(game, origin, 380.0*380.0)
 	if target == null or not game.is_ancestor_of(target): return false
 	if id == "holy_water":
 		for pool in pools:

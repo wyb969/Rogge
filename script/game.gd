@@ -1,88 +1,39 @@
-extends Node2D
-@onready var player: CharacterBody2D = $Player
+extends "res://script/weapon_rig.gd"
 @onready var level_manager: Node2D = $LevelManager
-@onready var hand_weapon: Node2D = $HandWeapon
-@onready var circle_weapon: Node2D = $CircleWeapon
 @onready var pause_menu: CanvasLayer = $Node2D
-@onready var gun_weapon: Node2D = $Weapon
 @onready var level_ui = $LevelManager / UI
 @onready var spawner_ui = $Spawner / UI
 @onready var spawner: Node2D = $Spawner
 @onready var pickup_container: Node2D = $PickupContainer
-@onready var effect_container: Node2D = $EffectContainer
 @onready var hud_layer: CanvasLayer = $HudLayer
 @onready var equipment_panel: Control = $HudLayer / EquipmentPanel
-@onready var drone_controller: Node2D = $DroneController
-@onready var molotov_controller: Node2D = $MolotovController
-@onready var freeze_controller: Node2D = $FreezeController
+
 
 const TRIALS: = preload("res://script/trials.gd")
 const RUN_DIFFICULTY: = preload("res://script/run_difficulty.gd")
 var run_difficulty: RefCounted = RUN_DIFFICULTY.new()
 const SPEED_TRIAL_ENABLED: = true
-var trials: Node
 var _trial_pending: = ""
 const DAMAGE_FLASH: = preload("res://script/damage_flash.gd")
 var damage_flash: CanvasLayer
 const COMBAT_FEEDBACK: = preload("res://script/combat_feedback.gd")
-var combat_feedback: Node2D
 const COMBAT_LIGHTING: = preload("res://script/combat_lighting.gd")
-var combat_lighting: Node2D
 var burn_spread: Node
 const ENVIRONMENT_WEATHER: = preload("res://script/environment_weather.gd")
 var weather: Node
-const RUN_VARIETY: = preload("res://script/run_variety.gd")
-var variety: Node2D
 const INK_SURF := preload("res://script/ink_surf.gd")
 var ink_surf: Node2D
 const ENEMY_ATTACKS := preload("res://script/enemy_attack_field.gd")
 var enemy_attacks: Node2D
 const METEOR_SHOWER: = preload("res://script/meteor_shower.gd")
 var meteors: Node2D
-const POISON_TRAIL: = preload("res://script/poison_trail.gd")
-var poison_trail: Node2D
-const BANANA_FAN := preload("res://script/banana_fan.gd")
-const GHOST_DASH := preload("res://script/ghost_dash.gd")
-const BLOOD_VORTEX := preload("res://script/blood_vortex.gd")
-const DRAW_SLASH := preload("res://script/draw_slash.gd")
-const ICE_WAVE := preload("res://script/ice_wave.gd")
-const LIGHT_THORN := preload("res://script/light_thorn.gd")
-const BLACK_HOLE := preload("res://script/black_hole.gd")
-const BOMB := preload("res://script/bomb_controller.gd")
-const ARSENAL_COMBO := preload("res://script/arsenal_combo.gd")
-var banana_fan: Node2D
-var light_thorn: Node2D
-var ghost_dash: Node2D
-var turtle_school: Node2D
-var pocket_school: Node2D
-var dimension_lab: Node2D
-var blood_vortex: Node2D
-var draw_slash: Node2D
-var ice_wave: Node2D
-var black_hole: Node2D
-const RELIC_WEAPONS := preload("res://script/relic_weapons.gd")
-var relic_weapons: Node2D
-const ARCANE_WEAPONS := preload("res://script/arcane_weapons.gd")
-var arcane_weapons: Node2D
-const MELEE_WEAPONS := preload("res://script/melee_weapons.gd")
-var melee_weapons: Node2D
-const DRAGON_FISTS := preload("res://script/dragon_fists.gd")
-var dragon_fists: Node2D
-var skill_pairs: Node2D
 var star_chain: Node2D
-var bomb_controller: Node2D
-var arsenal_combo: Node2D
-const EQUIPMENT_COMBOS := preload("res://script/equipment_combos.gd")
 var growth_combo_active := false
 var _growth_xp_tenths := 0
 const BEAST_POWERS: = preload("res://script/beast_powers.gd")
-const LIGHTNING_FX: = preload("res://script/lightning_strike.gd")
-const LIGHTNING_RING: = preload("res://script/lightning_ring.gd")
-var lightning_ring: Node2D
 var beast_powers: Node2D
 var _blessing_pending: = -1
 
-var current_level: int = 1
 var diagnostic_mode: = "normal"
 
 
@@ -146,13 +97,7 @@ func _ready() -> void :
 	trials.name = "Trials"
 	add_child(trials)
 	trials.completed.connect(_on_trial_completed)
-	lightning_ring = LIGHTNING_RING.new()
-	lightning_ring.name = "LightningRing"
-	add_child(lightning_ring)
-	variety = RUN_VARIETY.new()
-	variety.name = "RunVariety"
-	add_child(variety)
-	player.dash_completed.connect(variety.on_dash_completed)
+	_create_weapon_support()
 	ink_surf = INK_SURF.new()
 	ink_surf.name = "InkSurf"
 	add_child(ink_surf)
@@ -162,58 +107,7 @@ func _ready() -> void :
 	meteors = METEOR_SHOWER.new()
 	meteors.name = "MeteorShower"
 	add_child(meteors)
-	poison_trail = POISON_TRAIL.new()
-	poison_trail.name = "PoisonTrail"
-	add_child(poison_trail)
-	banana_fan = BANANA_FAN.new()
-	banana_fan.name = "BananaFan"
-	add_child(banana_fan)
-	ghost_dash = GHOST_DASH.new()
-	ghost_dash.name = "GhostDash"
-	add_child(ghost_dash)
-	turtle_school = preload("res://script/turtle_school.gd").new()
-	add_child(turtle_school)
-	pocket_school = preload("res://script/pocket_school.gd").new()
-	add_child(pocket_school)
-	dimension_lab = preload("res://script/dimension_lab.gd").new()
-	dimension_lab.name = "DimensionLab"
-	add_child(dimension_lab)
-	blood_vortex = BLOOD_VORTEX.new()
-	blood_vortex.name = "BloodVortex"
-	add_child(blood_vortex)
-	draw_slash = DRAW_SLASH.new()
-	draw_slash.name = "DrawSlash"
-	add_child(draw_slash)
-	ice_wave = ICE_WAVE.new()
-	ice_wave.name = "IceWave"
-	add_child(ice_wave)
-	light_thorn = LIGHT_THORN.new()
-	light_thorn.name = "LightThorn"
-	add_child(light_thorn)
-	black_hole = BLACK_HOLE.new()
-	black_hole.name = "BlackHole"
-	add_child(black_hole)
-	arcane_weapons = ARCANE_WEAPONS.new()
-	arcane_weapons.name = "ArcaneWeapons"
-	add_child(arcane_weapons)
-	melee_weapons = MELEE_WEAPONS.new()
-	melee_weapons.name = "MeleeWeapons"
-	add_child(melee_weapons)
-	dragon_fists = DRAGON_FISTS.new()
-	dragon_fists.name = "DragonFists"
-	add_child(dragon_fists)
-	skill_pairs = preload("res://script/skill_pairs.gd").new()
-	skill_pairs.name = "SkillPairs"
-	add_child(skill_pairs)
-	relic_weapons = RELIC_WEAPONS.new()
-	relic_weapons.name = "RelicWeapons"
-	add_child(relic_weapons)
-	bomb_controller = BOMB.new()
-	bomb_controller.name = "BombController"
-	add_child(bomb_controller)
-	arsenal_combo = ARSENAL_COMBO.new()
-	arsenal_combo.name = "ArsenalCombo"
-	add_child(arsenal_combo)
+	_create_weapon_controllers()
 	star_chain = preload("res://script/star_chain.gd").new()
 	star_chain.name = "StarChain"
 	add_child(star_chain)
@@ -381,12 +275,6 @@ func clear_enemies() -> void :
 	for enemy in get_tree().get_nodes_in_group("EnemyGroup"):
 		if is_instance_valid(enemy):
 			enemy.queue_free()
-
-func show_lightning_strikes(targets: Array[Vector2], color: Color) -> Node2D:
-	var effect: = LIGHTNING_FX.new()
-	effect.setup(targets, color)
-	effect_container.add_child(effect)
-	return effect
 
 func _process(_delta: float) -> void :
 	pass

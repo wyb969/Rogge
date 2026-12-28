@@ -56,13 +56,11 @@ func _summon_wave() -> void :
 		return
 
 	var base_angle: = randf() * TAU
+	var container := get_parent().get_node_or_null("EffectContainer")
+	if container == null: container = self
 	for i in range(need):
 		var drone: Node2D = drone_scene.instantiate()
-		var container: = get_tree().get_first_node_in_group("effect_container")
-		if container:
-			container.add_child(drone)
-		else:
-			get_tree().current_scene.add_child(drone)
+		container.add_child(drone)
 		drone.setup(
 			player, 
 			get_damage(), 

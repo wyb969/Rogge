@@ -2050,14 +2050,8 @@ Skip · Face the Inner Demon,Skip · Face the Inner Demon,放弃本次试炼 · 
 Your demon takes a fresh draw of half your gear each time you retry.,Your demon takes a fresh draw of half your gear each time you retry.,每次再战，心魔都会重新抽取一半装备。
 装备已归还。,Your gear has been returned.,装备已归还。
 Your gear has been returned.,Your gear has been returned.,装备已归还。
-"心魔：你赢了。往后，还怕我吗？
-我：怕。可我会带着你走。","Demon: You've won. Do you still fear me?
-You: Yes. And I'll take you with me.","心魔：你赢了。往后，还怕我吗？
-我：怕。可我会带着你走。"
-"Demon: You've won. Do you still fear me?
-You: Yes. And I'll take you with me.","Demon: You've won. Do you still fear me?
-You: Yes. And I'll take you with me.","心魔：你赢了。往后，还怕我吗？
-我：怕。可我会带着你走。"
+你赢了，不吃电脑屏幕了这次,You win. I'm not eating my monitor this time.,你赢了，不吃电脑屏幕了这次
+You win. I'm not eating my monitor this time.,You win. I'm not eating my monitor this time.,你赢了，不吃电脑屏幕了这次
 "心魔：还要再来吗？
 我：嗯。这次，我先看清你。","Demon: Again?
 You: Yes. This time I'll look you in the eye.","心魔：还要再来吗？
@@ -2066,30 +2060,28 @@ You: Yes. This time I'll look you in the eye.","心魔：还要再来吗？
 You: Yes. This time I'll look you in the eye.","Demon: Again?
 You: Yes. This time I'll look you in the eye.","心魔：还要再来吗？
 我：嗯。这次，我先看清你。"
-"心魔会随机夺走一半装备，战斗结束后归还。
-冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
-同一招只能反击一次。心魔半血后会加速。
-每次再战都会重新抽取装备。","The demon takes half your gear at random and returns it after the fight.
-Dash through the demon or dodge a red attack with a dash to counter automatically.
-You can counter each move once. The demon speeds up at half HP.
-Each retry draws a new set of gear.","心魔会随机夺走一半装备，战斗结束后归还。
-冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
-同一招只能反击一次。心魔半血后会加速。
-每次再战都会重新抽取装备。"
-"The demon takes half your gear at random and returns it after the fight.
-Dash through the demon or dodge a red attack with a dash to counter automatically.
-You can counter each move once. The demon speeds up at half HP.
-Each retry draws a new set of gear.","The demon takes half your gear at random and returns it after the fight.
-Dash through the demon or dodge a red attack with a dash to counter automatically.
-You can counter each move once. The demon speeds up at half HP.
-Each retry draws a new set of gear.","心魔会随机夺走一半装备，战斗结束后归还。
-冲刺穿过心魔，或用冲刺避开红区攻击，都能自动反击。
-同一招只能反击一次。心魔半血后会加速。
-每次再战都会重新抽取装备。"
-心魔　拿走一半，你还剩什么？,"Demon   If I take half, what's left?",心魔　拿走一半，你还剩什么？
-"Demon   If I take half, what's left?","Demon   If I take half, what's left?",心魔　拿走一半，你还剩什么？
-我　下一步，还是我来选。,You   I still choose my next step.,我　下一步，还是我来选。
-You   I still choose my next step.,You   I still choose my next step.,我　下一步，还是我来选。
+"心魔会随机夺走一半装备，按原等级使用，效果不变。
+冲刺穿过心魔，或冲刺躲开它本体的红区招式，都能自动反击。
+每招只能反击一次。心魔半血后会加速。
+战斗结束后归还全部装备，每次再战都会重新抽取。","The demon takes half your gear at random and uses it at the same ranks with the same effects.
+Dash through the demon or dodge its own red warning zones with a dash to counter automatically.
+Each move can be countered once. The demon speeds up at half HP.
+All gear returns after battle. Each retry draws a fresh set.","心魔会随机夺走一半装备，按原等级使用，效果不变。
+冲刺穿过心魔，或冲刺躲开它本体的红区招式，都能自动反击。
+每招只能反击一次。心魔半血后会加速。
+战斗结束后归还全部装备，每次再战都会重新抽取。"
+"The demon takes half your gear at random and uses it at the same ranks with the same effects.
+Dash through the demon or dodge its own red warning zones with a dash to counter automatically.
+Each move can be countered once. The demon speeds up at half HP.
+All gear returns after battle. Each retry draws a fresh set.","The demon takes half your gear at random and uses it at the same ranks with the same effects.
+Dash through the demon or dodge its own red warning zones with a dash to counter automatically.
+Each move can be countered once. The demon speeds up at half HP.
+All gear returns after battle. Each retry draws a fresh set.","心魔会随机夺走一半装备，按原等级使用，效果不变。
+冲刺穿过心魔，或冲刺躲开它本体的红区招式，都能自动反击。
+每招只能反击一次。心魔半血后会加速。
+战斗结束后归还全部装备，每次再战都会重新抽取。"
+拿走一半我们也不是五五开,Half your gear. Still not fifty-fifty.,拿走一半我们也不是五五开
+Half your gear. Still not fifty-fifty.,Half your gear. Still not fifty-fifty.,拿走一半我们也不是五五开
 夺走 %d 件 · 随机一半，单数向上取整,"%d taken · random half, rounded up",夺走 %d 件 · 随机一半，单数向上取整
 "%d taken · random half, rounded up","%d taken · random half, rounded up",夺走 %d 件 · 随机一半，单数向上取整
 没有可夺走的装备,No gear to take,没有可夺走的装备

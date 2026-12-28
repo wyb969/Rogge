@@ -84,29 +84,10 @@ region_rect = Rect2(430.937, 1105.46, 1328.82, 728.35)
 position = Vector2(720, -43.478)
 scale = Vector2(20, 21.7391)
 
-[node name="MuzzleFlash" type="CPUParticles2D" parent="Sprite2D" unique_id=837678709]
+[node name="MuzzleFlash" type="Sprite2D" parent="Sprite2D" unique_id=837678709]
+visible = false
 position = Vector2(800, -43.4779)
-emitting = false
-amount = 1
 texture = ExtResource("4")
-lifetime = 0.06
-one_shot = true
-gravity = Vector2(0, 0)
-scale_amount_min = 0.01
-scale_amount_max = 0.01
-
-[node name="BulletShell" type="CPUParticles2D" parent="Sprite2D" unique_id=1533599823]
-scale = Vector2(20, 21.7391)
-emitting = false
-amount = 2
-lifetime = 0.6
-one_shot = true
-direction = Vector2(0, -1)
-initial_velocity_min = 125.37
-initial_velocity_max = 200.0
-scale_amount_min = 2.0
-scale_amount_max = 6.0
-color = Color(0.421023, 0.661914, 0.8759, 1)
 
 [node name="CoolDownTimer" type="Timer" parent="." unique_id=1708898903]
 wait_time = 0.064

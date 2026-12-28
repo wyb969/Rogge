@@ -27,10 +27,46 @@ var _popup_lanes := PackedInt32Array()
 var _popup_index := 0
 var _crit_audio := AudioStreamPlayer.new()
 var _last_crit := -1000
-var shards: Array[Dictionary] = []
+# Each color describes one line (as in the weather renderer). Cache the
+# direction and width at birth. The render loop never allocates a node or
+# submits an individual draw command for a shard.
+class Lines:
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	var count := 0
+	var used := 0
+	var width: float
+
+	func _init(pixels: float) -> void:
+		width = pixels
+
+	func begin() -> void:
+		used = 0
+		if count == colors.size(): return
+		points.resize(2*count)
+		colors.resize(count)
+
+class Shard:
+	var p: Vector2
+	var v: Vector2
+	var axis: Vector2
+	var left: float
+	var life: float
+	var color: Color
+	var size: float
+	var spark: bool
+	var ballistic: bool
+	var batch: Lines
+
+var _thin := Lines.new(1.0)
+var _thick := Lines.new(2.0)
+var _chunks := Lines.new(4.0)
+var _tips := Lines.new(2.0)
+var _lines: Array[Lines] = [_thin, _thick, _chunks, _tips]
+var shards: Array[Shard] = []
 var rings: Array[Dictionary] = []
 var ghosts: Array[Dictionary] = []
-var _free_shards: Array[Dictionary] = []
+var _free_shards: Array[Shard] = []
 var _free_rings: Array[Dictionary] = []
 var _free_ghosts: Array[Dictionary] = []
 var suppressed: = 0
@@ -86,7 +122,7 @@ func _ready() -> void :
 	_crit_audio.volume_db = -10
 	add_child(_crit_audio)
 	for _i in MAX_SHARDS:
-		_free_shards.append({"p": Vector2.ZERO, "v": Vector2.ZERO, "left": 0.0, "life": 0.0, "color": Color.WHITE, "size": 0.0, "spark": false})
+		_free_shards.append(Shard.new())
 	for _i in MAX_RINGS:
 		_free_rings.append({"p": Vector2.ZERO, "color": Color.WHITE, "radius": 0.0, "life": 0.0, "left": 0.0, "kind": Pulse.RING})
 	for _i in MAX_GHOSTS:
@@ -109,6 +145,11 @@ func reset() -> void :
 	if death_stains != null: death_stains.reset()
 	defeats.reset()
 	while not shards.is_empty(): _free_shards.append(shards.pop_back())
+	for lines in _lines:
+		lines.count = 0
+		lines.used = 0
+	_had_draw = false
+	_had_ghosts = false
 	while not rings.is_empty(): _free_rings.append(rings.pop_back())
 	while not ghosts.is_empty():
 		var ghost_image: Dictionary = ghosts.pop_back()
@@ -158,14 +199,38 @@ func _burst(at: Vector2, direction: Vector2, tint: Color, count: int, speed: flo
 			angle = aim + _rng.randf_range(-0.9, 0.9) if not radial else _rng.randf() * TAU
 		var axis := Vector2.from_angle(angle)
 		var duration: = _rng.randf_range(0.12, 0.24)
-		var shard: Dictionary = _free_shards.pop_back()
+		var shard: Shard = _free_shards.pop_back()
 		shard.spark = spark
+		shard.ballistic = false
+		shard.axis = axis
 		shard.p = center + axis * 10.0 if spark else center
 		shard.v = axis * _rng.randf_range(speed * (0.68 if spark else 0.4), speed)
 		shard.left = duration
 		shard.life = duration
 		shard.color = tint
 		shard.size = _rng.randf_range(1.0, 2.0)
+		shard.batch = _thin if shard.size < 1.5 else _thick
+		shard.batch.count += 1
+		if spark: _tips.count += 1
+		shards.append(shard)
+
+# The two scripted defeat volleys keep their gravity and slow-motion timing.
+# They share the 128-slot cap but do not compete for normal hit tokens.
+func defeat_burst(at: Vector2, amount: int, tint: Color) -> void:
+	if not is_processing(): return
+	var center := to_local(at)
+	for i in mini(amount, _free_shards.size()):
+		var shard: Shard = _free_shards.pop_back()
+		shard.ballistic = true
+		shard.spark = false
+		shard.p = center
+		shard.v = Vector2.from_angle(_rng.randf()*TAU)*_rng.randf_range(120,320)
+		shard.life = 0.55
+		shard.left = shard.life
+		shard.size = _rng.randf_range(3.0,7.0)
+		shard.color = tint
+		shard.batch = _chunks
+		_chunks.count += 1
 		shards.append(shard)
 
 func _ring(at: Vector2, tint: Color, radius: float, life: float, kind := Pulse.RING) -> void :
@@ -283,23 +348,33 @@ func _process(_delta: float) -> void :
 		_camera_motion.tick(dt, get_tree().paused, SettingsStore.camera_shake)
 		var vibration: = Vector2(sin(_clock * 91), sin(_clock * 117 + 1.8)) * _shake
 		_camera.offset = _origin + (vibration + _kick).limit_length(6) * SettingsStore.camera_shake
+	var drag := exp(-dt*8)
+	var scaled := 0.0 if get_tree().paused else minf(_delta,0.05)
 	var i: = shards.size() - 1
 	while i >= 0:
 		var shard: = shards[i]
-		shard.left -= dt
-		shard.p += shard.v * dt
-		shard.v *= exp( - dt * 8)
+		if shard.ballistic:
+			shard.v.y += 420.0 * scaled
+			shard.p += shard.v * scaled
+			shard.left -= scaled
+		else:
+			shard.left -= dt
+			shard.p += shard.v * dt
+			shard.v *= drag
 		if shard.left <= 0:
+			shard.batch.count -= 1
+			if shard.spark: _tips.count -= 1
 			_free_shards.append(shard)
 			shards[i] = shards.back()
 			shards.pop_back()
 		i -= 1
 	_tick_small_pool(rings, _free_rings, dt)
 	_tick_small_pool(ghosts, _free_ghosts, dt, true)
-	if not shards.is_empty() or not rings.is_empty() or not ghosts.is_empty() or _had_draw:
-		queue_redraw()
-		_ghost_layer.queue_redraw()
-	_had_draw = not shards.is_empty() or not rings.is_empty() or not ghosts.is_empty()
+	var drawing := not shards.is_empty() or not rings.is_empty()
+	if drawing or _had_draw: queue_redraw()
+	_had_draw = drawing
+	if not ghosts.is_empty() or _had_ghosts: _ghost_layer.queue_redraw()
+	_had_ghosts = not ghosts.is_empty()
 
 func _tick_small_pool(active: Array[Dictionary], idle: Array[Dictionary], dt: float, clear_texture: bool = false) -> void :
 	var i: = active.size() - 1
@@ -314,6 +389,7 @@ func _tick_small_pool(active: Array[Dictionary], idle: Array[Dictionary], dt: fl
 		i -= 1
 
 var _had_draw: = false
+var _had_ghosts := false
 func _draw_ghosts(canvas: Node2D) -> void:
 	for ghost_image in ghosts:
 		var texture: Texture2D = ghost_image.texture
@@ -330,18 +406,39 @@ func _draw() -> void :
 			draw_arc(ring.p, radius, 0, TAU, 24, color, 1.2, false)
 		else:
 			_draw_accent(ring.p, radius, color, ring.kind == Pulse.ELITE)
+	if shards.is_empty(): return
+	for lines in _lines: lines.begin()
+	var tips := _tips.points
+	var whites := _tips.colors
+	var tip := 0
 	for shard in shards:
-		var color: Color = shard.color
+		var color := shard.color
 		color.a *= clampf(shard.left / shard.life * 1.5, 0, 1)
-		var axis: Vector2 = shard.v.normalized()
+		var a: Vector2
+		var b: Vector2
 		if shard.spark:
-			# Bright square tip and a short tapering trail snapped to world pixels.
-			var head: Vector2 = shard.p.round()
-			var tail: Vector2 = head - axis * (1.0 + 4.0 * shard.size * color.a)
-			draw_line(tail.round(), head, color, roundf(shard.size), false)
-			draw_rect(Rect2(head - Vector2.ONE, Vector2(2, 2)), Color(GamePalette.HIT_FLASH_WHITE, color.a))
+			b = shard.p.round()
+			a = (b - shard.axis * (1.0 + 4.0 * shard.size * color.a)).round()
+			tips[2*tip] = b - Vector2.RIGHT
+			tips[2*tip+1] = b + Vector2.RIGHT
+			whites[tip] = Color(GamePalette.HIT_FLASH_WHITE,color.a)
+			tip += 1
+		elif shard.ballistic:
+			var half := Vector2.RIGHT * (shard.size * 0.5)
+			a = shard.p - half
+			b = shard.p + half
 		else:
-			draw_line(shard.p, shard.p - axis * shard.size * 2.2, color, shard.size, false)
+			a = shard.p
+			b = a - shard.axis*shard.size*2.2
+		var batch := shard.batch
+		var n := batch.used
+		batch.points[2*n] = a
+		batch.points[2*n+1] = b
+		batch.colors[n] = color
+		batch.used = n+1
+	_tips.used = tip
+	for lines in _lines:
+		if lines.used > 0: draw_multiline_colors(lines.points,lines.colors,lines.width,false)
 
 func _draw_accent(center: Vector2, radius: float, color: Color, elite: bool) -> void:
 	# Open corners leave room for the silhouette and for nearby attack warnings.

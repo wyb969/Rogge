@@ -94,7 +94,7 @@ func clear_combat_effects() -> void:
 	queue_redraw()
 
 func _live(actor) -> bool:
-	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_in_group("EnemyGroup") and actor.has_method("apply_hit") and (not actor.has_method("vulnerable") or actor.vulnerable())
+	return is_instance_valid(actor) and CombatTargets.accepts(actor, game) and actor.has_method("apply_hit") and (not actor.has_method("vulnerable") or actor.vulnerable())
 
 func _nearest(at: Vector2, reach: float, excluded := {}) -> Node2D:
 	return CombatTargets.nearest_hittable(at, reach * reach, game, excluded)

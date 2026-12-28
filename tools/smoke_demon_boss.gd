@@ -60,22 +60,36 @@ func _run() -> void:
 
 func _cards() -> void:
 	var move_script = load("res://inner_demon/mirror_move.gd")
-	var defs: Dictionary = game.equipment_panel.EQUIP_DEFS
 	var origin := Vector2(162,-193)
-	for id in defs:
-		var first = move_script.new({"id":id,"level":1},defs)
-		var high = move_script.new({"id":id,"level":7},defs)
-		var target: Vector2 = origin+Vector2.RIGHT*high.preferred_distance()
-		high.lock(origin,target)
-		check(high.icon != null and high.icon.resource_path==defs[id].icon,"matching icon: "+id)
-		check(high.damage_scale>first.damage_scale and high.windup>=0.5,"rank and dodge window: "+id)
-		check(high.contains(target) and not high.contains(target+Vector2(400,450)),"warning geometry: "+id)
-		if id=="circle_up": check(not high.contains(origin),"book ring has a safe center")
-		if id=="drone_up":
-			first.lock(origin,target)
-			check(first.starts.size()==1 and high.starts.size()==3,"drone count")
-		if id=="shield_up": check(high.guard>first.guard and high.guard<1,"partial jade guard")
-		if id=="regen_up": check(high.heal>0 and high.heal<0.03,"bounded healing")
+	for dash in [false,true]:
+		var move = move_script.new(dash)
+		var target: Vector2 = origin + Vector2.RIGHT * move.preferred_distance()
+		move.lock(origin,target)
+		check(move.windup>=0.5 and move.contains(target),"readable warning contains target")
+		check(not move.contains(origin+Vector2.LEFT*4) and not move.contains(target+Vector2.DOWN*105),"escape the warning")
+		if dash:
+			move.lock(origin,target,182.0)
+			check(move.end==origin+Vector2.RIGHT*182 and not move.contains(move.end+Vector2.RIGHT),"dash range matches equipment")
+	var b: Node = spawn([{"id":"speed_up","level":9},{"id":"regen_up","level":5},{"id":"pickup_up","level":1},{"id":"lifesteal_up","level":3},{"id":"critical_glasses","level":3}])
+	var caster: Node = b.arsenal.player
+	check(caster.SPEED>caster.initial_speed and caster.dash_base_cooldown()<caster.DASH_COOLDOWN,"speed awakening")
+	check(caster.growth_move_multiplier>1 and caster.growth_heal_multiplier>1,"stolen growth set")
+	b.boss_current_health *= 0.5
+	var hp: float = b.boss_current_health
+	b.arsenal._physics_process(caster.regen_interval()+0.01)
+	check(is_equal_approx(b.boss_current_health-hp,caster.effective_heal_amount(caster.regen_amount())),"regen heals the real boss")
+	hp = b.boss_current_health
+	p.full_heal()
+	p.hurt_lock = 0.0
+	var before: float = p.player_health
+	p.global_position = b.global_position + Vector2.RIGHT*40
+	b._lock()
+	b._release()
+	check(before-p.player_health > roundf(b._base_damage), "stolen glasses apply to a real melee hit")
+	check(b.boss_current_health>hp,"lifesteal heals the real boss")
+	p.full_heal()
+	b.close_arena()
+	b.queue_free()
 
 func _fight() -> void:
 	var cards := [{"id":"gun_up","level":3},{"id":"ghost_dash","level":4},{"id":"bomb","level":2},{"id":"shield_up","level":6}]
@@ -83,7 +97,9 @@ func _fight() -> void:
 		p.set_hero(index)
 		var b: Node = spawn(cards)
 		check(b.mirror.sprite_frames==p.animated_sprite_2d.sprite_frames and b.mirror.scale.is_equal_approx(p._visual_base_scale),"hero %d silhouette"%index)
-		check(b.moves.size()==4 and b.move.id=="gun_up" and b.move.rank==3,"stolen card order")
+		check(b.cards==cards and b.arsenal.gun_weapon.level==3 and b.arsenal.ghost_dash.level==4,"stolen weapons retain rank")
+		check(b.arsenal.bomb_controller.level==2 and b.arsenal.player.shield_level==6,"passive and active equipment")
+		check(b.arsenal.target.is_in_group("mirror_target") and not b.arsenal.target.is_in_group("EnemyGroup"),"independent target")
 		check(not game.weather._caption.visible and b.health_bar.is_visible_in_tree(),"visible health HUD")
 		var hp: float = b.health_max_value
 		b.apply_difficulty_health(1.5)
@@ -102,10 +118,10 @@ func _fight() -> void:
 		for i in 120:
 			b._physics_process(1.0/60)
 			if b.state==b.State.LOCK: break
-		check(b.move.id=="ghost_dash" and b.state==b.State.LOCK,"rotates into stolen dash")
+		check(b.move.shape==b.MOVE.Shape.DASH and b.state==b.State.LOCK,"rotates into stolen dash")
 		p.hurt_lock = 0.0
 		for i in 55: b._physics_process(1.0/60)
-		check(p.player_health<life and b.global_position.is_equal_approx(b.move.ends[0]),"dash lands on promised endpoint")
+		check(p.player_health<life and b.global_position.is_equal_approx(b.move.end),"dash lands on promised endpoint")
 		check(b._trails.size()<=b.TRAIL_COUNT,"trail cap")
 		p.full_heal()
 		b._lock()
@@ -121,6 +137,7 @@ func _fight() -> void:
 			b._fit()
 			check(root.get_visible_rect().encloses(b.health_bar.get_global_rect()),"portrait and landscape HP")
 		b.close_arena()
+		check(p.mirror_status==null and get_nodes_in_group("mirror_target").is_empty(),"retire mirror statuses")
 		check(not b.vulnerable() and not b._overlay.visible and not b.is_in_group("EnemyGroup"),"no remaining target or HUD")
 		b.queue_free()
 		await process_frame

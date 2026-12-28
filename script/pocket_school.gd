@@ -49,12 +49,16 @@ func cast(id: String) -> bool:
 			var small: bool=target.get("pocket_small_left")!=null and target.pocket_small_left>0
 			var big: bool=small and game.equipment_panel.pocket_active
 			if target.has_method("pocket_launch") and target.pocket_launch(big):
-				var sprite: Sprite2D=target.sprite_2d
-				var frame_size:=sprite.texture.get_size()/Vector2(sprite.hframes,sprite.vframes)
+				var sprite: Node2D=target.sprite_2d
 				var ball:=_roller("body",target.global_position,dir,24 if big else 11,s.damage,s.range*(1.45 if big else (1.18 if small else 1)),maxi(6,s.count) if big else int(s.count))
 				ball.actor=target
-				ball.texture=sprite.texture
-				ball.frame=Rect2(Vector2(sprite.frame_coords)*frame_size,frame_size)
+				if sprite is AnimatedSprite2D:
+					ball.texture=sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame)
+					ball.frame=Rect2(Vector2.ZERO,ball.texture.get_size())
+				else:
+					var frame_size: Vector2=sprite.texture.get_size()/Vector2(sprite.hframes,sprite.vframes)
+					ball.texture=sprite.texture
+					ball.frame=Rect2(Vector2(sprite.frame_coords)*frame_size,frame_size)
 				ball.super_ball=big
 				if big: _enlarge(at,ball.at)
 				ball.seen[target.get_instance_id()]=true
@@ -110,7 +114,10 @@ func advance(dt: float) -> void:
 		var step:=minf(ball.left,dt*(395 if ball.kind=="body" else 270))
 		ball.left-=step
 		ball.at=from+ball.dir*step
-		if live(ball.actor):
+		if is_instance_valid(ball.actor) and ball.actor.has_method("pocket_roll"):
+			if ball.actor.pocket_roll(ball.dir*step): ball.left=0
+			ball.at=ball.actor.global_position
+		elif live(ball.actor):
 			var obstacle = ball.actor.move_and_collide(ball.dir*step)
 			ball.at=ball.actor.global_position
 			if obstacle: ball.left=0

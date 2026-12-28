@@ -35,11 +35,24 @@ func _run() -> void:
 	warm.prepare(main.game)
 	main.main_ui.add_child(warm)
 	expect(warm.texture==ART.BODY and warm.z_index<0,"warm-up is under the menu")
-	for i in 16: await process_frame
+	var textures := {}
+	var stain_frames := 0
+	for i in 16:
+		if is_instance_valid(warm) and not warm.is_queued_for_deletion():
+			if warm._gun.texture: textures[warm._gun.texture] = true
+			if warm._ink.visible:
+				stain_frames += 1
+				var ink: MultiMeshInstance2D = main.game.combat_feedback.death_stains
+				expect(warm._ink.material == ink.material and warm._ink.texture == ink.texture,"warm real ink shader and atlas")
+				expect(warm._ink.multimesh != ink.multimesh and ink.emitted == 0,"isolated instance, no combat stain")
+		await process_frame
+	expect(stain_frames == 1 and textures.size() == 3,"stagger ink and gun warm-up")
+	expect(WARM.GUN_SAMPLES[6].get_width() <= 256,"bounded flash texture")
 	expect(not is_instance_valid(warm),"menu warm-up retires")
 	expect(ART.BODY.get_width()==int(ART.CELL.x)*ART.COLS and ART.BODY.get_height()>=2*int(ART.CELL.y)*ceili(6.0*ART.RATE/ART.COLS),"all coil frames packed")
 	await main._launch_run(&"minefield")
 	var game: Node = main.game
+	await _check_sparks(game.combat_feedback)
 	game.spawner.timer.stop()
 	game.spawner.get_node("Elite").stop()
 	game.spawner.set_process(false)
@@ -99,3 +112,27 @@ func _run() -> void:
 	if failures.is_empty(): print("WEB HITCHES OK ",checks," checks")
 	for item in failures: push_error(item)
 	quit(0 if failures.is_empty() else 1)
+
+func _check_sparks(fx: Node) -> void:
+	var children := fx.get_child_count()
+	fx.start()
+	fx.defeat_burst(Vector2.ZERO,28,Color.RED)
+	fx._burst(Vector2.ZERO,Vector2.RIGHT,Color.GOLD,96,182.0,true)
+	fx._burst(Vector2.ZERO,Vector2.UP,Color.GRAY,16,100.0)
+	expect(fx.shards.size()==128 and fx._free_shards.is_empty(),"mixed sparks capped at 128")
+	# Freeze the clock so build-server load cannot age the sparks mid-test.
+	fx.set_process(false)
+	fx.queue_redraw()
+	for i in 2: await process_frame
+	expect(fx._lines.size()==4 and fx._tips.used==96 and fx._chunks.used==28,"four batches including white tips and defeat pieces")
+	expect(fx._thin.used+fx._thick.used==100,"all streaks accounted for")
+	for batch in fx._lines:
+		expect(batch.count==batch.used and batch.colors.size()==batch.count and batch.points.size()==2*batch.count,"no spare lines submitted")
+	for i in 15:
+		fx._stamp = Time.get_ticks_msec()-50
+		fx._process(0.05)
+	expect(fx.shards.is_empty() and fx._free_shards.size()==128,"sparks and chunks return to pool")
+	fx.start()
+	fx.hit(Vector2.ZERO,Vector2.UP)
+	expect(fx._chunks.count==0 and fx._tips.count==3 and fx.get_child_count()==children,"reset keeps slots reusable without stale particles")
+	fx.start()

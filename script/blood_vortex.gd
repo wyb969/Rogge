@@ -56,7 +56,7 @@ func _ready() -> void:
 	_normal_funnel = _funnel_shape(1.0)
 	_large_funnel = _funnel_shape(COMBOS.CRIMSON_SIZE)
 	_query.shape = _normal_funnel
-	_query.collision_mask = 8
+	_query.collision_mask = CombatTargets.target_mask(game, 8)
 	reset()
 
 # The axial profile matches the drawn helix, with an eight-pixel cap at either end.
@@ -103,7 +103,7 @@ func cast() -> bool:
 	if level == 0 or _active or not game.variety._battle_active(): return false
 	var stats := COMBOS.combat_stats("blood_vortex", _stats, game.equipment_panel.crimson_active)
 	var origin: Vector2 = game.player.global_position
-	var target := CombatTargets.nearest(origin, float(stats.range) ** 2)
+	var target := CombatTargets.nearest_for(game, origin, float(stats.range) ** 2)
 	if not is_instance_valid(target) or not game.is_ancestor_of(target): return false
 	_heading = origin.direction_to(target.global_position)
 	if _heading.is_zero_approx(): _heading = game.player.last_move_direction.normalized()
@@ -135,7 +135,7 @@ func _contacts() -> Dictionary:
 		var hits := world.intersect_shape(_query, PAGE_SIZE)
 		for hit in hits:
 			var actor: Node2D = hit.collider
-			if actor.is_in_group("EnemyGroup") and not actor.is_queued_for_deletion() and game.is_ancestor_of(actor) and actor.has_method("apply_hit"):
+			if CombatTargets.accepts(actor, game) and game.is_ancestor_of(actor) and actor.has_method("apply_hit"):
 				if not actor.has_method("vulnerable") or actor.vulnerable():
 					result[actor.get_instance_id()] = actor
 		if hits.size() < PAGE_SIZE: break
@@ -185,7 +185,7 @@ func _strike(inside: Dictionary, final: bool) -> void:
 	var index := 0
 	var offset := (_next_beat * CROWD_FEEDBACK) % maxi(1, count)
 	for actor in inside.values():
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+		if not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 		var direction := global_position.direction_to(actor.global_position)
 		if direction.is_zero_approx(): direction = _heading
 		# Sample overlapping cosmetic feedback, never damage, procs or launch.
@@ -194,7 +194,7 @@ func _strike(inside: Dictionary, final: bool) -> void:
 		actor.apply_hit({"hitstop": false, "quiet_crowd_feedback": quiet, "damage": _damage * (FINISH_MULTIPLIER if final else 1.0),
 			"direction": direction, "from_status": not final, "source": self})
 		if generation != _generation: return
-		if final and is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_in_group("EnemyGroup") and not actor.is_in_group("trial_enemy") and actor.has_method("apply_terrain_impulse"):
+		if final and is_instance_valid(actor) and CombatTargets.accepts(actor, game) and not actor.is_in_group("trial_enemy") and actor.has_method("apply_terrain_impulse"):
 			actor.apply_terrain_impulse(direction * 385.0)
 
 func _physics_process(delta: float) -> void:

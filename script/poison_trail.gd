@@ -154,12 +154,12 @@ func _scan(elapsed: float) -> void :
 
 			actor.apply_hit({"damage": stats.dps, "direction": Vector2.ZERO, "effect": "poison_trail", "from_status": true, "source": self})
 			damage_ticks += 1
-			if not actor.is_in_group("EnemyGroup") or actor.is_queued_for_deletion(): break
+			if not CombatTargets.accepts(actor, game): break
 	_remove_ids.clear()
 	for id in _exposed:
 		var entry: Dictionary = _exposed[id]
 		var actor: Object = entry.actor.get_ref()
-		if not entry.inside or not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"):
+		if not entry.inside or not is_instance_valid(actor) or not CombatTargets.accepts(actor, game):
 			_clear_actor(entry)
 			_remove_ids.append(id)
 	for id in _remove_ids: _exposed.erase(id)

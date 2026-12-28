@@ -390,15 +390,19 @@ func _sync_outline_frame_uv() -> void :
 	mat.set_shader_parameter("frame_uv_rect", Vector4(float(col) * fw, float(row) * fh, fw, fh))
 
 func play_hit_feedback(hit_dir: Vector2, impact: bool = true, hitstop: bool = true) -> void :
-	if impact and poses: poses.hurt_left = 0.18
-	var feedback: = preload("res://script/combat_feedback.gd").find(self)
-	if feedback != null: feedback.hit(global_position, hit_dir, true)
-	var now: = Time.get_ticks_msec()
+	# Status ticks and absorbed hits already own their damage numbers. Avoid
+	# rebuilding the squash tween and two bursts for every laser/poison tick.
+	if not impact: return
+	if poses: poses.hurt_left = 0.18
+	var feedback := preload("res://script/combat_feedback.gd").find(self)
+	var now := Time.get_ticks_msec()
 	if now - _last_particle_msec >= 80:
 		_last_particle_msec = now
-		_spawn_hit_particles(hit_dir)
-	_play_hit_deform(hit_dir)
-	if impact and feedback != null:
+		if feedback != null:
+			feedback.hit(global_position,hit_dir,true)
+			feedback.spray(global_position,-hit_dir,Color(1,0.95,0.75),14,220)
+		_play_hit_deform(hit_dir)
+	if feedback != null:
 		feedback.impact_feedback.pulse(self,sprite_2d,false,false)
 		if hitstop: _request_hitstop(0.42,0.022)
 
@@ -440,31 +444,6 @@ func _request_hitstop(_scale: float, _duration_real: float) -> void :
 
 	var feedback := preload("res://script/combat_feedback.gd").find(self)
 	if feedback != null: feedback.impact_feedback.request_stop()
-
-func _spawn_hit_particles(hit_dir: Vector2) -> void :
-	var feedback: = preload("res://script/combat_feedback.gd").find(self)
-	if feedback != null:
-		feedback.spray(global_position, - hit_dir, Color(1, 0.95, 0.75), 14, 220)
-		return
-	var particles: = CPUParticles2D.new()
-	particles.one_shot = true
-	particles.explosiveness = 0.95
-	particles.amount = 14
-	particles.lifetime = 0.28
-	particles.emitting = false
-	particles.direction = - hit_dir
-	particles.spread = 55.0
-	particles.initial_velocity_min = 90.0
-	particles.initial_velocity_max = 220.0
-	particles.gravity = Vector2(0, 280)
-	particles.scale_amount_min = 2.0
-	particles.scale_amount_max = 4.5
-	particles.color = Color(1.0, 0.95, 0.75, 1.0)
-	particles.z_index = 20
-	particles.global_position = global_position
-	_add_to_effect_container(particles)
-	particles.emitting = true
-	particles.finished.connect(particles.queue_free)
 
 func start_defeat_sequence() -> void :
 	if is_dying:
@@ -521,32 +500,8 @@ func _play_defeat_deform() -> void :
 	hurt_tween.tween_property(sprite_2d, "scale", base_sprite_scale * 0.15, 0.3)
 
 func _spawn_death_burst(amount: int, color: Color) -> void :
-	var particles: = CPUParticles2D.new()
-	particles.one_shot = true
-	particles.explosiveness = 1.0
-	particles.amount = amount
-	particles.lifetime = 0.55
-	particles.emitting = false
-	particles.direction = Vector2(0, -1)
-	particles.spread = 180.0
-	particles.initial_velocity_min = 120.0
-	particles.initial_velocity_max = 320.0
-	particles.gravity = Vector2(0, 420)
-	particles.scale_amount_min = 3.0
-	particles.scale_amount_max = 7.0
-	particles.color = color
-	particles.z_index = 25
-	particles.global_position = global_position
-	_add_to_effect_container(particles)
-	particles.emitting = true
-	particles.finished.connect(particles.queue_free)
-
-func _add_to_effect_container(node: Node) -> void :
-	var container: = get_tree().get_first_node_in_group("effect_container")
-	if container != null:
-		container.add_child(node)
-	else:
-		get_tree().current_scene.add_child(node)
+	var feedback := preload("res://script/combat_feedback.gd").find(self)
+	if feedback != null: feedback.defeat_burst(global_position,amount,color)
 
 func catch_blood_vortex(source: Node2D) -> bool:
 	if is_dying or is_control_immune() or is_in_group("trial_enemy"): return false

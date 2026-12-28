@@ -24,6 +24,8 @@ var _light_owner: Node
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var laser_line: Line2D = $LaserLine
+@onready var _run: Node = get_parent().get_parent()
+@onready var _mirror := _run != null and _run.has_meta(&"mirror_target")
 
 func setup(p: Node2D, dmg: float, cd: float, lifetime: float, angle: float) -> void :
 	player = p
@@ -31,6 +33,7 @@ func setup(p: Node2D, dmg: float, cd: float, lifetime: float, angle: float) -> v
 	fire_cd = cd
 	life_left = lifetime
 	orbit_angle = angle
+	if _mirror: global_position = p.global_position
 	fire_timer = randf_range(0.05, cd * 0.35)
 
 	rotation = 0.0
@@ -41,8 +44,9 @@ func setup(p: Node2D, dmg: float, cd: float, lifetime: float, angle: float) -> v
 		AudioManager.play_drone_spawn()
 
 func _ready() -> void :
-	_light_owner = preload("res://script/combat_lighting.gd").find(self)
-	if _light_owner != null: _light_owner.register_drone(self)
+	if not _mirror:
+		_light_owner = preload("res://script/combat_lighting.gd").find(self)
+		if _light_owner != null: _light_owner.register_drone(self)
 	if laser_line == null:
 		laser_line = Line2D.new()
 		laser_line.name = "LaserLine"
@@ -131,7 +135,7 @@ func _update_laser(delta: float) -> void :
 func _apply_laser_hit(first_tick := false) -> void :
 	if laser_target == null or not is_instance_valid(laser_target):
 		return
-	if not laser_target.is_in_group("EnemyGroup"):
+	if not CombatTargets.accepts(laser_target, _run):
 		return
 	var dir: = (laser_target.global_position - global_position).normalized()
 	if laser_target.has_method("apply_hit"):
@@ -140,6 +144,7 @@ func _apply_laser_hit(first_tick := false) -> void :
 			"direction": dir, 
 			"effect": "drone_laser",
 			"first_laser_tick": first_tick,
+			"hitstop": first_tick,
 			"source": self
 		})
 
@@ -152,7 +157,8 @@ func _draw_laser_to(target_pos: Vector2) -> void :
 
 	var pulse: = 0.5 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.025))
 	laser_line.width = laser_width * 0.65
-	laser_line.default_color = Color(0.72, 0.94, 1.0, 0.8 + 0.15 * pulse)
+	var color := Color(1, 0.48, 0.45) if _mirror else Color(0.72, 0.94, 1.0)
+	laser_line.default_color = Color(color, 0.8 + 0.15 * pulse)
 
 func _clear_laser() -> void :
 	laser_time_left = 0.0
@@ -162,7 +168,7 @@ func _clear_laser() -> void :
 		laser_line.visible = false
 
 func _nearest_enemy_in_range() -> Node2D:
-	return CombatTargets.nearest(global_position, laser_range * laser_range + 0.0001)
+	return CombatTargets.nearest_for(_run, global_position, laser_range * laser_range + 0.0001)
 
 func _fade_and_free() -> void :
 	if _despawning:

@@ -77,7 +77,7 @@ func _physics_process(dt: float) -> void:
 	_had_visible_fx = visible_fx
 
 func live(actor) -> bool:
-	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_in_group("EnemyGroup") and (not actor.has_method("vulnerable") or actor.vulnerable())
+	return is_instance_valid(actor) and CombatTargets.accepts(actor, game) and (not actor.has_method("vulnerable") or actor.vulnerable())
 
 func closest(origin: Vector2, reach: float, prefer_small := false) -> Node2D:
 	if not prefer_small: return CombatTargets.nearest_hittable(origin, reach * reach, game)

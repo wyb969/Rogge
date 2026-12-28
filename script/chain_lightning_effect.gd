@@ -65,7 +65,7 @@ func _jump() -> void :
 	_current = next
 	_remaining -= 1
 	if next.has_method("apply_hit"):
-		next.apply_hit({"damage": _damage, "direction": (to - from).normalized(), "effect": "lightning", "source": self})
+		next.apply_hit({"damage": _damage, "direction": (to - from).normalized(), "effect": "lightning", "hitstop": false, "source": self})
 	if _remaining == 0: _tail_left = jump_delay + line_lifetime
 
 func _process(delta: float) -> void :

@@ -72,7 +72,7 @@ func clear_combat_effects() -> void:
 func cast() -> bool:
 	if level <= 0 or not game.variety._battle_active() or _left > 0.0: return false
 	var origin: Vector2 = game.player.global_position
-	var target: Node2D = CombatTargets.nearest(origin, CAST_RANGE * CAST_RANGE)
+	var target: Node2D = CombatTargets.nearest_for(game, origin, CAST_RANGE * CAST_RANGE)
 	if target == null or not game.is_ancestor_of(target): return false
 	var offset := target.global_position - origin
 	var distance := offset.length()
@@ -148,7 +148,7 @@ func _scan(elapsed: float) -> void:
 	for id in _exposed:
 		var entry: Dictionary = _exposed[id]
 		var actor: Object = entry.actor.get_ref()
-		if not entry.inside or not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"):
+		if not entry.inside or not is_instance_valid(actor) or not CombatTargets.accepts(actor, game):
 			_clear_actor(entry)
 			_remove_ids.append(id)
 	for id in _remove_ids: _exposed.erase(id)

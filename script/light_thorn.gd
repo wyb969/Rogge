@@ -73,9 +73,9 @@ func _ready() -> void:
 	previous.resize(LINKS + 1)
 	_middle.resize(LINKS + 1)
 	_bounds_query.shape = _bounds_shape
-	_bounds_query.collision_mask = ENEMY_LAYER
+	_bounds_query.collision_mask = CombatTargets.target_mask(game, ENEMY_LAYER)
 	_query.shape = _shape
-	_query.collision_mask = ENEMY_LAYER
+	_query.collision_mask = CombatTargets.target_mask(game, ENEMY_LAYER)
 	_rng.randomize()
 	reset()
 
@@ -105,7 +105,7 @@ func reset() -> void:
 func cast() -> bool:
 	if active or level <= 0 or not game.variety._battle_active(): return false
 	var origin: Vector2 = game.player.global_position
-	var target := CombatTargets.nearest(origin, float(_stats.range) ** 2)
+	var target := CombatTargets.nearest_for(game, origin, float(_stats.range) ** 2)
 	if not is_instance_valid(target) or not game.is_ancestor_of(target): return false
 	_aim = (target.global_position - origin).angle() + _rng.randf_range(-0.12,0.12)
 	_side = -1.0 if _rng.randf() < 0.5 else 1.0
@@ -274,7 +274,7 @@ func _hit_links(space: PhysicsDirectSpaceState2D, start: PackedVector2Array, fin
 				var actor: Node2D = contact.collider
 				if not is_instance_valid(actor): continue
 				var id := actor.get_instance_id()
-				if _struck.has(id) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup") or not game.is_ancestor_of(actor): continue
+				if _struck.has(id) or not CombatTargets.accepts(actor, game) or not game.is_ancestor_of(actor): continue
 				if not actor.has_method("apply_hit") or (actor.has_method("vulnerable") and not actor.vulnerable()): continue
 				if _struck.is_empty():
 					_glint = 1.0

@@ -189,6 +189,7 @@ func run() -> void:
 	field._physics_process(0.01)
 	expect(field.mines.size()==9 and field._bounds.get_center().distance_to(p.global_position)<150,"exploring replaces entire remote grid near screen center")
 	for mine in field.mines: expect(mine.ready>field._clock and mine.fuse<0,"replacement has fresh arming period")
+	await _boss_plates()
 	g.end_game()
 	expect(not field.visible and not field._running and field._pushed.is_empty(),"end game cleans effects and owned forces")
 	main.queue_free()
@@ -197,3 +198,102 @@ func run() -> void:
 	else:
 		for failure in failures: push_error(failure)
 	quit(0 if failures.is_empty() else 1)
+
+func _boss_plates() -> void:
+	var spawner: Node = g.spawner
+	spawner._clear_minions()
+	field.reset_run()
+	for stage in range(1,7):
+		spawner.stage = stage
+		g.weather.apply_stage(stage,true)
+		g.weather.set_hazard(g.weather.Hazard.MINES)
+		field._physics_process(0.0)
+		expect(field.mines.all(func(m): return m.fuse<0 and m.ready>field._clock),"new stage clears armed fuses")
+		var plate: Vector2 = field.mines[1].at
+		g.player.global_position = plate + Vector2.RIGHT*300
+		field._player_at = g.player.global_position+field.FOOT
+		spawner.spawn_boss()
+		var bosses: Array = spawner._active_bosses
+		expect(bosses.size()==(2 if stage==5 else 1),"stage %d spawns the real guardians"%stage)
+		for boss in bosses:
+			boss.set_physics_process(false)
+			boss.set_process(false)
+			var shape: CollisionShape2D = boss.collision_shape_2d
+			var bounds := shape.transform * shape.shape.get_rect()
+			boss.global_position = plate - Vector2(bounds.get_center().x,bounds.end.y)
+			if stage==2: boss._set_armor(true)
+			if stage==4: boss.control_immunity_left = 2.0
+		var detonations: int = field.detonations
+		var hits: int = field.hits
+		field._physics_process(field.ARM-0.05)
+		expect(field.mines[1].fuse<0,"stage %d grace before arming"%stage)
+		field._physics_process(0.11)
+		expect(field.mines[1].fuse>field._clock,"stage %d foot on upper mine lights the fuse"%stage)
+		paused = true
+		field._physics_process(1.0)
+		paused = false
+		expect(field.detonations==detonations,"stage %d pause holds a live fuse"%stage)
+		# The origin is now outside the old snapshot bounds, but the lower
+		# edge still overlaps the blast by one pixel.
+		if stage==1: bosses[0].global_position.y -= field.RADIUS-1
+		field._physics_process(field.FUSE+0.01)
+		expect(field.detonations==detonations+1 and field.hits==hits+bosses.size(),"stage %d one blast, one hit per guardian"%stage)
+		for boss in bosses:
+			expect(is_equal_approx(boss.boss_current_health,boss.health_max_value-field.enemy_damage()),"stage %d exact damage through control immunity"%stage)
+			expect(boss.terrain_impulse.is_active()==(stage not in [2,4]),"stage %d respects knockback resistance"%stage)
+		if stage==1: _boss_sweeps(bosses[0])
+		# Leave a different mine armed across each stage transition.
+		for boss in bosses: boss.global_position = field.mines[7].at
+		field._physics_process(0.11)
+		expect(field.mines[7].fuse>field._clock,"stage %d body center still triggers"%stage)
+		if stage==6:
+			var hp: float = bosses[0].boss_current_health
+			bosses[0].is_dying = true
+			field._physics_process(field.FUSE+0.01)
+			expect(bosses[0].boss_current_health==hp,"a dying boss is excluded at detonation")
+		for boss in bosses: boss.queue_free()
+		bosses.clear()
+		spawner._boss_fight_active = false
+		await process_frame
+	spawner.stage = 3
+	g.weather.apply_stage(3,true)
+	g.weather.set_hazard(g.weather.Hazard.MINES)
+	field._physics_process(0.0)
+	var guardian: Node = spawner.spawn_treasure_guardian()
+	guardian.set_physics_process(false)
+	guardian.global_position = field.mines[4].at - Vector2(18,18)
+	var before: float = guardian.health
+	field._physics_process(field.ARM+0.1)
+	field._physics_process(field.FUSE+0.01)
+	expect(is_equal_approx(guardian.health,before-field.enemy_damage()),"treasure guardian triggers at the edge of its scaled body")
+	guardian.queue_free()
+
+func _boss_sweeps(boss: Node2D) -> void:
+	var plate: Vector2 = field.mines[4].at
+	var shape: CollisionShape2D = boss.collision_shape_2d
+	var bounds := shape.transform * shape.shape.get_rect()
+	var edge := Vector2(field.TOUCH-bounds.position.x,-bounds.end.y)
+	for route in [
+		[edge,edge,true], [edge+Vector2.RIGHT,edge+Vector2.RIGHT,false],
+		[Vector2(-90,0),Vector2(90,0),true], [Vector2(0,-110),Vector2(0,70),true],
+		[Vector2(-90,-110),Vector2(90,70),true], [Vector2(-160,0),Vector2(160,0),false]
+	]:
+		field._previous.clear()
+		field.mines[4].ready = 0
+		field.mines[4].fuse = -1
+		boss.global_position = plate + route[0]
+		field._physics_process(0.11)
+		boss.global_position = plate + route[1]
+		field._physics_process(0.11)
+		expect((field.mines[4].fuse>=0)==route[2],"boss swept contact "+str(route))
+	# Two adjacent pressure plates under one broad body still deal one hit.
+	field._previous.clear()
+	for mine in field.mines:
+		mine.ready = 0
+		mine.fuse = -1
+	boss.global_position = plate - Vector2(field.GAP*0.5+bounds.get_center().x,bounds.end.y)
+	var hp: float = boss.boss_current_health
+	var detonations: int = field.detonations
+	field._physics_process(0.11)
+	field._physics_process(field.FUSE+0.01)
+	expect(field.detonations==detonations+2 and is_equal_approx(boss.boss_current_health,hp-field.enemy_damage()),"simultaneous pressure plates do not double boss damage")

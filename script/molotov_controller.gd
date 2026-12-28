@@ -36,12 +36,9 @@ func _throw_bottle() -> void :
 		dir = (target.global_position - player.global_position).normalized()
 
 	var bottle: = BOTTLE.instantiate()
-	var container: Node = _game.get("effect_container") if _game != null else null
-	if container == null: container = get_tree().get_first_node_in_group("effect_container")
-	if container:
-		container.add_child(bottle)
-	else:
-		get_tree().current_scene.add_child(bottle)
+	var container := _game.get_node_or_null("EffectContainer")
+	if container == null: container = self
+	container.add_child(bottle)
 
 	bottle.global_position = player.global_position + dir * 18.0
 	bottle.velocity = dir * get_throw_speed()
@@ -51,7 +48,7 @@ func _throw_bottle() -> void :
 	bottle.life = 0.85 + float(level) * 0.05
 
 func _pick_target() -> Node2D:
-	return CombatTargets.nearest(player.global_position)
+	return CombatTargets.nearest_for(_game, player.global_position)
 
 func get_throw_interval(rank: int = -1) -> float:
 	if rank < 0: rank = level

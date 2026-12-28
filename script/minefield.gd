@@ -1,6 +1,8 @@
 extends Node2D
 
 const TILES := preload("res://script/terrain_tiles.gd")
+const BOSS := preload("res://script/boss.gd")
+const TREASURE_GUARDIAN := preload("res://script/treasure_guardian.gd")
 const BLAST_TIME := 0.36
 const REFORM_TIME := 0.55
 const COUNT := 9
@@ -29,6 +31,7 @@ var _last_blast := -1.0
 var _tiles := PackedInt32Array()
 var _targets: Array[Node2D] = []
 var _positions := PackedVector2Array()
+var _boss_feet := {}
 var _pushed: Dictionary = {}
 var _audio := preload("res://script/terrain_audio.gd").new(
 	preload("res://assest/sounds/terrain_mine.wav"),
@@ -68,6 +71,7 @@ func stop() -> void:
 	_last_blast = -1.0
 	_targets.clear()
 	_positions.clear()
+	_boss_feet.clear()
 	_scan_left = 0
 	for mine in mines:
 		mine.fuse = -1.0
@@ -144,10 +148,51 @@ func _trigger(index: int) -> void:
 
 func _snapshot() -> void:
 	_targets.clear()
-	CombatTargets.fill_in_bounds(_bounds,game,_targets)
+	_boss_feet.clear()
+	# Boss origins can sit 66 px above the floor, even at an outer mine.
+	var area := _bounds.grow(32.0) if game.spawner._boss_fight_active else _bounds
+	CombatTargets.fill_in_bounds(area,game,_targets)
 	if _targets.size()>MAX_ACTORS: _targets.resize(MAX_ACTORS)
 	_positions.resize(_targets.size())
-	for i in _targets.size(): _positions[i] = _targets[i].global_position+FOOT
+	for i in _targets.size():
+		var actor := _targets[i]
+		_positions[i] = actor.global_position + FOOT
+		if actor is BOSS or actor is TREASURE_GUARDIAN:
+			# The lower half of the collider follows the body, independent
+			# of animation scale, hit flashes and airborne sprite offsets.
+			var body: CollisionShape2D = actor.get_node("CollisionShape2D")
+			var feet := body.global_transform * body.shape.get_rect()
+			feet.size.y *= 0.5
+			feet.position.y += feet.size.y
+			_positions[i] = feet.get_center()
+			_boss_feet[i] = feet.size * 0.5
+
+func _sweep_boss(before: Vector2, after: Vector2, half: Vector2) -> void:
+	if before.distance_squared_to(after)>300*300: before = after
+	var padding := half + Vector2.ONE * TOUCH
+	var lo := before.min(after) - padding
+	var hi := before.max(after) + padding
+	for index in mines.size():
+		var mine := mines[index]
+		if _clock<float(mine.ready): continue
+		var point: Vector2 = mine.at
+		if point != point.clamp(lo,hi): continue
+		# Reverse the sweep: trace the mine relative to a stationary footprint.
+		var a := point - before
+		var b := point - after
+		if b.distance_squared_to(b.clamp(-half,half))<=TOUCH*TOUCH or a.distance_squared_to(a.clamp(-half,half))<=TOUCH*TOUCH:
+			_trigger(index)
+			continue
+		if a == b: continue
+		# Both ends are clear. Test the four sides for a fast crossing or graze.
+		var corner := -half
+		for side in 4:
+			var next := Vector2(-corner.x,corner.y) if side%2==0 else Vector2(corner.x,-corner.y)
+			var pair := Geometry2D.get_closest_points_between_segments(a,b,corner,next)
+			if pair[0].distance_squared_to(pair[1])<=TOUCH*TOUCH:
+				_trigger(index)
+				break
+			corner = next
 
 func _trigger_contacts() -> void:
 	_next_positions.clear()
@@ -156,12 +201,14 @@ func _trigger_contacts() -> void:
 		var at := _positions[i]
 		var before: Vector2 = _previous.get(id,at)
 		_next_positions[id] = at
-		_sweep(before,at)
+		if _boss_feet.has(i): _sweep_boss(before,at,_boss_feet[i])
+		else: _sweep(before,at)
 	var swap := _previous
 	_previous = _next_positions
 	_next_positions = swap
 
 func _blast_batch(indices: Array[int]) -> void:
+	if not _running or _stage!=weather.stage or not weather.hazard_enabled(weather.Hazard.MINES): return
 	# Freeze every hit target before any death/reward callbacks; no explosion-to-mine chain.
 	var count := 0
 	for index in indices:
@@ -171,7 +218,11 @@ func _blast_batch(indices: Array[int]) -> void:
 	for i in _targets.size():
 		for index in indices:
 			var offset: Vector2 = _positions[i]-mines[index].at
-			if offset.length_squared()>RADIUS*RADIUS: continue
+			var distance_squared := offset.length_squared()
+			if _boss_feet.has(i):
+				var half: Vector2 = _boss_feet[i]
+				distance_squared = offset.distance_squared_to(offset.clamp(-half,half))
+			if distance_squared>RADIUS*RADIUS: continue
 			_indices[count] = i
 			_directions[count] = offset.normalized() if not offset.is_zero_approx() else Vector2.UP
 			count += 1
@@ -200,6 +251,7 @@ func _blast_batch(indices: Array[int]) -> void:
 		var actor := _targets[_indices[i]]
 		var direction := _directions[i]
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion(): continue
+		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		actor.apply_hit({"damage":enemy_damage(),"direction":direction,"effect":"landmine","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self})
 		hits += 1
 		if not weather.surface.active(): return

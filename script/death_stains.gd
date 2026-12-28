@@ -12,6 +12,7 @@ const ATLAS_ROWS := 7
 const DROP_VARIANTS := 8
 const PARTS_PER_STAIN := 8
 const AIR_SECONDS := 0.42
+const HALF_REFRESH := 1.0 / 60.0
 const SIZE_MULTIPLIER := 2.0
 # Stable species pigments, independent of hit flashes, status and killing weapon.
 const PALETTE := {
@@ -56,6 +57,7 @@ class Stamp:
 	var rotation := 0.0
 	var size := Vector2.ONE
 	var age := LIFETIME
+	var drawn_age := 0.0
 	var variant := 0
 	var pool_offset := Vector2.ZERO
 	var drops: Array[Drop] = []
@@ -69,17 +71,24 @@ var active_count := 0
 var _next := 0
 var _frame := -1
 var _in_frame := 0
-var _redraw_left := 0.0
+var _redraw_left := HALF_REFRESH
+var _next_half := 0
 var _rng := RandomNumberGenerator.new()
 
 static func color_for(kind: StringName) -> Color:
 	return PALETTE.get(kind, PALETTE[&"chaser"])
 
 static func _ellipse(picture: Image, center: Vector2, radius: Vector2, tint: Color) -> void:
-	for y in range(maxi(0,int(center.y-radius.y)),mini(picture.get_height(),int(ceil(center.y+radius.y+1)))):
-		for x in range(maxi(0,int(center.x-radius.x)),mini(picture.get_width(),int(ceil(center.x+radius.x+1)))):
-			if ((Vector2(x+0.5,y+0.5)-center)/radius).length_squared()<=1.0:
-				picture.set_pixel(x,y,tint)
+	# Same pixel-center coverage as the ellipse test, one native fill per row.
+	var cx := center.x - 0.5
+	var cy := center.y - 0.5
+	var width := picture.get_width()
+	for y in range(maxi(0,ceili(cy-radius.y)), mini(picture.get_height(),floori(cy+radius.y)+1)):
+		var dy := (y-cy)/radius.y
+		var span := radius.x * sqrt(maxf(0.0, 1.0-dy*dy))
+		var left := maxi(0, ceili(cx-span))
+		var right := mini(width-1, floori(cx+span))
+		if right >= left: picture.fill_rect(Rect2i(left,y,right-left+1,1),tint)
 
 static func _shared_atlas() -> Texture2D:
 	if _atlas != null: return _atlas
@@ -138,7 +147,8 @@ func reset() -> void:
 	_next = 0
 	_frame = -1
 	_in_frame = 0
-	_redraw_left = 0
+	_redraw_left = HALF_REFRESH
+	_next_half = 0
 	set_process(false)
 
 func splat(at: Vector2, tint: Color, direction: Vector2 = Vector2.ZERO, body_size: float = 1.0) -> bool:
@@ -158,26 +168,30 @@ func splat(at: Vector2, tint: Color, direction: Vector2 = Vector2.ZERO, body_siz
 	stamp.tint.a = _rng.randf_range(0.68,0.85)
 	var directed := not direction.is_zero_approx()
 	var heading := direction.angle() if directed else _rng.randf_range(-PI,PI)
+	var body := clampf(body_size,0.65,1.8)
 	stamp.rotation = heading+_rng.randf_range(-0.12,0.12) if directed else heading
-	stamp.size = Vector2(_rng.randf_range(0.8,1.25),_rng.randf_range(0.65,1.0))*clampf(body_size,0.65,1.8)*SIZE_MULTIPLIER
-	stamp.pool_offset = Vector2.from_angle(heading)*_rng.randf_range(1,4)*clampf(body_size,0.65,1.8) if directed else Vector2.ZERO
+	stamp.size = Vector2(_rng.randf_range(0.8,1.25),_rng.randf_range(0.65,1.0))*body*SIZE_MULTIPLIER
+	stamp.pool_offset = Vector2.from_angle(heading)*_rng.randf_range(1,4)*body if directed else Vector2.ZERO
 	stamp.age = 0
+	stamp.drawn_age = -1.0
 	stamp.variant = _rng.randi_range(0,VARIANTS-1)
-	_set_tile(_next*PARTS_PER_STAIN,stamp.variant)
+	var base := _next*PARTS_PER_STAIN
+	_set_tile(base,stamp.variant)
 	for i in stamp.drops.size():
 		var drop := stamp.drops[i]
 		var angle := heading+_rng.randf_range(-0.4,0.4) if directed and i<5 else (heading+_rng.randf_range(-1.2,1.2) if directed else _rng.randf_range(-PI,PI))
 		var reach := _rng.randf_range(15,38) if i<5 else _rng.randf_range(7,20)
-		drop.goal = Vector2.from_angle(angle)*reach*clampf(body_size,0.65,1.8)
+		drop.goal = Vector2.from_angle(angle)*reach*body
 		drop.flight = _rng.randf_range(0.19,0.35)
 		drop.delay = _rng.randf_range(0,0.045)
-		drop.lift = _rng.randf_range(4,13)*clampf(body_size,0.65,1.8)
+		drop.lift = _rng.randf_range(4,13)*body
 		drop.rotation = angle
-		drop.size = Vector2(_rng.randf_range(0.18,0.36),_rng.randf_range(0.13,0.24))*clampf(body_size,0.65,1.8)*SIZE_MULTIPLIER
+		drop.size = Vector2(_rng.randf_range(0.18,0.36),_rng.randf_range(0.13,0.24))*body*SIZE_MULTIPLIER
 		drop.variant = VARIANTS+_rng.randi_range(0,DROP_VARIANTS-1)
-		_set_tile(_next*PARTS_PER_STAIN+i+1,drop.variant)
-	_sync_stamp(_next)
-	multimesh.visible_instance_count = maxi(multimesh.visible_instance_count, (_next + 1) * PARTS_PER_STAIN)
+		_set_tile(base+i+1,drop.variant)
+	_sync_stamp(stamp,base)
+	if base >= multimesh.visible_instance_count:
+		multimesh.visible_instance_count = base + PARTS_PER_STAIN
 	_next = (_next+1)%MAX_STAINS
 	emitted += 1
 	if not is_processing(): _wall_stamp = Time.get_ticks_usec()
@@ -187,24 +201,37 @@ func splat(at: Vector2, tint: Color, direction: Vector2 = Vector2.ZERO, body_siz
 static func opacity_at(age: float) -> float:
 	return clampf((LIFETIME-age)/FADE_SECONDS,0,1)
 
-func _sync_stamp(index: int) -> void:
-	var stamp := stamps[index]
-	var progress := clampf(stamp.age/0.12,0,1)
-	var spread := lerpf(0.72,1.0,1.0-pow(1.0-progress,3))
-	var base := index*PARTS_PER_STAIN
-	multimesh.set_instance_transform_2d(base,Transform2D(stamp.rotation,stamp.size*spread,0,stamp.at+stamp.pool_offset*spread))
+func _sync_stamp(stamp: Stamp, base: int) -> void:
+	var age := stamp.age
+	var previous := stamp.drawn_age
+	stamp.drawn_age = age
+	var mesh := multimesh
+	if previous < 0.12:
+		var left := maxf(0.0, 1.0-age/0.12)
+		var spread := 1.0 - 0.28*left*left*left
+		mesh.set_instance_transform_2d(base,Transform2D(stamp.rotation,stamp.size*spread,0,stamp.at+stamp.pool_offset*spread))
+	# Flight changes transforms, fading changes colors. A slow frame may
+	# cross both boundaries: always submit the final landing pose once.
 	var tint := stamp.tint
-	tint.a *= opacity_at(stamp.age)
-	multimesh.set_instance_color(base,tint)
+	var fading := age > HOLD_SECONDS
+	if fading: tint.a *= opacity_at(age)
+	if previous < 0.0 or fading: mesh.set_instance_color(base,tint)
+	tint.a *= 0.84
+	if previous >= AIR_SECONDS:
+		for i in PARTS_PER_STAIN-1: mesh.set_instance_color(base+i+1,tint)
+		return
 	for i in stamp.drops.size():
 		var drop := stamp.drops[i]
-		var t := clampf((stamp.age-drop.delay)/drop.flight,0,1)
+		var slot := base+i+1
+		if age < drop.delay:
+			if previous < 0.0: mesh.set_instance_color(slot,Color.TRANSPARENT)
+			continue
+		if previous < drop.delay or fading: mesh.set_instance_color(slot,tint)
+		if previous >= drop.delay+drop.flight: continue
+		var t := minf((age-drop.delay)/drop.flight,1.0)
 		var at := stamp.at+drop.goal*(t*(2-t))+Vector2.UP*sin(t*PI)*drop.lift
 		var shape := drop.size*Vector2(lerpf(0.65,1.0,t),lerpf(0.7,1.0,t))
-		multimesh.set_instance_transform_2d(base+i+1,Transform2D(drop.rotation,shape,0,at))
-		var ink := tint
-		ink.a *= 0.0 if stamp.age<drop.delay else 0.84
-		multimesh.set_instance_color(base+i+1,ink)
+		mesh.set_instance_transform_2d(slot,Transform2D(drop.rotation,shape,0,at))
 
 func _set_tile(index: int, tile: int) -> void:
 	multimesh.set_instance_custom_data(index,Color(float(tile)/float(VARIANTS+DROP_VARIANTS-1),0,0,0))
@@ -237,6 +264,9 @@ func consume_along_segment(from: Vector2, to: Vector2, limit: int) -> int:
 
 var _wall_stamp := 0
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED: _wall_stamp = Time.get_ticks_usec()
+
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var seconds := maxf(0,float(now-_wall_stamp)/1000000.0)
@@ -245,19 +275,24 @@ func _process(_delta: float) -> void:
 
 func advance_real(seconds: float) -> void:
 	if get_tree().paused: return
+	# Alternate even and odd slots at 60 Hz. Each stamp still draws at 30 Hz,
+	# and slower devices catch up in one pass without replaying missed frames.
 	_redraw_left -= seconds
-	var update := _redraw_left <= 0
-	if update: _redraw_left = 1.0/30.0
+	var phase := _next_half
+	var steps := 0
+	if _redraw_left <= 0:
+		steps = 1 + floori(-_redraw_left/HALF_REFRESH)
+		_redraw_left += steps*HALF_REFRESH
+		_next_half = (_next_half+steps) & 1
 	for i in MAX_STAINS:
 		var stamp := stamps[i]
 		if stamp.age >= LIFETIME: continue
-		var previous := stamp.age
 		stamp.age = minf(LIFETIME,stamp.age+seconds)
 		if stamp.age >= LIFETIME:
 			active_count -= 1
 			_hide_stamp(i)
-		elif update and (previous<AIR_SECONDS or stamp.age>HOLD_SECONDS):
-			_sync_stamp(i)
+		elif (steps>1 or (steps==1 and (i & 1)==phase)) and (stamp.drawn_age<AIR_SECONDS or stamp.age>HOLD_SECONDS):
+			_sync_stamp(stamp,i*PARTS_PER_STAIN)
 	if active_count == 0:
 		_next = 0
 		multimesh.visible_instance_count = 0

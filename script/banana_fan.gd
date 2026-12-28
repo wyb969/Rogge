@@ -144,6 +144,9 @@ func _physics_process(delta: float) -> void:
 		_visuals_visible = false
 		queue_redraw()
 
+func accepts_target(actor: Node) -> bool:
+	return CombatTargets.accepts(actor, game)
+
 func _scan_gust() -> void:
 	var generation := _generation
 	var progress := clampf(1.0 - _wave_left / GUST_SECONDS, 0.0, 1.0)
@@ -164,17 +167,20 @@ func _scan_gust() -> void:
 			var poison_tick: float = game.poison_trail.extra_tick_damage_for(actor)
 			extra_damage = actor.get_status_echo_damage(poison_tick)
 			echo_kind = actor.get_status_echo_kind(poison_tick)
-		actor.apply_hit({"damage": _stats.damage, "direction": _direction, "effect": "banana_fan", "source": self})
+		# The player has hit protection, so the mirror target combines this
+		# snapshot with the opening hit. Enemies still receive two separate hits.
+		actor.apply_hit({"damage": _stats.damage, "direction": _direction, "effect": "banana_fan",
+			"status_echo_damage": extra_damage, "source": self})
 		if generation != _generation: return
 		hits += 1
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+		if not accepts_target(actor): continue
 		if extra_damage > 0.0:
 			# A final status-only hit cannot reapply statuses or reroll modifiers.
 			actor.apply_hit({"damage": extra_damage, "direction": _direction, "effect": "fan_status_bonus", "visual_effect": "poison_trail" if (echo_kind & 2) != 0 else "burn",
 				"from_status": true, "damage_is_final": true, "ignore_side_bonus": true, "source": self})
 			status_echoes += 1
 			if generation != _generation: return
-			if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+			if not accepts_target(actor): continue
 			status_feedback.flash(ref, echo_kind)
 		if actor.has_method("apply_airflow"):
 			actor.apply_airflow(_direction * float(_stats.push_speed), 0.36)

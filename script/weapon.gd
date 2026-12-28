@@ -1,4 +1,8 @@
 extends Node2D
+const MUZZLE_SECONDS := 0.06
+const MUZZLE_WIDTH := 2048.0 * 0.01
+const SHELL_TINT := Color(0.421023, 0.661914, 0.8759)
+
 @export var player: Node2D
 @export var relative_pos: Vector2
 
@@ -6,8 +10,7 @@ extends Node2D
 @onready var cool_down_timer: Timer = $CoolDownTimer
 @onready var fire_point: Node2D = $Sprite2D / FirePoint
 @export var bullet: PackedScene
-@onready var muzzle_flash: CPUParticles2D = $Sprite2D / MuzzleFlash
-@onready var bullet_shell: CPUParticles2D = $Sprite2D / BulletShell
+@onready var muzzle_flash: Sprite2D = $Sprite2D / MuzzleFlash
 @onready var animation_player: AnimationPlayer = $AnimationPlayer
 @onready var line_2d: Line2D = $Line2D
 @onready var auto_attack_timer: Timer = $AutoAttackTimer
@@ -36,10 +39,13 @@ var cool_down: bool = true
 var line_count = 10
 var cooldown_scale: float = 1.0
 var _base_shot_lock: float = 0.064
+var _flash_left := 0.0
 
 
 func _ready() -> void :
 	line_2d.clear_points()
+	# Keep the same world size for both the source and reduced-size import.
+	muzzle_flash.global_scale = Vector2.ONE * (MUZZLE_WIDTH / muzzle_flash.texture.get_width())
 	if player:
 		global_position = player.global_position + relative_pos
 		gun_base_position = sprite_2d.position
@@ -51,6 +57,9 @@ func _ready() -> void :
 
 
 func _process(delta: float) -> void :
+	if _flash_left > 0.0:
+		_flash_left = maxf(0.0, _flash_left - delta)
+		if _flash_left == 0.0: muzzle_flash.hide()
 	if player:
 		global_position = player.global_position + relative_pos
 	line_2d.add_point(fire_point.global_position)
@@ -71,18 +80,21 @@ func shoot() -> void :
 	AudioManager.play_shoot()
 	instance.global_position = fire_point.global_position
 	var v = Vector2.RIGHT.rotated(sprite_2d.global_rotation) * BULLET_SPEED
-	var lights: = preload("res://script/combat_lighting.gd").find(self)
-	if lights != null: lights.muzzle(fire_point.global_position, v.normalized(), fire_point)
+	var mirror := get_parent().has_meta(&"mirror_target")
+	if not mirror:
+		var lights: = preload("res://script/combat_lighting.gd").find(self)
+		if lights != null: lights.muzzle(fire_point.global_position, v.normalized(), fire_point)
 	instance.setVelocity(v)
 	var shot_damage := randi_range(forged_shot_range.x, forged_shot_range.y) if forged_shot_range.y > 0 else damage + randi_range(5,15)
 	instance.setBulletDemage(shot_damage)
 	instance.pierce = pierce
 	instance.scale = Vector2.ONE * bullet_scale
-	var rotation_rad = v.angle()
-	muzzle_flash.angle_min = rad_to_deg( - rotation_rad)
-	muzzle_flash.angle_max = rad_to_deg( - rotation_rad)
-	bullet_shell.emitting = true
-	muzzle_flash.emitting = true
+	_flash_left = MUZZLE_SECONDS
+	muzzle_flash.show()
+	var feedback: Node = get_parent().get("combat_feedback")
+	if feedback != null:
+		var tint := GamePalette.HURT_FLASH_RED if mirror else SHELL_TINT
+		feedback.spray(sprite_2d.global_position, Vector2.UP.rotated(sprite_2d.global_rotation), tint, 2, 200.0)
 
 func get_texture() -> Texture2D:
 	var t = sprite_2d.texture
@@ -93,7 +105,7 @@ func _on_cool_down_timer_timeout() -> void :
 
 
 func get_nearest_alive_enemy(from_pos: Vector2) -> Node2D:
-	return CombatTargets.nearest(from_pos)
+	return CombatTargets.nearest_for(get_parent(), from_pos)
 
 
 func _on_auto_attack_timer_timeout() -> void :
@@ -103,6 +115,9 @@ func _on_auto_attack_timer_timeout() -> void :
 	var target_pos = target.global_position
 	var sprite_pos = sprite_2d.global_position
 	var dir_vector = (target_pos - sprite_pos).normalized()
+	# The first shot precedes the aiming tween. Face the player on entry.
+	if aim_tween == null and get_parent().has_meta(&"mirror_target"):
+		sprite_2d.global_rotation = dir_vector.angle()
 	tween_look_at(target_pos)
 	shoot()
 	play_recoil(target_pos)
@@ -193,6 +208,8 @@ func set_forged_rank(rank: int, stats: Dictionary) -> void:
 		auto_attack_timer.stop()
 		cool_down_timer.stop()
 		cool_down = true
+		_flash_left = 0.0
+		muzzle_flash.hide()
 		forged_shot_range = Vector2i.ZERO
 		line_2d.clear_points()
 		return

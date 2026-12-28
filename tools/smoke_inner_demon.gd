@@ -26,6 +26,7 @@ func _run() -> void:
 	check(num>=5 and trial.demon_loadout.stolen.size()==ceili(num/2.0),"short route draws from a full random set")
 	var cutscene: Node = trial.demon_prologue
 	cutscene._process(4.5)
+	check(cutscene._taunt.text=="拿走一半我们也不是五五开" and cutscene._taunt.horizontal_alignment==HORIZONTAL_ALIGNMENT_CENTER, "single centered opening taunt")
 	check(cutscene._done and cutscene.action_button.text=="开战" and paused, "automatic opening stops at fight confirmation")
 	check(cutscene._slots.size()==trial.demon_loadout.stolen.size(),"visible list corresponds to the real draw")
 	var inventory: RefCounted = game.forge
@@ -79,7 +80,7 @@ func _run() -> void:
 		check(boss.mirror.sprite_frames == preload("res://script/hero_roster.gd").FRAMES[3],"campaign mirrors chosen hero")
 		check(game.player.player_health==game.player.max_player_health and game.player.can_dash,"rematch resets damage and dash")
 		for index in stolen.size():
-			check(boss.moves[index].id==stolen[index].id and boss.moves[index].rank==stolen[index].level,"boss uses each borrowed card and its rank")
+			check(boss.arsenal.equipment_panel.get_level(stolen[index].id)==stolen[index].level,"boss uses each borrowed card and its rank")
 		# Let the scene run, including deferred collision and sprite updates.
 		for frame in 5: await physics_frame
 		var old_token: int = trial._token
@@ -91,7 +92,7 @@ func _run() -> void:
 			for frame in 75:
 				if trial.flow==trial.TrialFlow.RESULT: break
 				await physics_frame
-			check(trial._passed and trial._body.text.contains("我会带着你走"),"defeat animation reaches victory dialogue")
+			check(trial._passed and trial._body.text=="你赢了，不吃电脑屏幕了这次\n\n装备已归还。","defeat animation reaches victory dialogue")
 		check(trial.flow==trial.TrialFlow.RESULT and paused and trial.enemy==null and get_nodes_in_group("trial_enemy").is_empty(),"finish clears combat and pauses")
 		check(game.forge.cards==gear and game.forge.materials==materials and is_equal_approx(game.player.SPEED,original_speed),"gear, order, wallet and stats restored")
 		check(not trial.results.has("demon") and trial.demon_loadout.stolen.is_empty(),"retry never records a final result")

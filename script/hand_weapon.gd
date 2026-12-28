@@ -28,6 +28,8 @@ var _kick := 0.0
 func _ready() -> void :
 	_sweep_query.shape = _sweep_shape
 
+	area_2d.collision_mask = CombatTargets.target_mask(get_parent(), area_2d.collision_mask)
+	if get_parent().has_meta(&"mirror_target"): area_2d.collision_layer = 0
 	area_2d.monitoring = false
 	if is_instance_valid(player):
 		global_position = player.global_position + relative_pos
@@ -100,6 +102,8 @@ func _move_with_hits(destination: Vector2) -> void :
 func _live_target(body: Node) -> bool:
 	if not is_instance_valid(body) or body.is_queued_for_deletion() or not body is Node2D or not body.has_method("apply_hit"):
 		return false
+	if get_parent().has_meta(&"mirror_target") and not CombatTargets.accepts(body, get_parent()):
+		return false
 	for flag in ["is_dying", "is_dead", "_death_started"]:
 		if flag in body and body.get(flag):
 			return false
@@ -112,7 +116,7 @@ func _on_attack_timer_timeout() -> void :
 	start_attack()
 
 func get_nearest_enemy() -> Node2D:
-	return CombatTargets.nearest(global_position)
+	return CombatTargets.nearest_for(get_parent(), global_position)
 
 func start_attack() -> void :
 	if level == 0 or flying_out or returning or not is_instance_valid(player):

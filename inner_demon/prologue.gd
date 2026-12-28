@@ -32,8 +32,7 @@ var _slots: Array[Button] = []
 var _prev := Button.new()
 var _next := Button.new()
 var _title := Label.new()
-var _question := Label.new()
-var _reply := Label.new()
+var _taunt := Label.new()
 var _count := Label.new()
 var _detail := Label.new()
 var _tip := Label.new()
@@ -69,7 +68,7 @@ func present(game: Node, stolen: Array[Dictionary]) -> void:
 	_screen.draw.connect(func(): _screen.draw_rect(Rect2(Vector2.ZERO,_screen.size),NIGHT))
 	_screen.add_child(_stage)
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for node in [_sky, _hero, _other, _flight, _title, _question, _reply, _count, _detail, _tip, _return]:
+	for node in [_sky, _hero, _other, _flight, _title, _taunt, _count, _detail, _tip, _return]:
 		_stage.add_child(node)
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sky.draw.connect(_draw_sky)
@@ -168,8 +167,7 @@ func _layout(_language := "") -> void:
 	_size = Vector2(16,24)*maxf(2,roundf(minf(_span/25,_ground/65)))
 	var px := 17 if _sky.size.x > 400 else 15
 	_label(_title,L10n.text("心魔"),0,clampf(_ground*0.16,23,50),_sky.size.x,clampi(int(_ground/7),23,38),PAPER)
-	_label(_question,L10n.text("心魔　拿走一半，你还剩什么？"),0,_ground+26,_sky.size.x,px,ROSE)
-	_label(_reply,L10n.text("我　下一步，还是我来选。"),0,_ground+51,_sky.size.x,px,ICE)
+	_label(_taunt,L10n.text("拿走一半我们也不是五五开"),0,(_ground+_sky.size.y)*0.5,_sky.size.x,px,ROSE)
 	var width := panel.size.x
 	var x := panel.position.x
 	var y := panel.position.y + maxf(0,(panel.size.y-320)*0.5)
@@ -296,8 +294,7 @@ func _pose_at_time() -> void:
 			var sheet: Vector2 = pose.atlas.get_size()
 			_other.material.set_shader_parameter("frame_uv",Vector4(uv.position.x/sheet.x,uv.position.y/sheet.y,uv.end.x/sheet.x,uv.end.y/sheet.y))
 	_other.modulate.a = smoothstep(0.18,0.46,_time)
-	_question.modulate.a = smoothstep(0.72,1.13,_time)
-	_reply.modulate.a = smoothstep(2.47,2.88,_time)
+	_taunt.modulate.a = smoothstep(0.72,1.13,_time)
 	_tip.modulate.a = smoothstep(2.86,3.4,_time)
 	_return.modulate.a = _tip.modulate.a
 	_count.modulate.a = smoothstep(1.25,1.65,_time)

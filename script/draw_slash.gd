@@ -28,7 +28,7 @@ func _ready() -> void:
 	_sound.stream = SWISH
 	_sound.volume_db = -10.0
 	_query.shape = _shape
-	_query.collision_mask = 8
+	_query.collision_mask = CombatTargets.target_mask(game, 8)
 	reset()
 
 func upgrade() -> void:
@@ -87,7 +87,7 @@ func _strike(center: Vector2) -> void:
 		for hit in hits:
 			excluded.append(hit.rid)
 			var actor: Node2D = hit.collider
-			if actor.is_in_group("EnemyGroup") and game.is_ancestor_of(actor) and actor.has_method("apply_hit"):
+			if CombatTargets.accepts(actor, game) and game.is_ancestor_of(actor) and actor.has_method("apply_hit"):
 				targets[actor.get_instance_id()] = actor
 		if hits.size() < PAGE_SIZE: break
 	_query.exclude = []
@@ -96,7 +96,7 @@ func _strike(center: Vector2) -> void:
 	for id in targets:
 		if not game.variety._battle_active(): break
 		var actor: Node2D = targets[id]
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): continue
+		if not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		_fx.contact(actor.global_position)
 		actor.apply_hit({"impact_sound": &"steel", "hitstop": first, "budget_impact": true, "damage": damage, "direction": center.direction_to(actor.global_position), "source": self})

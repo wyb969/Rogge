@@ -11,6 +11,7 @@ var _indices: Dictionary = {}
 var _slot := 0
 var _redraw_left := 0.0
 var flashes := 0
+@onready var fan: Node = get_parent()
 
 func _ready() -> void:
 	z_as_relative = false
@@ -30,9 +31,9 @@ static func color_for(kind: int, age: float) -> Color:
 
 func flash(target: WeakRef, kind: int) -> void:
 	var actor: Node2D = target.get_ref()
-	if kind == 0 or not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup"): return
-	var sprite := actor.get("sprite_2d") as Sprite2D
-	if not is_instance_valid(sprite) or sprite.texture == null: return
+	if kind == 0 or not fan.accepts_target(actor): return
+	var sprite: Node2D = actor.get("sprite_2d")
+	if not (sprite is AnimatedSprite2D or (sprite is Sprite2D and sprite.texture != null)): return
 	var id := actor.get_instance_id()
 	var index: int = _indices.get(id, _slot)
 	var record: Dictionary = _records[index]
@@ -72,7 +73,7 @@ func _process(delta: float) -> void:
 		if record.left <= 0.0: continue
 		var actor: Node2D = record.actor.get_ref()
 		record.left = maxf(0.0, record.left - delta)
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup") or not is_instance_valid(record.sprite):
+		if not fan.accepts_target(actor) or not is_instance_valid(record.sprite):
 			record.left = 0.0
 		if record.left <= 0.0:
 			_indices.erase(record.id)
@@ -91,16 +92,23 @@ func _draw() -> void:
 	for record in _records:
 		if record.left <= 0.0: continue
 		var actor: Node2D = record.actor.get_ref()
-		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_in_group("EnemyGroup") or not is_instance_valid(record.sprite): continue
-		var sprite: Sprite2D = record.sprite
-		if not sprite.is_visible_in_tree() or sprite.texture == null: continue
-		var region := sprite.region_rect if sprite.region_enabled else Rect2(Vector2.ZERO, sprite.texture.get_size())
-		var cell := region.size / Vector2(sprite.hframes, sprite.vframes)
-		var source := Rect2(region.position + Vector2(sprite.frame_coords) * cell, cell)
+		if not fan.accepts_target(actor) or not is_instance_valid(record.sprite): continue
+		var sprite: Node2D = record.sprite
+		if not sprite.is_visible_in_tree(): continue
 		var transform := inverse * sprite.global_transform
 		transform = transform.scaled_local(Vector2(-1.0 if sprite.flip_h else 1.0, -1.0 if sprite.flip_v else 1.0))
 		draw_set_transform_matrix(transform)
 		var tint := color_for(record.kind, FLASH_SECONDS - float(record.left))
 		tint.a = 0.94 * clampf(float(record.left) / 0.14, 0.0, 1.0) * sprite.modulate.a * sprite.self_modulate.a
-		draw_texture_rect_region(sprite.texture, sprite.get_rect(), source, tint)
+		if sprite is AnimatedSprite2D:
+			var texture: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+			if texture:
+				var size := texture.get_size()
+				var top_left: Vector2 = sprite.offset - size * 0.5 if sprite.centered else sprite.offset
+				draw_texture_rect(texture, Rect2(top_left, size), false, tint)
+		elif sprite is Sprite2D and sprite.texture:
+			var region: Rect2 = sprite.region_rect if sprite.region_enabled else Rect2(Vector2.ZERO, sprite.texture.get_size())
+			var cell := region.size / Vector2(sprite.hframes, sprite.vframes)
+			var source := Rect2(region.position + Vector2(sprite.frame_coords) * cell, cell)
+			draw_texture_rect_region(sprite.texture, sprite.get_rect(), source, tint)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

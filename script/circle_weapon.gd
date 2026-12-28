@@ -13,6 +13,8 @@ var _base_count: = 3
 var _base_rotation: = 1.0
 
 func _ready() -> void :
+	if get_parent().has_meta(&"mirror_target") and is_instance_valid(player):
+		global_position = player.global_position
 	_base_count = clampi(num_weapons, 1, MAX_WEAPONS)
 	_base_rotation = rotation_speed * 1.18
 	rotation_speed = rotation_for(card_level)

@@ -123,9 +123,12 @@ func draw_mark(actor: Node2D, age: float, duration: float) -> void:
 	var alpha := mark_opacity(age, duration)
 	if alpha <= 0.0: return
 	var crown := actor.global_position - Vector2(0, 12)
-	var sprite := actor.sprite_2d as Sprite2D if "sprite_2d" in actor else null
-	if sprite and sprite.texture:
-		var rect := sprite.get_rect()
+	var sprite: Node2D = actor.get("sprite_2d")
+	if sprite is AnimatedSprite2D:
+		var texture: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+		if texture: crown = sprite.to_global(sprite.offset - Vector2(0, texture.get_height() * 0.5))
+	elif sprite is Sprite2D and sprite.texture:
+		var rect: Rect2 = sprite.get_rect()
 		crown = sprite.to_global(rect.position + Vector2(0.5 * rect.size.x, 0))
 	var drift := 1.0 + 2.0 * sin(PI * age / duration)
 	var at := to_local(crown) - Vector2(9, 20 + drift)

@@ -90,6 +90,19 @@ func _run() -> void:
 	var before: int = w.hits
 	w._process(0.05)
 	check(w.hits==before,"render process never deals damage")
+	# Render the end of every thorn explicitly. A nearly collapsed triangle
+	# can fail in the renderer even when every damage assertion passed.
+	w.clear_combat_effects()
+	for i in 7:
+		w._flash("thorn_whip",Vector2(520,320),158.0,0.4)
+	w.set_process(false)
+	for j in 21:
+		for i in 7:
+			var flash: Dictionary = w.flashes[(w._flash_slot+w.MAX_FLASHES-1-i)%w.MAX_FLASHES]
+			flash.left = 0.26*(1.0-i/6.0*0.55-0.43*(1.0-j*0.001))
+		w.queue_redraw()
+		await process_frame
+	check(w.hits==before,"drawing nearly expired barbs has no combat side effects")
 	game.end_game()
 	check(w.runes.all(func(x):return not x.active),"end_game clears runes")
 	await main._launch_run(&"arcane_weapons")

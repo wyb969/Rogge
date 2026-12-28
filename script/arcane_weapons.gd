@@ -6,6 +6,8 @@ const IDS := ["thorn_whip", "rune_bolt", "pulse_aura"]
 const MAX_LEVEL := 5
 const MAX_RUNES := 8
 const MAX_FLASHES := 12
+# Triangulate at full size. A fading world-space barb can round to a line.
+var _barb := PackedVector2Array([Vector2(0,3),Vector2(0,-3),Vector2(13,-6)])
 var forged_stats: Dictionary = {}
 var levels := {"thorn_whip":0,"rune_bolt":0,"pulse_aura":0}
 var cooldowns := {"thorn_whip":0.0,"rune_bolt":0.0,"pulse_aura":0.0}
@@ -248,11 +250,14 @@ func _draw_barbs(at: Vector2, heading: float, reach: float, progress: float) -> 
 	for i in 7:
 		var along := i / 6.0
 		var t := (progress - along * 0.55) / 0.43
-		if t < 0.0 or t > 1.0: continue
-		var axis := Vector2.from_angle(heading + lerpf(-0.95, 0.95, along))
+		if t < 0.0 or t >= 1.0: continue
+		var angle := heading + lerpf(-0.95, 0.95, along)
+		var axis := Vector2.from_angle(angle)
 		var tangent := -axis.orthogonal()
 		var stem := at + axis * (reach * 0.85 + 11.0 * t) + tangent * (t * t * 17.0)
-		var tip := stem + (axis * 13.0 + tangent * 6.0) * (1.0 - t)
-		var side := tangent * (3.0 * (1.0 - t))
-		draw_colored_polygon(PackedVector2Array([stem - side, stem + side, tip]), Color(GamePalette.WEATHER_SUN, 1.0 - t))
-		draw_line(stem - side, tip, Color(GamePalette.HIT_FLASH_WHITE, 1.0 - t), 1.4)
+		var fade := 1.0 - t
+		draw_set_transform(stem, angle, Vector2.ONE * fade)
+		draw_colored_polygon(_barb, Color(GamePalette.WEATHER_SUN, fade))
+		draw_set_transform(Vector2.ZERO)
+		var tip := stem + (axis * 13.0 + tangent * 6.0) * fade
+		draw_line(stem - tangent * (3.0 * fade), tip, Color(GamePalette.HIT_FLASH_WHITE, fade), 1.4)

@@ -1,39 +1,46 @@
 # ROGGE itch 发布流程
 
-当前试玩：<https://ybwangrogger.itch.io/rogue-white>。
+[试玩页](https://ybwangrogger.itch.io/rogue-white) · [Rogge Actions](https://github.com/wyb969/Rogge/actions) · [发布工具说明](https://github.com/wyb969/Rogge/blob/automation/rogge-itch-release/publishing/rogge/README.md)
 
-## 发布位置和权限
+每次更新均使用 `wyb969/Rogge` 仓库的 `automation/rogge-itch-release` 分支和仓库密钥 `BUTLER_API_KEY`，只更新 `ybwangrogger/rogue-white:html`，核对上传编号 `20115514`。密钥缺失或认证失败时，在 Rogge 中解决，禁止借用其他仓库。不要在聊天、源码或日志中记录密钥值。保留商店设置和构建历史。
 
-ROGGE 源码仍位于 `wyb969/Rogge`。当前 Butler 密钥为 **`wyb969/PixelFishing` 仓库的 Actions Secret `BUTLER_API_KEY`**，由该仓库 Actions 直接使用。GitHub Secrets 不支持取回原值；不要尝试在日志、构件或聊天里输出它。
+## 准备发布
 
-独立发布配置位于 `wyb969/PixelFishing` 的 `automation/rogge-itch-release` 分支：
+1. 获取远端 `master` 和发布分支最新状态，记录 `master` 的完整提交号。检查是否有未完成的发布。将本次游戏改动与最新主分支整合，在 `project.godot` 设置唯一的北京时间版本号 `yyyyMMdd-HHmmss`。将候选提交推到 Rogge 开发分支，记录完整提交号。确认候选包含当前主分支，发布成功后可以直接快进。
+2. 使用独立工作树操作发布分支。将 `GAME_REPO` 设为游戏工作树路径，`CANDIDATE_SHA` 设为已推送的候选提交号，`GODOT` 设为 Godot 可执行文件路径。使用匹配的 Web 导出模板，优先与 CI 使用相同版本。在发布分支根目录执行以下命令。
 
-<https://github.com/wyb969/PixelFishing/blob/automation/rogge-itch-release/.github/workflows/publish-rogge-itch.yml>
+```bash
+python3 publishing/rogge/preflight.py --repo "$GAME_REPO" --ref "$CANDIDATE_SHA" --godot "$GODOT" --prepare
+```
 
-该分支中的工作流固定 ROGGE 的完整提交 SHA 和版本，目标固定为 `ybwangrogger/rogue-white:html`，先检查已有 upload id `20115514`。它与 PixelFishing 默认分支的游戏发布任务分开。
+3. 预检从指定提交重新导入、导出并检查实际 PCK。完整清单见 [checks.txt](https://github.com/wyb969/Rogge/blob/automation/rogge-itch-release/publishing/rogge/checks.txt)。预检失败时不得推送旧请求。通过后核对新生成的 `commit`、`tree`、`version` 和 `checks_sha256`。准备发布前再次确认 `master` 未发生冲突变化。
 
-## 下次更新
+## 选择操作
 
-1. 在 ROGGE 正确开发分支完成改动，按范围运行聚焦检查，使用北京时间 `yyyyMMdd-HHmmss` 更新 `project.godot` 版本，将源码提交推到 GitHub。
-2. 检查发布工作流分支是否有其他未完成修改或正在执行的任务。
-3. 在发布工作流文件中更新 `ROGGE_COMMIT` 为完整源码 SHA、`BUILD_VERSION` 为同一源码中的版本。常规发布只改这两个值；新增功能时同步调整聚焦检查名单和摘要数量。如果升级引擎，则另行更新引擎、模板和官方哈希。
-4. 提交并推送到 `automation/rogge-itch-release`。只有该分支中这个工作流文件的 push 会触发任务。文件没有进入默认分支，暂不依赖默认分支的 Run workflow 按钮。
-5. Actions 使用 Godot 4.7 与匹配 Web 模板重新导出，检查实际 PCK，保存 Web ZIP、哈希清单和日志，再由 Butler 更新原来的 `html` channel。
-6. 查看 Actions 成功结果和 Butler build id。Butler 接受上传后可能仍处于 queued/processing，不能立刻宣称网页已切换。
-7. 读取itch主页并等待当前build的iframe：提取中通常有 `load_url/html_url`，就绪后也可能直接出现在转义的 `data-iframe` 中。下载PCK、WASM、JS，与 **Actions构建清单** 比对。不同机器重建的 PCK 可能具有不同字节顺序/缓存结果，不要用另一个本地导出的 PCK 哈希代替 CI 清单。
-8. 更新 `docs/AI_HANDOFF.md` 和发布报告。标明真实浏览器/物理设备试玩是否执行。
+下表中的路径都相对发布分支根目录。一次只提交对应的请求文件。常规发布不修改工作流 YAML。仅修改文档不发起请求。
 
-GitHub artifact 默认保留 30 天。长期需要的源码、验证概要和发布信息应进入 ROGGE Git；临时云端路径和 artifact 不替代源码仓库。
+| 操作 | 提交内容 | 结果 |
+|---|---|---|
+| 正式发布 | `publishing/rogge/request.json` 的 `mode` 为 `publish`，这是 `--prepare` 的默认值 | 仅限用户已授权更新 itch 时使用。CI 重新导出并测试，核对产物哈希后上传 |
+| 仅验证构建 | 推送前把 `request.json` 的 `mode` 改为 `verify` | 构建和检查，跳过上传 |
+| 只读核对线上版本 | 仅更新 `publishing/rogge/live.json` 中的 `version` 和整数 `build` | 查询 itch 当前通道，不构建、不上传 |
 
-## 验证边界
+## 确认上线并同步 master
 
-当前发布流程运行 76 组导出包检查。完整名单以发布分支的 `.github/workflows/publish-rogge-itch.yml` 为准。检查涵盖开局与宝箱卡池、通关四选一、回复与换关、怪物行为、近战、双拳连打和音响。本轮增加 `smoke_web_hitches`，检查菜单预热、雨天光晕、地雷路径判定和多事件帧耗时记录。发布任务使用导出包里的 `res://tools/smoke_*.gd`，需要在导出前提交测试及对应的 UID。
+1. 核对 Rogge 发布任务对应的游戏提交与通道回执。确认 HTML 通道当前 `head.state` 为 `completed`，`head.id` 与本次构建号一致，`head.userVersion` 与候选游戏版本一致。若同版本跳过上传，必须核查原构建回执与对应源码，避免把同版本的不同游戏文件当作已上线。排队、处理中、失败或来源无法确认时，保留原主分支并排查。
+2. **发布流程不会自动更新主分支。** 确认上线后由执行发布的代理将远端 `master` 快进到实际构建的游戏提交。使用普通非强制推送或带原提交号校验的非强制引用更新。发布分支专用于维护发布流程，禁止将它合并到游戏主分支。
+3. 如果远端发生并发更新，先重新获取并比对。保留其他人的提交，禁止强推。若整合改变游戏或导出输入，重新预检并为新构建使用新版本号。无法完成同步时明确报告当前差异。仅验证构建或只读查询不会推进主分支。
+4. 再次获取远端 `master`，核对 `project.godot` 版本以及与发布源码的完整差异。正常发布后两者应为同一提交。此后只允许经确认不参与导出的纯文档差异，例如 `AGENTS.md`、`docs/ITCH_PUBLISH.md` 和 `docs/AI_HANDOFF.md`。游戏源码、资源、项目配置和导出输入必须零差异。核对通过后再报告同步成功。
 
-现存脚本退出时的 ObjectDB / resources-in-use 警告保留在报告中，与运行中脚本/解析错误分开。若出现新运行时错误或检查断言失败，发布任务必须停止；不得将其混同于已知退出警告忽略。
+在发布记录中保留游戏提交号、远端主分支提交号、版本、itch 构建号和 Actions 链接，注明实际验证范围。需要核验网页资源时，用对应发布任务的 Web 清单比对线上 PCK、WASM 和 JS。另一次本地导出的哈希不能代替发布清单。分别说明浏览器和真机是否试玩。GitHub 构建产物默认保留 30 天。
 
-发布只替换当前通道的最新版本。Butler 构建历史可供回退；“页面只有一个当前上传项”不要求删除这些历史记录。上传游戏也不会自动修改商店文案、封面或字体。
+## 历史发布记录
 
-## 最新发布记录
+旧任务链接仅供追溯。以后按上面的 Rogge 独立流程发布。
+
+### 2026-12-28 天穹召唤套装
+
+网页版 **20261228-154200**，HTML 通道构建号 **2931692**，游戏源码 [bc1e411](https://github.com/wyb969/Rogge/commit/bc1e41119f6c078693215be30caa5bc9c6866bb3)。迁移后 [Rogge 独立构建](https://github.com/wyb969/Rogge/actions/runs/52259053166) 的 86 组检查通过，[只读核验](https://github.com/wyb969/Rogge/actions/runs/52262447025) 确认线上构建，未重新上传。
 
 2026-12-13 版本 **20261213-234146** 对应 build **2698740**，源码 `5ee0bcc`。重制六关、首领、主菜单、锻造与胜负音乐，区分武器命中、护盾与场地伤害，锻造落锤音画同步。75 组导出包检查通过，线上 JS、WASM 和 PCK 与发布清单一致。[发布任务](https://github.com/wyb969/PixelFishing/actions/runs/49129529383) · [只读核验](https://github.com/wyb969/PixelFishing/actions/runs/49130113548) · [验证记录](validation/itch-sound-20261213-234146.json)。
 

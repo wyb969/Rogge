@@ -92,6 +92,8 @@ func _ready() -> void :
 		var warm := preload("res://script/combat_prewarm.gd").new()
 		warm.prepare(game)
 		main_ui.add_child(warm)
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		RenderingServer.frame_post_draw.connect(_notify_web_ready, CONNECT_ONE_SHOT)
 
 	# Explicit playtest links use existing presets once. Home still returns to
 	# the full title screen and does not carry equipment into a new run.
@@ -156,6 +158,13 @@ func _open_lantern(after_demon := false) -> void:
 	else:
 		AudioManager.play_menu_bgm()
 		menu_page.lantern_button.grab_focus()
+
+# The Web shell covers engine startup until the first menu frame has actually drawn.
+func _notify_web_ready() -> void:
+	var bridge := Engine.get_singleton("JavaScriptBridge")
+	var boot = bridge.call("get_interface", "RoggeBoot")
+	if boot != null:
+		boot.firstFrame()
 
 func _exit_tree() -> void:
 	lantern.dispose()

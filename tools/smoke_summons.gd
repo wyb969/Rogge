@@ -26,8 +26,48 @@ func _run() -> void:
 	var knight: Node = g.spawner._active_bosses[0]
 	knight.global_position = p.global_position+Vector2(110,0)
 	knight.reset_physics_interpolation()
+	# Allow allies to fight during the complete introduction. Their hits
+	# may slow time and accumulate the knight's three-second control guard.
+	var end_pose := 0.0
+	var saw_pause := false
+	for i in 510:
+		await physics_frame
+		if s.board_age < 0.0:
+			if end_pose>0: break
+			continue
+		end_pose = s.board_age
+		check(s.piloting and not s.grabbing() and s.slams==0 and s.remaining==s.mech.life,"boarding reserves a full battery without attacking")
+		if not saw_pause and end_pose>0.4:
+			saw_pause = true
+			paused = true
+			for j in 4: await process_frame
+			check(s.board_age==end_pose and s._board_voice.stream_paused,"pause freezes the entry pose and voice")
+			paused = false
+	check(saw_pause and end_pose>=s.BOARD_TIME-0.018 and s.board_age<0 and s.piloting,"full drop, cockpit jump and ignition")
+	check(s.bots[1].data.missiles==4 and s.launched>=4,"allied launcher stays live during boarding")
+	for frames in preload("res://script/hero_roster.gd").FRAMES:
+		for t in [0.3,0.5,0.7,0.9,1.0,1.16,1.44,1.7,1.97,2.07,2.21,2.35,2.46]:
+			check(s.BOARDING_ART._pose(frames,t) != null,"hero pose at " + str(t))
+	s._disembark(true)
+	s._embark()
+	Input.action_press("roll")
+	for i in 3: await physics_frame
+	Input.action_release("roll")
+	check(s.piloting and p.atlas_air>0 and s.board_age<0 and not s._board_voice.playing,"dash interrupts the introduction and immediately takes flight")
+	g.end_game()
+	main.show_main_menu()
+	# Start the independent five-slam regression with a fresh, unguarded
+	# knight and the same weapon cooldowns as before the entry animation.
+	await main._launch_run(&"atlas")
+	g = main.game
+	p = g.player
+	s = g.summons
+	knight = g.spawner._active_bosses[0]
+	knight.global_position = p.global_position+Vector2(110,0)
+	knight.reset_physics_interpolation()
 	for i in 90:
 		await physics_frame
+		if s.board_age>=0: s._tick_boarding(s.BOARD_TIME)
 		if s.grabbing() and s._age>=0.12: break
 	check(s.rank==7 and s.piloting and s._hud.visible,"debug opens in a level seven mech")
 	check(s.grabbing() and s._caught==knight,"real knight in grip")
@@ -57,6 +97,7 @@ func _run() -> void:
 	for i in 430:
 		await physics_frame
 		if s.grabbing():
+			check(s.launched==0,"the launcher does not target the captive")
 			last_held = s._age
 			var offset: Vector2 = knight.global_position - s._origin
 			var body: Transform2D = knight.sprite_2d.transform
@@ -114,6 +155,7 @@ func _run() -> void:
 	p.animated_sprite_2d.show()
 	check(p.animated_sprite_2d.visibility_layer==0,"zap ending cannot reveal a seated pilot")
 	g.variety.clear_combat_effects()
+	check(s.board_age<0 and not s._board_voice.playing,"aborting the entry clears its pose and sound")
 	check(p.atlas==null and not s.piloting and p.animated_sprite_2d.visible and p.animated_sprite_2d.visibility_layer==1,"cockpit visuals restored")
 	check(not s._hud.visible and s._drawn.is_empty() and not s._pool.any(func(r): return r.flying),"all effects cleared")
 	check(s.levels==inventory,"rest keeps equipment")

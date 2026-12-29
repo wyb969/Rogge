@@ -1,114 +1,71 @@
 extends RefCounted
-# Cached skeleton geometry per zap; one reused ring buffer, no particle/light nodes.
-var _ring := PackedVector2Array()
-func _init() -> void: _ring.resize(25)
+## Silhouette, articulating bones, highlights and arcs share one baked cel.
+## A profile is sampled once at admission. No joints or contours are built on draw.
+const SHEET := preload("res://assest/overdrive/zap.png")
+const ENEMY := preload("res://script/enemy_shell.gd")
+const BOSS := preload("res://script/boss.gd")
+const HEROES := preload("res://script/hero_roster.gd").FRAMES
+const FRAMES := 16
+const CELL := 128
+const KINDS := [&"person", &"small", &"runner", &"tank", &"eye", &"knight",
+	&"dinosaur", &"elephant", &"lion", &"bird", &"turtle", &"personB", &"personC", &"personD"]
 
 func profile(actor: Node2D) -> Dictionary:
-	var kind: StringName = &"person"
-	var size := Vector2(20,28)
-	var sprite: Node2D = actor.get("sprite_2d") if "sprite_2d" in actor else actor.get("animated_sprite_2d")
-	var boss := "boss_current_health" in actor
-	if boss:
-		if "element" in actor: kind = [&"elephant",&"lion",&"bird",&"turtle"][actor.element]
-		elif "attack_state" in actor: kind = &"knight"
-		else: kind = &"dinosaur"
-		if sprite != null:
-			size = sprite.get_rect().size*sprite.global_scale.abs()*0.75
-			size = size.clamp(Vector2(60,65),Vector2(160,160))
-	elif "archetype" in actor:
-		kind = [&"small",&"runner",&"tank",&"eye"][actor.archetype]
-		size = Vector2(20,22)*clampf(actor.body_scale,0.4,3.0)
-	var bones := PackedVector2Array()
-	var skull := Vector2(0,-0.3)
-	var skull_size := Vector2(0.18,0.16)
-	match kind:
-		&"dinosaur":
-			skull = Vector2(0.23,-0.25)
-			skull_size = Vector2(0.22,0.15)
-			_chain(bones,[Vector2(0.1,-0.15),Vector2(-0.06,0.08),Vector2(-0.3,0.16),Vector2(-0.48,0.04)])
-			_chain(bones,[Vector2(0.05,0.08),Vector2(0.22,0.24),Vector2(0.12,0.42),Vector2(0.3,0.42)])
-			_chain(bones,[Vector2(-0.1,0.1),Vector2(-0.22,0.3),Vector2(-0.12,0.42)])
-			_chain(bones,[Vector2(0.08,-0.12),Vector2(0.25,0),Vector2(0.34,-0.05)])
-			for i in 4:
-				var y := -0.1+i*0.06
-				_chain(bones,[Vector2(-0.12,y),Vector2(0.08,y+0.03),Vector2(0.16,y)])
-		&"bird":
-			skull_size = Vector2(0.13,0.13)
-			_chain(bones,[Vector2(0,-0.17),Vector2(0,0.32)])
-			for side in [-1,1]:
-				_chain(bones,[Vector2(0,-0.08),Vector2(side*0.22,-0.25),Vector2(side*0.48,-0.16)])
-				for i in 4:
-					_chain(bones,[Vector2(side*(0.18+i*0.08),-0.23+i*0.02),Vector2(side*(0.12+i*0.11),0.14+i*0.025)])
-				_chain(bones,[Vector2(0,0.18),Vector2(side*0.1,0.33),Vector2(side*0.2,0.36)])
-			_chain(bones,[Vector2(0.08,-0.3),Vector2(0.23,-0.26),Vector2(0.08,-0.23)])
-		&"turtle":
-			skull = Vector2(0,-0.37)
-			skull_size = Vector2(0.13,0.11)
-			_chain(bones,[Vector2(0,-0.26),Vector2(0,0.35)])
-			for side in [-1,1]:
-				_chain(bones,[Vector2(0,-0.22),Vector2(side*0.3,-0.13),Vector2(side*0.34,0.14),Vector2(0,0.32)])
-				for y in [-0.1,0.04,0.18]: _chain(bones,[Vector2(0,y),Vector2(side*0.3,y-0.02)])
-				for y in [-0.12,0.22]: _chain(bones,[Vector2(side*0.27,y),Vector2(side*0.44,y+0.06),Vector2(side*0.4,y+0.15)])
-		&"elephant", &"lion":
-			skull_size = Vector2(0.22,0.18) if kind==&"elephant" else Vector2(0.19,0.16)
-			_chain(bones,[Vector2(0,-0.14),Vector2(0,0.28)])
-			for side in [-1,1]:
-				for y in [-0.08,0.02,0.12]: _chain(bones,[Vector2(0,y),Vector2(side*0.25,y-0.02),Vector2(side*0.2,y+0.04)])
-				for x in [0.16,0.3]: _chain(bones,[Vector2(side*x,0.1),Vector2(side*(x+0.02),0.27),Vector2(side*(x+0.07),0.4)])
-				if kind==&"elephant": _chain(bones,[Vector2(side*0.15,-0.22),Vector2(side*0.29,-0.1),Vector2(side*0.33,-0.23)])
-			if kind==&"elephant": _chain(bones,[Vector2(0,-0.22),Vector2(0.02,-0.08),Vector2(-0.06,0.06),Vector2(-0.13,0.02)])
-			else: _chain(bones,[Vector2(0.17,0.2),Vector2(0.38,0.14),Vector2(0.46,-0.05),Vector2(0.4,-0.14)])
-		&"eye":
-			skull = Vector2(0,-0.1)
-			skull_size = Vector2(0.3,0.26)
-			for side in [-1,0,1]: _chain(bones,[Vector2(side*0.12,0.15),Vector2(side*0.22,0.29),Vector2(side*0.3+0.05,0.4)])
-		_:
-			var chest := 0.32 if kind==&"tank" else (0.25 if kind==&"knight" else 0.18)
-			if kind==&"small": skull_size = Vector2(0.24,0.2)
-			if kind==&"runner": skull_size = Vector2(0.16,0.14)
-			_chain(bones,[Vector2(0,-0.15),Vector2(0,0.22)])
-			for side in [-1,1]:
-				for y in [-0.08,0.02,0.12]: _chain(bones,[Vector2(0,y),Vector2(side*chest,y-0.02),Vector2(side*chest*0.8,y+0.04)])
-				_chain(bones,[Vector2(side*chest,-0.1),Vector2(side*(chest+0.12),0.07),Vector2(side*(chest+0.08),0.22)])
-				_chain(bones,[Vector2(0,0.2),Vector2(side*0.18,0.3),Vector2(side*(0.26 if kind==&"runner" else 0.15),0.47)])
-				if kind==&"knight": _chain(bones,[Vector2(side*0.15,-0.35),Vector2(side*0.22,-0.45),Vector2(side*0.09,-0.4)])
-	for i in bones.size(): bones[i] *= size
-	return {"kind":kind,"size":size,"bones":bones,"skull":skull*size,"skull_size":skull_size*size,"boss":boss,"seed":float(actor.get_instance_id()%1009),"sprite":weakref(sprite) if sprite!=null else null}
+	var boss := actor is BOSS
+	var sprite: Node2D
+	var row := 0
+	var height := 28.0
+	var feet := 16.0
+	var reverse := false
+	var hero := false
+	if actor is ENEMY:
+		sprite = actor.sprite_2d
+	elif boss:
+		sprite = actor.mirror if "mirror" in actor else actor.sprite_2d
+	else:
+		sprite = actor.animated_sprite_2d
+	if sprite is AnimatedSprite2D:
+		hero = true
+		var index := HEROES.find(sprite.sprite_frames)
+		if index > 0: row = 10 + index
+		var unit: float = sprite.scale.y if boss else actor._visual_base_scale.y
+		height = unit * 17.0
+		feet = unit * 10.0
+	elif boss or actor.has_method("configure_guardian"):
+		# BossPose anchors the toes 21/48 of a cell below centre, including
+		# the offset of the atlas within the sprite, not the collision origin.
+		if "role" in actor: row = 9
+		elif "element" in actor: row = 7 + actor.element
+		elif "attack_state" in actor or "rig" in actor: row = 5
+		elif not boss: row = 3
+		else: row = 6
+		if sprite is Sprite2D:
+			var rect: Rect2 = sprite.get_rect()
+			var unit := sprite.global_scale.abs().y
+			if boss: unit = absf(actor.base_sprite_scale.y * actor.global_scale.y)
+			height = rect.size.y * unit * (0.76 if row == 9 else 0.62)
+			feet = (rect.position.y + rect.size.y * 0.9375) * unit
+			if actor.has_method("configure_guardian"): feet = 10.0 * absf(actor.global_scale.y)
+	else:
+		row = 1 + actor.archetype
+		var unit := clampf(absf(actor.global_scale.y),0.4,3.0)
+		height = 22.0 * unit
+		feet = 10.0 * unit
+		reverse = actor._source_facing < 0
+	var span := maxf(38.0,roundf(height * 2.0))
+	return {"kind":KINDS[row],"row":row,"boss":boss,"hero":hero,"sprite":sprite,
+		"size":Vector2.ONE*height,"span":span,"feet":feet,"reverse":reverse,
+		"phase":0 if hero or boss else actor.get_instance_id() % FRAMES}
 
-func _chain(points: PackedVector2Array, chain: Array) -> void:
-	for i in range(1,chain.size()):
-		points.append(chain[i-1])
-		points.append(chain[i])
-
-func ring_points(size: Vector2, clock: float, seed: float) -> PackedVector2Array:
-	for i in 24:
-		var angle := TAU*i/24.0
-		var jitter := 1.0+0.12*sin(i*2.7+floor(clock*22)*2.3+seed)+0.07*cos(i*4.1+clock*17+seed)
-		_ring[i] = Vector2.from_angle(angle)*(size*0.57+Vector2.ONE*6)*jitter
-	_ring[24] = _ring[0]
-	return _ring
+func region(row: int, tick: int) -> Rect2:
+	return Rect2((tick % FRAMES)*CELL,row*CELL,CELL,CELL)
 
 func draw(canvas: Node2D, actor: Node2D, data: Dictionary, clock: float) -> void:
-	var at := actor.global_position
-	var facing := 1.0
-	var sprite = data.sprite.get_ref() if data.sprite!=null else null
-	if is_instance_valid(sprite):
-		at = sprite.global_position
-		if sprite.flip_h: facing = -1
-	var color := GamePalette.HIT_FLASH_WHITE
-	color.a = 0.9 if int(clock*18+data.seed)%2==0 else 0.55
-	canvas.draw_set_transform(at,0,Vector2(facing,1))
-	var ring := ring_points(data.size,clock,data.seed)
-	canvas.draw_polyline(ring,Color(GamePalette.ENEMY_ORANGE,0.45),4.0 if data.boss else 3.0)
-	canvas.draw_polyline(ring,Color(GamePalette.HIT_FLASH_WHITE,0.9),1.4 if data.boss else 0.9)
-	var width := 2.2 if data.boss else 1.15
-	canvas.draw_multiline(data.bones,Color(GamePalette.INK,0.9),width+2)
-	canvas.draw_multiline(data.bones,color,width)
-	var head: Vector2 = data.skull_size
-	canvas.draw_set_transform(at+Vector2(facing*data.skull.x,data.skull.y),0,head)
-	canvas.draw_circle(Vector2.ZERO,1,color)
-	canvas.draw_set_transform(at,0,Vector2(facing,1))
-	if data.kind==&"eye": canvas.draw_circle(data.skull,head.y*0.35,GamePalette.INK)
-	else:
-		for side in [-1,1]: canvas.draw_circle(data.skull+Vector2(side*head.x*0.4,-head.y*0.12),maxf(1,head.y*0.23),GamePalette.INK)
-	canvas.draw_set_transform(Vector2.ZERO)
+	var sprite = data.sprite
+	if not is_instance_valid(sprite) or sprite.visibility_layer == 0: return
+	var at: Vector2 = sprite.global_position + Vector2(0,data.feet)
+	var left: bool = actor._facing_left if data.hero else sprite.flip_h != data.reverse
+	var span: float = data.span
+	var tick := floori(clock*FRAMES) + int(data.phase)
+	var dst := Rect2((at - Vector2(0.5,0.75)*span).round(), Vector2(-span if left else span,span))
+	canvas.draw_texture_rect_region(SHEET,dst,region(data.row,tick))

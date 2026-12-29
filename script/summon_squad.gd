@@ -6,6 +6,10 @@ const ART := preload("res://script/summon_art.gd")
 const CONTROL := preload("res://script/summon_control.gd")
 const LAYOUT := preload("res://script/boss_hud_layout.gd")
 const ATLAS_ICON := preload("res://assest/summon/atlas.png")
+const BOARDING_ART := preload("res://script/atlas_boarding.gd")
+const BOARDING_CUE := preload("res://assest/sounds/atlas_boarding.wav")
+const BOARD_TIME := 3.30
+const TOUCHDOWN := 1.10
 const GOLD := Color("ffad42")
 const CYAN := Color("45d6ff")
 const MINT := Color("4ef9c0")
@@ -69,6 +73,9 @@ var _origin := Vector2.ZERO
 var _now := 0.0
 var _running := false
 var _board := false
+var board_age := -1.0
+var board_art: RefCounted
+var _board_voice: AudioStreamPlayer
 var _tank_goal: Node2D
 var _drawn: Array[Node2D] = []
 var _linked_ids := {}
@@ -196,6 +203,14 @@ func _clear_rockets() -> void:
 		r.flying = false
 
 func _make_hud() -> void:
+	# One voice and one renderer, allocated once for a complete player set.
+	board_art = BOARDING_ART.new()
+	_board_voice = AudioStreamPlayer.new()
+	_board_voice.name = "AtlasIgnition"
+	_board_voice.stream = BOARDING_CUE
+	_board_voice.volume_db = -7.0
+	AudioManager.configure_sfx(_board_voice)
+	add_child(_board_voice)
 	_hud = CanvasLayer.new()
 	_hud.layer = 8
 	_hud.hide()
@@ -598,9 +613,29 @@ func _embark() -> void:
 		if not game.player.movement_locked:
 			game.player.can_dasing_timer.stop()
 			game.player.can_dash = true
-	_pulse(&"spawn",_origin,68,LIME,0.48)
-	AudioManager.attacks.cast("pulse_aura")
+		board_age = 0.0
+		_board_voice.play()
+	else:
+		# The mirror keeps its own telegraphed attack and warning schedule.
+		_pulse(&"spawn",_origin,68,LIME,0.48)
+		AudioManager.attacks.cast("pulse_aura")
 	_ui_cd = 0
+
+func _tick_boarding(dt: float) -> bool:
+	# Animation is local to the player. Both world movement and weapons stay
+	# live. An actual dash takes precedence, even before the hatch closes.
+	if game.player.atlas_air > 0.0:
+		board_age = -1.0
+		_board_voice.stop()
+		return false
+	var previous := board_age
+	board_age += dt
+	if previous < TOUCHDOWN and board_age >= TOUCHDOWN:
+		game.combat_feedback.camera_impulse(2.65,Vector2.DOWN)
+	if board_age < BOARD_TIME: return true
+	board_age = -1.0
+	_facing = Vector2.DOWN
+	return false
 
 func _release() -> void:
 	if is_instance_valid(_caught): CONTROL.release(_caught,self)
@@ -609,6 +644,8 @@ func _release() -> void:
 	_hits = 0
 
 func _disembark(recharge: bool) -> void:
+	board_age = -1.0
+	if _board_voice: _board_voice.stop()
 	_release()
 	echo_flight = false
 	_flight = 0
@@ -708,6 +745,8 @@ func _tick_pilot(dt: float) -> void:
 		if ready_in<=0 and (hostile or _board) and not game.player.dashing and _may_board():
 			_embark()
 		else: return
+	# Never spend the playable battery or start a grab during a landing.
+	if board_age>=0.0 and _tick_boarding(dt): return
 	remaining -= dt/_life_scale(3)
 	_arm_cd -= dt
 	_cannon_cd -= dt

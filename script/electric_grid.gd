@@ -13,6 +13,8 @@ const ZONE_COUNT := 4
 const ESCAPE_GRACE := 0.5
 const STUN_SECONDS := 1.0
 const ZAP_VISUAL := preload("res://script/electric_zap_visual.gd")
+const ENEMY := ZAP_VISUAL.ENEMY
+const BOSS := ZAP_VISUAL.BOSS
 var zones: Array[Dictionary] = []
 var _explore_at := Vector2.ZERO
 var _zap_visual := ZAP_VISUAL.new()
@@ -29,9 +31,24 @@ var _hit_ids: Dictionary = {}
 var _previous: Dictionary = {}
 var _ready_ids: Dictionary = {}
 var _stunned: Dictionary = {}
+var _expired: Array[int] = []
+var _zap_by_id: Dictionary = {}
 var _targets: Array[Node2D] = []
+# Reuse a bounded BFS snapshot. A cell holds only the index of the head
+# of its list; removing a discovered neighbour never shifts a crowded array.
+var _actors: Array[Node2D] = []
+var _positions := PackedVector2Array()
+var _buckets: Dictionary = {}
+var _next := PackedInt32Array()
+var _seeds := PackedByteArray()
+var _queue: Array[int] = []
+var _batch: Array[Node2D] = []
+var _next_previous: Dictionary = {}
+var _next_ready: Dictionary = {}
 var _zaps: Array[Dictionary] = []
-var _links: Array[Dictionary] = []
+var _links: Array[Vector4] = []
+var _link_until := PackedFloat64Array()
+var _overlay_tick := -1
 var _overlay: ZapOverlay
 var _had_overlay := false
 var _link_lines := PackedVector2Array()
@@ -55,8 +72,13 @@ func _ready() -> void:
 	add_child(_audio)
 	_rng.randomize()
 	_tiles.resize(ZONE_COUNT)
+	_actors.resize(MAX_ACTORS)
+	_positions.resize(MAX_ACTORS)
+	_next.resize(MAX_ACTORS)
+	_seeds.resize(MAX_ACTORS)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_overlay = ZapOverlay.new()
+	_overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_overlay.grid = self
 	_overlay.z_index = 25
 	add_child(_overlay)
@@ -68,8 +90,8 @@ func reset_run() -> void:
 	_stage = -1
 
 func stop() -> void:
-	for reference in _stunned.values():
-		var actor = reference.get_ref()
+	for key in _stunned:
+		var actor = _stunned[key]
 		if is_instance_valid(actor): actor.electric_stun_left = 0
 	_stunned.clear()
 	_running = false
@@ -82,10 +104,19 @@ func stop() -> void:
 	_ready_ids.clear()
 	_previous.clear()
 	_targets.clear()
+	_actors.fill(null)
+	_next_previous.clear()
+	_next_ready.clear()
+	_expired.clear()
+	_batch.clear()
+	_queue.clear()
+	_buckets.clear()
 	for zap in _zaps: _restore_zap(zap)
 	_zaps.clear()
 	_audio.reset()
 	_links.clear()
+	_link_until.clear()
+	_overlay_tick = -1
 	_had_overlay = false
 	_tiles.fill(-1)
 	hide()
@@ -153,6 +184,7 @@ func _crosses(before: Vector2, after: Vector2, live_only: bool = true) -> bool:
 			continue
 		var bounds := rect.grow(5)
 		if bounds.has_point(before) or bounds.has_point(after): return true
+		if before==after: continue
 		var a := bounds.position
 		var b := Vector2(bounds.end.x,bounds.position.y)
 		var c := bounds.end
@@ -161,28 +193,57 @@ func _crosses(before: Vector2, after: Vector2, live_only: bool = true) -> bool:
 	return false
 
 func _restore_zap(zap: Dictionary) -> void:
-	for saved in zap.hidden:
-		var item = saved.item.get_ref()
-		if is_instance_valid(item): item.visible = saved.visible
+	_zap_by_id.erase(zap.id)
+	var sprite = zap.profile.sprite
+	if not is_instance_valid(sprite): return
+	var actor = zap.actor
+	if is_instance_valid(actor) and actor is ENEMY and actor.pocket_rolling:
+		# A pocket launched during the zap must stay hidden until it lands.
+		actor.pocket_sprite_visible = true
+	else:
+		sprite.show()
+	_overlay_tick = -1
 
-func _zap(actor: Node2D) -> void:
-	if actor.has_method("is_control_immune") and actor.is_control_immune(): return
-	if ("_death_started" in actor and actor._death_started) or ("is_dying" in actor and actor.is_dying): return
-	if actor.has_method("apply_electric_stun"):
-		actor.apply_electric_stun(STUN_SECONDS)
-		_stunned[actor.get_instance_id()] = weakref(actor)
-	for zap in _zaps:
-		if zap.actor.get_ref()==actor:
-			zap.until = _clock+STUN_SECONDS
-			return
-	if _zaps.size()<MAX_ZAPS:
-		var profile: Dictionary = _zap_visual.profile(actor)
-		var hidden: Array[Dictionary] = []
-		var sprite = profile.sprite.get_ref() if profile.sprite!=null else null
-		if is_instance_valid(sprite):
-			hidden.append({"item":weakref(sprite),"visible":sprite.visible})
-			sprite.hide()
-		_zaps.append({"actor":weakref(actor),"until":_clock+STUN_SECONDS,"profile":profile,"hidden":hidden})
+# Captives must keep their deformable sprite, and a rolling pocket owns
+# its own visibility until landing. Both still receive damage and stun.
+func _art_busy(actor: Node2D) -> bool:
+	if actor is ENEMY: return actor.pocket_rolling or actor.summon_grip != null
+	if actor is BOSS: return actor.summon_grip != null
+	return false
+
+func _zap(actor: Node2D, allow_visual := true) -> void:
+	if actor.is_queued_for_deletion(): return
+	if actor is ENEMY:
+		if actor._death_started: return
+	elif actor is BOSS:
+		if actor.is_dying or actor.is_control_immune(): return
+	elif actor != game.player: return
+	actor.apply_electric_stun(STUN_SECONDS)
+	if actor.electric_stun_left <= 0: return
+	var id := actor.get_instance_id()
+	_stunned[id] = actor
+	if _zap_by_id.has(id):
+		_zap_by_id[id].until = _clock + STUN_SECONDS
+		return
+	# Full visuals are budgeted separately from stun and damage. Important
+	# actors can displace one regular mob even after a chain fills every slot.
+	var priority: bool = actor == game.player or actor is BOSS
+	if not priority and (not allow_visual or _zaps.size() >= MAX_ZAPS): return
+	if _art_busy(actor): return
+	var data := _zap_visual.profile(actor)
+	if not is_instance_valid(data.sprite) or not data.sprite.visible: return
+	if _zaps.size() >= MAX_ZAPS:
+		for i in range(_zaps.size()-1,-1,-1):
+			if _zaps[i].priority: continue
+			_restore_zap(_zaps[i])
+			_zaps.remove_at(i)
+			break
+		if _zaps.size() >= MAX_ZAPS: return
+	data.sprite.hide()
+	var zap := {"actor":actor,"id":id,"priority":priority,"until":_clock+STUN_SECONDS,"profile":data}
+	_zaps.append(zap)
+	_zap_by_id[id] = zap
+	_overlay_tick = -1
 
 func _touch_player() -> void:
 	var p: Node = game.player
@@ -206,68 +267,88 @@ func _scan_enemies() -> void:
 	# Bound work and memory even in synthetic overload; rotate coverage after each cycle.
 	var total := _targets.size()
 	var count := mini(total,MAX_ACTORS)
-	var actors: Array[Node2D] = []
-	var positions := PackedVector2Array()
-	var buckets: Dictionary = {}
-	var next_previous: Dictionary = {}
-	var next_ready: Dictionary = {}
-	var queue: Array[int] = []
-	var visited: Dictionary = {}
+	_next_previous.clear()
+	_next_ready.clear()
+	_queue.clear()
 	var offset := (_cycle*MAX_ACTORS)%maxi(total,1) if total>MAX_ACTORS else 0
+	var live := energized()
 	for i in count:
 		var actor := _targets[(i+offset)%total]
 		var id := actor.get_instance_id()
 		var at := actor.global_position+FOOT
-		actors.append(actor)
-		positions.append(at)
-		var cell := Vector2i((at/CHAIN_RADIUS).floor())
-		if not buckets.has(cell): buckets[cell] = []
-		buckets[cell].append(i)
-		next_previous[id] = at
-		if _ready_ids.has(id): next_ready[id] = _ready_ids[id]
-		if energized() and not _hit_ids.has(id) and _clock>=float(_ready_ids.get(id,0)) and _crosses(_previous.get(id,at),at):
-			visited[i] = true
-			queue.append(i)
-	_previous = next_previous
-	_ready_ids = next_ready
-	if queue.is_empty(): return
-	# Determine the complete connected snapshot BEFORE any hit/death callbacks can move it.
+		_actors[i] = actor
+		_positions[i] = at
+		_next_previous[id] = at
+		var ready: float = _ready_ids.get(id,0.0)
+		if ready > _clock: _next_ready[id] = ready
+		_seeds[i] = 0
+		if live and not _hit_ids.has(id) and _clock>=ready and _crosses(_previous.get(id,at),at):
+			_seeds[i] = 1
+			_queue.append(i)
+	var old := _previous
+	_previous = _next_previous
+	_next_previous = old
+	old = _ready_ids
+	_ready_ids = _next_ready
+	_next_ready = old
+	if _queue.is_empty(): return
+	# Every seed is already reached. A later neighbour can serve as a bridge
+	# even during its cooldown, matching the original transitive chain.
+	_buckets.clear()
+	for i in count:
+		if _seeds[i]: continue
+		var key := Vector2i((_positions[i]/CHAIN_RADIUS).floor())
+		_next[i] = _buckets.get(key,-1)
+		_buckets[key] = i
 	var head := 0
-	while head<queue.size():
-		var index := queue[head]
+	while head < _queue.size() and not _buckets.is_empty():
+		var index := _queue[head]
 		head += 1
-		var cell := Vector2i((positions[index]/CHAIN_RADIUS).floor())
+		var cell := Vector2i((_positions[index]/CHAIN_RADIUS).floor())
 		for y in range(-1,2):
 			for x in range(-1,2):
 				var key := cell+Vector2i(x,y)
-				if not buckets.has(key): continue
-				var bucket: Array = buckets[key]
-				for k in range(bucket.size()-1,-1,-1):
-					var neighbor: int = bucket[k]
-					if visited.has(neighbor):
-						bucket.remove_at(k)
-						continue
-					if positions[index].distance_squared_to(positions[neighbor])>CHAIN_RADIUS*CHAIN_RADIUS: continue
-					visited[neighbor] = true
-					queue.append(neighbor)
-					bucket.remove_at(k)
-					if _links.size()<MAX_LINKS:
-						_links.append({"a":positions[index]-FOOT,"b":positions[neighbor]-FOOT,"until":_clock+0.25})
-	var batch: Array[Node2D] = []
-	for index in queue:
-		var actor := actors[index]
+				var neighbor: int = _buckets.get(key,-1)
+				var previous := -1
+				while neighbor >= 0:
+					var following := _next[neighbor]
+					if _positions[index].distance_squared_to(_positions[neighbor]) <= CHAIN_RADIUS*CHAIN_RADIUS:
+						_queue.append(neighbor)
+						if previous >= 0: _next[previous] = following
+						elif following >= 0: _buckets[key] = following
+						else: _buckets.erase(key)
+						if _links.size()<MAX_LINKS:
+							var a := _positions[index]-FOOT
+							var b := _positions[neighbor]-FOOT
+							_links.append(Vector4(a.x,a.y,b.x,b.y))
+							_link_until.append(_clock+0.25)
+							_overlay_tick = -1
+					else:
+						previous = neighbor
+					neighbor = following
+	_batch.clear()
+	for index in _queue:
+		var actor := _actors[index]
 		var id := actor.get_instance_id()
-		if _hit_ids.has(id) or _clock<float(_ready_ids.get(id,0)): continue
+		if _hit_ids.has(id) or _ready_ids.has(id): continue
 		_hit_ids[id] = true
 		_ready_ids[id] = _clock+PERIOD
-		batch.append(actor)
-	last_batch = batch.size()
+		_batch.append(actor)
+	last_batch = _batch.size()
 	_audio.impact(_clock,false,last_batch)
-	for actor in batch:
-		if not weather.surface.active(): break
+	var view := _visible_world().grow(80)
+	var crowded := _zaps.size()+last_batch > MAX_ZAPS
+	if not weather.surface.active(): return
+	var hit := {"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self}
+	for actor in _batch:
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion(): continue
-		actor.apply_hit({"damage":enemy_damage(),"direction":Vector2.ZERO,"effect":"electric_grid","from_status":true,"damage_is_final":true,"terrain_feedback":true,"source":self})
-		if weather.surface.active() and is_instance_valid(actor): _zap(actor)
+		actor.apply_hit(hit)
+		# Death callbacks can end a wave, switch hazards or clear the arena.
+		if not _running or not weather.surface.active(): break
+		if is_instance_valid(actor): _zap(actor,not crowded or view.has_point(actor.global_position))
+
+func _visible_world() -> Rect2:
+	return get_viewport().get_canvas_transform().affine_inverse()*get_viewport().get_visible_rect()
 
 func _physics_process(delta: float) -> void:
 	# Pause freezes pulses; stage-hazard/lifecycle changes cancel owned effects.
@@ -295,18 +376,27 @@ func _physics_process(delta: float) -> void:
 	_touch_player()
 	if not _running: return
 	for i in range(_zaps.size()-1,-1,-1):
-		var actor = _zaps[i].actor.get_ref()
-		if _zaps[i].until<=_clock or not is_instance_valid(actor) or actor.electric_stun_left<=0 or ("_death_started" in actor and actor._death_started) or ("is_dying" in actor and actor.is_dying):
+		var actor = _zaps[i].actor
+		if _zaps[i].until<=_clock or not is_instance_valid(actor) or actor.is_queued_for_deletion() \
+				or actor.electric_stun_left<=0 or (actor is BOSS and actor.is_dying) or _art_busy(actor):
 			_restore_zap(_zaps[i])
 			_zaps.remove_at(i)
-	for i in range(_links.size()-1,-1,-1):
-		if _links[i].until<=_clock: _links.remove_at(i)
-	for id in _stunned.keys():
-		var actor = _stunned[id].get_ref()
-		if not is_instance_valid(actor) or actor.electric_stun_left<=0: _stunned.erase(id)
+	if not _link_until.is_empty() and _link_until[0] <= _clock:
+		for i in range(_links.size()-1,-1,-1):
+			if _link_until[i] <= _clock:
+				_links.remove_at(i)
+				_link_until.remove_at(i)
+		_overlay_tick = -1
 	_scan_left -= delta
 	if _scan_left<=0:
 		_scan_left = 0.1
+		# The independent cleanup list also includes stunned actors outside
+		# the overlay budget. Poll at scan frequency, not each physics tick.
+		_expired.clear()
+		for id in _stunned:
+			var actor = _stunned[id]
+			if not is_instance_valid(actor) or actor.electric_stun_left<=0: _expired.append(id)
+		for id in _expired: _stunned.erase(id)
 		if energized(): _scan_enemies()
 		else: _previous.clear()
 	if not _running: return
@@ -318,7 +408,10 @@ func _physics_process(delta: float) -> void:
 			changed = true
 	if changed: queue_redraw()
 	var has_overlay := not _links.is_empty() or not _zaps.is_empty()
-	if _had_overlay or has_overlay: _overlay.queue_redraw()
+	var tick := floori(_clock * ZAP_VISUAL.FRAMES)
+	if has_overlay != _had_overlay or (has_overlay and tick != _overlay_tick):
+		_overlay_tick = tick
+		_overlay.queue_redraw()
 	_had_overlay = has_overlay
 
 func _tile(zone: Dictionary) -> int:
@@ -336,19 +429,29 @@ func _draw() -> void:
 		TILES.stamp(self, _tile(zone), rect.get_center(), rect.size / TILES.GRID_SPAN)
 
 func draw_zaps(canvas: Node2D) -> void:
+	var view := _visible_world()
 	if not _links.is_empty():
+		var link_bounds := view.grow(CHAIN_RADIUS+5.0)
 		var bend := Vector2(sin(_clock*80)*4,cos(_clock*65)*4)
 		_link_lines.resize(_links.size()*4)
-		for i in _links.size():
-			var link := _links[i]
-			var mid: Vector2 = (link.a+link.b)*0.5+bend
-			_link_lines[i*4] = link.a
-			_link_lines[i*4+1] = mid
-			_link_lines[i*4+2] = mid
-			_link_lines[i*4+3] = link.b
-		canvas.draw_multiline(_link_lines, Color("#169fffd4"), 4)
-		canvas.draw_multiline(_link_lines,GamePalette.HIT_FLASH_WHITE,1.2)
+		var n := 0
+		for link in _links:
+			var a := Vector2(link.x,link.y)
+			if not link_bounds.has_point(a): continue
+			var b := Vector2(link.z,link.w)
+			var mid := (a+b)*0.5+bend
+			_link_lines[n] = a
+			_link_lines[n+1] = mid
+			_link_lines[n+2] = mid
+			_link_lines[n+3] = b
+			n += 4
+		if n > 0:
+			_link_lines.resize(n)
+			canvas.draw_multiline(_link_lines, Color("#169fffd4"), 4)
+			canvas.draw_multiline(_link_lines,GamePalette.HIT_FLASH_WHITE,1.2)
+	var bounds := view.grow(96)
 	for zap in _zaps:
-		var actor = zap.actor.get_ref()
-		if not is_instance_valid(actor) or actor.electric_stun_left<=0: continue
+		var actor = zap.actor
+		if not is_instance_valid(actor) or actor.electric_stun_left <= 0: continue
+		if not zap.priority and not bounds.has_point(actor.global_position): continue
 		_zap_visual.draw(canvas,actor,zap.profile,_clock)

@@ -114,6 +114,9 @@ static func _units(c: Node2D, t: float, hostile: bool) -> void:
 		METER.draw_compact(c, Rect2(bar,Vector2(30,6)), ratio, col, 3, HOT if hostile else Color.TRANSPARENT)
 	if not c.piloting: return
 	var feet: Vector2 = c._origin
+	if c.board_age >= 0.0:
+		c.board_art.draw(c,feet,c.game.player.animated_sprite_2d,c.board_age,c.rank)
+		return
 	var age: float = c._age
 	ART.draw_unit(c,3,c.rank,feet,c._facing,t,c._walking,c._flight,age,hostile)
 	var accent := HOT if hostile else LIME

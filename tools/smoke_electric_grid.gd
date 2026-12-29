@@ -186,7 +186,7 @@ func run() -> void:
 		elif path=="knight_boss": boss._begin_slash()
 		else: boss.state = boss.State.ACTIVE
 		var profile: Dictionary = grid._zap_visual.profile(boss)
-		expect(profile.boss and profile.size.x>=60 and profile.bones.size()>20,"dedicated large "+path+" skeleton")
+		expect(profile.boss and profile.size.x>=60 and profile.span>=120 and profile.row>=5,"dedicated large "+path+" skeleton")
 		expect(profile.kind==({"boss":&"dinosaur","knight_boss":&"knight","beast_boss":&"elephant"}[path]),"boss-specific anatomy")
 		boss.apply_electric_stun(1)
 		boss._physics_process(0.5)
@@ -203,7 +203,7 @@ func run() -> void:
 				boss.element = element
 				var shape: Dictionary = grid._zap_visual.profile(boss)
 				anatomies[shape.kind] = true
-				expect(shape.bones.size()>24,"beast has a complete skeleton")
+				expect(shape.row==7+element and shape.span>=120,"beast has its own full animation row")
 			expect(anatomies.size()==4,"four beasts have four distinct skeletons")
 		boss.queue_free()
 	var kinds: Dictionary = {}
@@ -212,19 +212,58 @@ func run() -> void:
 		actor.set_enemy_data(load("res://resource/"+resource+".tres"))
 		var profile: Dictionary = grid._zap_visual.profile(actor)
 		kinds[profile.kind] = true
-		expect(profile.bones.size()>0,"cached skeletal geometry "+resource)
+		expect(profile.row==1+actor.archetype and profile.span>=38,"correct baked animation "+resource)
 		if actor.archetype==EnemyData.Archetype.TANK: expect(profile.size.x>30,"tank skeleton follows actual body scale")
 		if actor.archetype==EnemyData.Archetype.DASHER: expect(profile.size.x<20,"runner skeleton follows smaller body scale")
 		actor.queue_free()
 	expect(kinds.size()==4,"four monster archetypes have distinct anatomy")
-	var ring_a: PackedVector2Array = grid._zap_visual.ring_points(Vector2(40,40),0.1,5).duplicate()
-	var ring_b: PackedVector2Array = grid._zap_visual.ring_points(Vector2(40,40),0.3,5).duplicate()
-	expect(ring_a.size()==25 and ring_a[0]==ring_a[24] and ring_a!=ring_b,"closed irregular current ring changes over time")
+	var visual = grid._zap_visual
+	expect(visual.SHEET.get_size()==Vector2(2048,1792),"all 14 skeleton rows and 16 frames imported")
+	for row in visual.KINDS.size():
+		var cells: Dictionary = {}
+		for tick in visual.FRAMES:
+			var region: Rect2 = visual.region(row,tick)
+			cells[region] = true
+			expect(region==Rect2(tick*128,row*128,128,128),"correct animated cel within atlas")
+		expect(cells.size()==16 and visual.region(row,16)==visual.region(row,0),"every animation loops after 16 different cells")
+	var original: int = visual.HEROES.find(p.animated_sprite_2d.sprite_frames)
+	for i in 4:
+		p.set_hero(i)
+		var hero: Dictionary = visual.profile(p)
+		expect(hero.hero and hero.row==[0,11,12,13][i],"hero has a matching electric silhouette")
+	p.set_hero(maxi(0,original))
+	# A held or rolling body must not be left hidden after the zap ends.
+	grid.stop()
+	grid._physics_process(0.016)
+	var control = preload("res://script/summon_control.gd")
+	grid._zap(a)
+	expect(not a.sprite_2d.visible and control.try_grab(a,g),"capture a stunned enemy")
+	grid._physics_process(0.016)
+	expect(a.sprite_2d.visible and a.electric_stun_left==1,"grip receives the deformable sprite without canceling stun")
+	grid._zap(a)
+	expect(a.sprite_2d.visible,"additional pulse cannot cover a held sprite")
+	control.release(a,g)
+	grid._zap(a)
+	expect(not a.sprite_2d.visible and a.pocket_launch(false),"launch a stunned enemy")
+	grid._physics_process(0.016)
+	expect(not a.sprite_2d.visible,"a flying pocket keeps ownership until landing")
+	a.pocket_land()
+	expect(a.sprite_2d.visible,"pocket restores source sprite on landing")
+	var dying := enemy(Vector2.ZERO)
+	var dying_id := dying.get_instance_id()
+	grid._zap(dying)
+	dying._apply_health_loss(3000)
+	await process_frame
+	grid._physics_process(0.016)
+	expect(not grid._zap_by_id.has(dying_id),"dead target releases its overlay slot")
 	# Dense ring: iterative flood fill terminates and each actual actor is hit once.
 	for actor in [a,b,c,d]: actor.queue_free()
 	await process_frame
-	grid._hit_ids.clear()
-	grid._previous.clear()
+	grid.stop()
+	camera.global_position = Vector2.ZERO
+	camera.force_update_scroll()
+	grid._physics_process(0.016)
+	grid.zones.assign([grid.make_zone(Rect2(-20,-100,40,200),false)])
 	grid._clock = 0.8
 	var crowd: Array[Node] = []
 	for i in 180: crowd.append(enemy(Vector2((i%18)*6,(i/18)*6)))
@@ -233,7 +272,10 @@ func run() -> void:
 	var micros := Time.get_ticks_usec()-start
 	expect(grid.last_batch==180,"dense connected 180-actor crowd each selected once")
 	grid._scan_enemies()
-	for actor in crowd: expect(actor.health==1946,"dense cycle cannot recurse/double-damage")
+	for actor in crowd: expect(actor.health==1946 and actor.electric_stun_left==1,"dense cycle applies stun and damage exactly once")
+	expect(grid._zaps.size()==64 and grid._zap_by_id.size()==64,"visible crowd saturates the visual budget")
+	grid._zap(p)
+	expect(grid._zaps.size()==64 and grid._zap_by_id.has(p.get_instance_id()) and not p.animated_sprite_2d.visible,"player displaces a regular mob in a full overlay")
 	expect(grid._zaps.size()<=64 and grid._links.size()<=128 and grid.get_child_count()==2,"VFX node/geometry caps")
 	print("electric grid 180 actors batch microseconds: ",micros)
 	var settings: Node = root.get_node("SettingsStore")
@@ -250,7 +292,8 @@ func run() -> void:
 	g.weather.set_hazard(0)
 	grid._physics_process(0.016)
 	expect(not grid._running and grid._hit_ids.is_empty() and grid._zaps.is_empty(),"hazard switch cancels grid and transient effects")
-	for actor in crowd: expect(actor.electric_stun_left==0,"hazard switch releases owned paralysis")
+	for actor in crowd: expect(actor.electric_stun_left==0 and actor.sprite_2d.visible,"hazard switch releases owned paralysis and restores sprites")
+	expect(p.animated_sprite_2d.visible and grid._zap_by_id.is_empty(),"priority sprite and all overlay slots restored")
 	g.weather.set_hazard(1)
 	grid._physics_process(0.016)
 	expect(grid._running and not grid.energized(),"return to sun starts safe warning")

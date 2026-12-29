@@ -84,6 +84,7 @@ func _ready() -> void:
 	AudioManager.configure_sfx(voice)
 	add_child(voice)
 	# Stage hazards are inactive during trials. Lightning owns this visual.
+	_shock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_shock.top_level = true
 	_shock.z_index = 11
 	_shock.hide()

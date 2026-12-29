@@ -233,8 +233,10 @@ func _regroup(game: Node) -> void:
 	for id in ["summon_bastion","summon_lance","summon_halo"]:
 		squad.set_forged_stats(id,7,squad.stats_for(id,7))
 	squad.set_physics_process(false)
+	# The real supports continue firing while the pilot climbs aboard.
+	actor.health = 100000
 	squad.request_board()
-	for i in 13: squad._physics_process(1.0/60.0)
+	for i in ceili(squad.BOARD_TIME*60)+13: squad._physics_process(1.0/60.0)
 	check(CONTROL.is_held(actor,squad), "actual pilot controls the actor")
 	actor.queue_free()
 	await process_frame

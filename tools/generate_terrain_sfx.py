@@ -46,28 +46,6 @@ class Cue:
         write(OUT / ("terrain_" + name + ".wav"), RATE, np.rint(y*32767).astype("<i2"))
 
 
-def electric(player):
-    cue = Cue(.238 if player else .19, 761 + player)
-    t = cue.t
-    # A wet switch snap, then a ragged, stepped spark train. The body falls
-    # with each arc so one batched zap reads separately from rapid attacks.
-    cue.snap(0, 1800, 7800, .58, .009)
-    cue.strike(.001, 480, 142, .011, .67, .036)
-    phase = tau*np.cumsum(104 + 236*np.exp(-t/.052) + 13*np.sin(tau*49*t)) / RATE
-    buzz = np.tanh(2.3*np.sin(phase + .46*np.sin(3.7*phase)))
-    gate = np.maximum(.08, .52 + .48*np.sin(tau*(86*t - 138*t*t)))
-    cue.wave += .49 * (buzz + .28*cue.air(1150, 4900)) * gate * cue.envelope(.002,.092)
-    for i, at in enumerate([.003, .023, .041, .048, .08, .102, .132]):
-        cue.snap(at, 1800, 7600, .33-.028*i, .004)
-        cue.strike(at, 1940-135*i, 750-72*i, .003, .38-.031*i, .008)
-    if player:
-        # A second, low tearing bend marks contact with the player.
-        cue.strike(.082, 600, 83, .024, .64, .051)
-        cue.snap(.092, 380, 3400, .33, .026)
-        cue.strike(.125, 1380, 205, .018, .26, .03)
-    cue.save("electric_player" if player else "electric", 1.35)
-
-
 def mine_fuse():
     # Two mechanical clicks inside the 160 ms visual fuse, with room before impact.
     cue = Cue(.127, 630)
@@ -123,8 +101,9 @@ def spikes(player):
 
 
 if __name__ == "__main__":
+    from overdrive_bake.foley import bake
+    bake(electric_only=True)
     for human in (False, True):
-        electric(human)
         spikes(human)
     mine_fuse()
     for variant in ("_empty", "", "_player"):

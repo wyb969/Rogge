@@ -147,8 +147,13 @@ func _run() -> void :
 	game.game_over.connect( func(stats: Dictionary) -> void : result["victory"] = stats.get("victory", false))
 	knight.apply_hit({"damage": 100000.0})
 	_expect(knight.is_dying and not knight.is_control_immune(), "lethal damage ends the attack and removes armor")
-	await create_timer(1.3, true, false, true).timeout
-	_expect( not result["victory"] and game.rest_hub.visible and paused, "defeating stage-two knight opens the rest gate to stage three")
+	# The two defeat timers finish on separate frames, followed by a deferred
+	# reward. A single 1.3 s timer can fire before that sequence on slow hosts.
+	var deadline := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < deadline and not result["victory"]:
+		if is_instance_valid(game.rest_hub) and game.rest_hub.visible and paused: break
+		await process_frame
+	_expect(not result["victory"] and is_instance_valid(game.rest_hub) and game.rest_hub.visible and paused, "defeating stage-two knight opens the rest gate to stage three")
 	_expect(is_equal_approx(Engine.time_scale, 1.0), "boss death restores time scale")
 	if failures.is_empty():
 		print("KNIGHT BOSS OK: %d checks, rush, two/three-hit chains, armored attacks, active dodge, counter windows and rest gate" % checks)

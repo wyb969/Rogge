@@ -25,7 +25,6 @@ func bind(bar: ProgressBar) -> void :
 	material = _shader
 	_combo_label = Label.new()
 	_combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combo_label.add_theme_constant_override("outline_size", 3)
 	_combo_label.add_theme_color_override("font_outline_color", Color(0.035, 0.045, 0.06))
 	add_child(_combo_label)
 	bar.resized.connect(_fit)
@@ -34,14 +33,17 @@ func bind(bar: ProgressBar) -> void :
 	reset()
 
 func _fit() -> void :
-	position = Vector2(-10, -22)
-	size = _bar.size + Vector2(20, 32)
-	_shader.set_shader_parameter("bar_size", _bar.size)
-
-	_combo_label.position = Vector2(10, 0)
-	_combo_label.size = Vector2(170, _bar.size.y + 6)
-	_combo_label.pivot_offset = Vector2(0, _bar.size.y * 0.5)
-	UiFonts.apply_to_label(_combo_label, int(clampf(_bar.size.y * 0.55, 13, 22)), true)
+	# Match the HUD display scale, including portrait and high-DPI layouts.
+	var unit := maxf(_bar.size.y / 30.0, 0.01)
+	position = Vector2(-10, -22) * unit
+	size = _bar.size + Vector2(20, 32) * unit
+	_shader.set_shader_parameter("bar_size", _bar.size / unit)
+	_combo_label.add_theme_constant_override("outline_size", maxi(1, roundi(2 * unit)))
+	UiFonts.apply_to_label(_combo_label, maxi(1, int(16 * unit)), true)
+	_combo_label.position = Vector2(18, -11) * unit
+	_combo_label.size = Vector2(164, 20) * unit
+	_combo_label.pivot_offset = Vector2(0, 10) * unit
+	_combo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_sync_fill(_bar.value)
 
 func _sync_fill(value: float) -> void :

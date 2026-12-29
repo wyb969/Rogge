@@ -70,9 +70,10 @@ func _run() -> void :
 		await process_frame
 		await process_frame
 		expect(Rect2(Vector2.ZERO, root.get_visible_rect().size).encloses(glow._combo_label.get_global_rect()), "combo stays inside both portrait and landscape HUDs")
+		expect(glow._combo_label.get_global_rect().end.y < game.level_manager.progress_bar.get_global_rect().position.y, "combo clears the XP bar and its percentage")
 	paused = true
 	await create_timer(0.65, true, false, true).timeout
-	expect( not glow.visible and glow.combo == 0 and not glow._combo_label.visible, "fire/label cool off through a paused reward page and stop drawing")
+	expect( not glow.visible and glow.combo == 0 and not glow._combo_label.visible and not glow.is_processing(), "fire/label cool off through a paused reward page and stop processing")
 	paused = false
 	audio.play_pickup()
 	expect(glow.combo == 1 and glow.heat == 0 and glow.pitch == 1, "after a gap both melody and visual streak restart together")

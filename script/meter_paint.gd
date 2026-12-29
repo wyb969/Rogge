@@ -97,7 +97,7 @@ static func _boss_gems(c: CanvasItem, r: Rect2, accent: Color, px: float) -> voi
 		c.draw_colored_polygon(_diamond,accent)
 	c.draw_set_transform(Vector2.ZERO)
 
-# Leave the native percentage clear. Only the edges carry the ten divisions.
+# One unbroken fill. The existing pickup shader supplies all motion.
 static func draw_xp(bar: ProgressBar) -> void:
 	var px := bar.size.y/30.0
 	if px <= 0 or bar.size.x <= 4*px: return
@@ -107,12 +107,3 @@ static func draw_xp(bar: ProgressBar) -> void:
 	_bevel(bar,inner,w,2*px)
 	bar.draw_rect(box.grow(-px), INK, false, 2*px)
 	bar.draw_rect(Rect2(inner.position,Vector2(inner.size.x,px)),Color(GamePalette.ICE,0.33))
-	for i in range(1,10):
-		var x := roundf(bar.size.x*i/10.0)
-		var h := (5 if i==5 else 3)*px
-		bar.draw_rect(Rect2(x-px,inner.position.y,2*px,h),Color(INK,0.78))
-		bar.draw_rect(Rect2(x-px,inner.end.y-h,2*px,h),Color(INK,0.78))
-	if w > 2*px and w < inner.size.x:
-		var x := inner.position.x+w-2*px
-		bar.draw_rect(Rect2(x,inner.position.y,2*px,5*px),GamePalette.ICE)
-		bar.draw_rect(Rect2(x,inner.end.y-5*px,2*px,5*px),GamePalette.ICE)

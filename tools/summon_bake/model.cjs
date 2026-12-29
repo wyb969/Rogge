@@ -107,13 +107,13 @@ const M3=(()=>{
   // The rest pose has a buckler. During the swing it folds into the
   // telescopic wrist. Both wrist and captive use this exact screen anchor.
   const a=at(cap,1,-2,10),b=[w/2+grip.x*scale,foot-grip.y*scale,max(39*scale,a[2]+16*scale)];
-  const high=min(1,max(0,(grip.y-20)/50)),side=min(1,max(-1,grip.x/42));
+  const high=min(1,max(0,(grip.y-20)/50)),side=min(1,max(-1,grip.x/grip.reach));
   const elbow=[
    .53*a[0]+.47*b[0]+scale*(12+min(0,side)*11),
    .53*a[1]+.47*b[1]+scale*(4-high*13),
    .52*a[2]+.48*b[2]+scale*4];
-  hydraulic(a,elbow,16,11);
-  hydraulic(elbow,b,18,13);
+  hydraulic(a,elbow,21,12);
+  hydraulic(elbow,b,24,14);
   const face=[scale,0,0,0,-scale,0,0,0,scale];
   port([...face,...elbow],0,0,5,5.5,grade>=6?gold:lime);
   const k=joint([...face,...b],0,0,0,0,0,Math.atan2((b[0]-elbow[0]),b[1]-elbow[1]));
@@ -129,7 +129,7 @@ const M3=(()=>{
  // Heavy exoskeleton. Hip, knee and ankle pitch independently through each step.
  function atlas(m){
   let gait=sin(phase)*walk, rise=sin(t*2)*.48+abs(gait)*1.7,breath=rise+1.2*act;
-  const reach=grip?min(1,max(-1,grip.x/44)):0;
+  const reach=grip?.look ? .49 : grip?min(1,max(-1,grip.x/grip.reach)):0;
   let hip=joint(m,0,34+rise,0,0,-gait*.06);
   box(hip,0,0,0,27,10,15,dk,3);box(hip,0,1,7,15,9,6,gun,2);box(hip,0,0,11,10,6,3,mist,1.2);
   slot(hip,0,1,13,5,1.4,lime);
@@ -158,8 +158,8 @@ const M3=(()=>{
    for(let j of [-1,1])box(footm,j*4,-3,14,2,2,4,dk);
    thruster(shin,0,-13,-8,3.6,sea,'leg'+s);
   }
-  let b=joint(hip,reach*6,22+breath*.45-abs(reach)*4,0,.025-.1*fly+abs(reach)*.12,
-    grip?reach*.96-.17:.12+.12*sin(t*1.27)-.15*act, -.025*gait-reach*.22);
+  let b=joint(hip,reach*8,22+breath*.45-abs(reach)*7,0,.025-.1*fly+abs(reach)*.18,
+    grip?reach*1.08-.17:.12+.12*sin(t*1.27)-.15*act, -.025*gait-reach*.32);
   for(let j=0;j<3;j++)box(b,0,-16+j*3,0,17+j*2,3.5,15+j*1.5,j%2?edge:dk,1);
   box(b,0,-15,8,8,5,3,gun,1);box(b,0,-2,0,34,21,21,dk,5);
   box(b,0,1,-12,29,21,10,gun,2);
@@ -189,7 +189,8 @@ const M3=(()=>{
   box(b,0,-1,12,10,13,6,gun,3);box(b,0,0,15,8,8,2,jet,2.2);
   port(b,0,0,16,3.8,lime);beacon(b,0,0,19,'core');
   // Recessed helmet with rangefinder, asymmetric comms mast and segmented visor.
-  let head=joint(b,0,13.4,2,.04+.08*act,-.11+.13*sin(t*.82));
+  let head=grip?.look ? joint(b,2,13.4,2,-.07,.93,-.09)
+                     : joint(b,0,13.4,2,.04+.08*act,-.11+.13*sin(t*.82));
   box(head,0,-3,0,12,9,10,jet,2);box(head,0,1,-1,16,12,13,mist,3);
   box(head,0,3,1,16,8,14,pearl,2.4);box(head,0,5,1,6,5,15,gun,1);
   box(head,0,1,7,16.8,6,5,dk,1.6);box(head,0,.5,9.7,14,4,2,jet,.9);slot(head,0,.5,10.8,11,1.8,lime);
@@ -463,7 +464,7 @@ const M3=(()=>{
   grade=min(12,max(1,opts.level|0));grip=opts.grip||null;launched=opts.launched||0;
   id=kind; t=time; act=opts.act||0;walk=opts.walk||0;phase=opts.phase??t*6;fly=opts.fly||0;flash=!!opts.flash;
   scale=opts.scale||[3.06,2.95,2.91,2.19][kind];
-  w=Math.ceil(64*scale)*2;foot=round((kind===3?102:87)*scale);h=foot+Math.ceil(30*scale);
+  w=Math.ceil((grip?.look?103:grip?92:64)*scale)*2;foot=round((grip?144:kind===3?102:87)*scale);h=foot+Math.ceil(30*scale);
   let entry=cache.get(w+'x'+h);
   if(!entry){
    let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;

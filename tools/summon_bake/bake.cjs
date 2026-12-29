@@ -6,12 +6,18 @@ const M3=require('./model.cjs');
 const out=path.resolve(__dirname,'../../assest/summon');
 fs.mkdirSync(out,{recursive:true});
 const grades=12, scale=[.86,.8,.62,1], magnify=1.36;
-const arc=18, wind=3, grip=[];
+// The planted claw reaches the ground beside the pilot. Leave the rest of the
+// frame budget to the overhead sweep, sampled by the live physics clock.
+const arc=16, wind=2, reach=72, lift=116, grip=[];
 for(let p=0;p<wind;p++){
   const k=p/wind;
-  grip.push({x:37+7*k,y:29-19*k});
+  grip.push({x:37+(reach-37)*k,y:29-19*k,reach});
 }
-for(let p=0;p<=arc;p++) grip.push({x:44*Math.cos(Math.PI*p/arc),y:10+77*Math.sin(Math.PI*p/arc)});
+for(let p=0;p<=arc;p++) grip.push({x:reach*Math.cos(Math.PI*p/arc),y:10+lift*Math.sin(Math.PI*p/arc),reach});
+// Lift the captive to eye level. The other right-facing cels lead into this hold.
+const look=grip.length;
+grip.push({x:82,y:64,reach,look:true});
+let visor;
 const table=[], unique=new Map(), muzzle=[], thrusters=[], dirCounts=[8,16,8,8], start=[], stride=[];
 function crop(raw){
   const ctx=raw.canvas.getContext('2d');
@@ -41,6 +47,7 @@ for(let i=0;i<4;i++){
     if(i===3&&pose===3)thrusters.push(model.anchors['leg-1'],model.anchors.leg1);
     if(hand){
       const [x,y]=model.anchors.grip;
+      if(hand.look) visor=model.anchors.eye;
       assert(Math.abs(x*magnify-hand.x)<.01 && Math.abs(y*magnify+hand.y)<.01);
       const px=model.canvas.getContext('2d').getImageData(Math.round(model.w/2+x),Math.round(model.foot+y),1,1).data;
       assert.equal(px[3],255,'unconnected wrist');
@@ -108,6 +115,7 @@ frames+='const TEXTURE := preload("res://assest/summon/units.png")\n';
 frames+='const SCALE := '+magnify+'\nconst ARC := '+arc+'\nconst WIND := '+wind+'\n';
 for(const [name,values] of Object.entries({START:start, STRIDE:stride, DIRS:dirCounts}))frames+='const '+name+' := ['+values.join(', ')+']\n';
 for(const [name,tile] of Object.entries({SHADOW:shadow,FLAME:flame}))frames+='const '+name+' := Rect2('+[tile.x,tile.y,tile.w,tile.h].join(', ')+')\n';
+frames+='const LOOK := '+look+'\nconst VISOR := '+vec(visor[0]*magnify,visor[1]*magnify)+'\n';
 frames+=series('GRIP',grip.map(p=>vec(p.x,-p.y)));
 frames+=series('MUZZLE',muzzle.map(([x,y])=>vec(x*magnify,y*magnify)));
 frames+=series('JETS',thrusters.map(([x,y])=>vec(x*magnify,y*magnify)));

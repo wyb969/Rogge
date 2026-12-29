@@ -1,6 +1,8 @@
 extends SceneTree
 ## Complete real game scene. Do not change the production draft or roller.
 const SPEC := preload("res://script/summon_stats.gd")
+const IMPACT_TIMES := [0.59, 0.95, 1.245, 2.12, 2.56]
+const IMPACT_X := [-72, 72, 72, 72, -72]
 var failed: Array[String] = []
 var checks := 0
 var main: Node
@@ -44,16 +46,60 @@ func _run() -> void:
 	for i in 2: await physics_frame
 	Input.action_release("roll")
 	check(p._atlas_queued and not p.dashing,"dash waits for the last slam")
-	var xs := []
+	var observed := 0
+	var peak_stretch := 0.0
+	var stare_frames := 0
+	var crossings := Vector3(-1, -1, -1)
+	var last_held := 0.0
+	var nominal: Vector2 = knight.base_sprite_scale
 	var airborne := false
 	var health: float = knight.boss_current_health
 	for i in 430:
 		await physics_frame
-		if s.slams>xs.size(): xs.append(knight.global_position.x-p.global_position.x)
+		if s.grabbing():
+			last_held = s._age
+			var offset: Vector2 = knight.global_position - s._origin
+			var body: Transform2D = knight.sprite_2d.transform
+			# Measure the sprite along the direction of pull, even on diagonal swings.
+			var pose: Vector3 = s.ART.load_pose(s._age)
+			if pose.y>0.0:
+				var axis := Vector2.from_angle(pose.z)
+				var length_scale := Vector2(body.x.dot(axis)/nominal.x,body.y.dot(axis)/nominal.y).length()
+				peak_stretch = maxf(peak_stretch,length_scale)
+			# Measure the actual rendered bands, not just the transform of the sprite.
+			if s.slams == 1 and s._age > 0.75 and knight.summon_grip != null:
+				var skin: RefCounted = knight.summon_grip.skin
+				if skin and skin.stroke == 1:
+					skin.build_grid()
+					var pin: int = skin.N >> 1
+					for j in 3:
+						var vertex: int = (pin + j * (pin >> 1)) * skin.ROW + pin
+						var world: Vector2 = knight.sprite_2d.global_transform * skin.points[vertex]
+						if world.x > s._origin.x and crossings[j] < 0.0: crossings[j] = s._age
+			if s._age>=1.50 and s._age<=1.93 and s.slams==3 and offset.distance_to(Vector2(82,-64))<5 \
+					and knight.sprite_2d.flip_h and knight.poses.current == &"idle":
+				stare_frames += 1
+			if s.slams>observed and observed<IMPACT_TIMES.size():
+				var last := observed==4
+				var hit_time: float = IMPACT_TIMES[observed]
+				var dx: float = IMPACT_X[observed]
+				check(s._age>=hit_time and s._age-hit_time<0.017,"impact timing "+str(s.slams))
+				check(absf(offset.x-dx)<0.15,"impact side and reach "+str(s.slams))
+				var strike: Vector2 = s._origin + Vector2(dx,0)
+				var kind := &"final" if last else &"slam"
+				check(s._fx.any(func(v): return v.kind==kind and v.at.distance_to(strike)<.1 and is_equal_approx(v.left,v.duration)), "fresh pulse at real impact")
+				var height := Vector2(body.x.y,body.y.y).length()/nominal.y
+				var width := Vector2(body.x.x,body.y.x).length()/nominal.x
+				check(absf(height-(0.23 if last else 0.40))<0.03 and width>1.45,"impact squash and bulge "+str(s.slams))
+				observed += 1
 		if p.atlas_air>0.0: airborne = true
 		if airborne and not p.dashing and s.landed>=4: break
-	check(xs.size()==4 and xs[0]<0 and xs[1]>0 and xs[2]<0 and xs[3]>0,"alternating impacts "+str(xs))
-	check(s.slams==4 and knight.summon_grip==null and knight.boss_current_health<health,"4 hits and release")
+	check(crossings.x > .75 and crossings.y - crossings.x > .045, "waist trails the palm across centre")
+	check(crossings.z > crossings.y and crossings.z < IMPACT_TIMES[1], "feet catch up after the waist before impact")
+	check(peak_stretch>1.8,"captive stretches during the swing")
+	check(stare_frames>=24,"lift and hold at eye level after the third hit")
+	check(last_held>=2.76-0.017 and last_held<2.76,"release after final recovery")
+	check(observed==5 and s.slams==5 and knight.summon_grip==null and knight.boss_current_health<health,"5 hits and release")
 	check(airborne and not p.dashing and p.global_position.distance_to(start)>125,"queued flight and landing")
 	check(s.landed>=4,"missiles retarget or detonate")
 	var inventory: Dictionary = s.levels.duplicate()

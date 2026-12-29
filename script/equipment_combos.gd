@@ -3,8 +3,8 @@ extends RefCounted
 const SUMMON_MEMBERS := preload("res://script/summon_stats.gd").IDS
 const SUMMON_COLOR := Color("#c5f84d")
 const SUMMON_TITLE := "天穹套装"
-const SUMMON_BONUS := "驾驶天穹 · 喷射飞跃 · 四连抱摔"
-const SUMMON_HINT := "集齐磐石、穿云、萤火后，按 F 或点天穹按钮登机。冲刺变飞跃，自动抓取附近敌人或首领，左右连摔四次，每摔震伤周围敌人。"
+const SUMMON_BONUS := "驾驶天穹 · 喷射飞跃 · 五连抱摔"
+const SUMMON_HINT := "集齐磐石、穿云、萤火后，按 F 或点天穹按钮登机。冲刺变飞跃。天穹自动抓起附近敌人或首领，连摔三次，提起对视片刻，再摔两次。每摔震伤周围敌人。"
 const FIST_MEMBERS: Array[String] = ["left_fist", "right_fist"]
 const FIST_TITLE := "双拳连打"
 const FIST_HINT := "左右拳齐备后，每6秒可向近敌交替打出12拳，最后一拳重击收尾。"

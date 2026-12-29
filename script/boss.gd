@@ -149,6 +149,11 @@ func _summon_can_grab() -> bool:
 	return not is_dying and boss_current_health > 0 and not is_control_immune() and is_in_group("EnemyGroup")
 
 func _summon_capture() -> Node2D:
+	# End a pending hit deformation before the claw records the rest pose.
+	if hurt_tween != null and hurt_tween.is_valid():
+		hurt_tween.kill()
+		sprite_2d.scale = base_sprite_scale
+		sprite_2d.modulate = sprite_tint
 	clear_terrain_impulse()
 	_cancel_controlled_attack()
 	return sprite_2d
@@ -446,6 +451,7 @@ func play_hit_feedback(hit_dir: Vector2, impact: bool = true, hitstop: bool = tr
 		if hitstop: _request_hitstop(0.42,0.022)
 
 func _play_hit_deform(hit_dir: Vector2) -> void :
+	if summon_grip != null: return
 	if hurt_tween != null and hurt_tween.is_valid():
 		hurt_tween.kill()
 

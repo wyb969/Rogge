@@ -3,9 +3,12 @@ extends RefCounted
 ## quality already rises every three ranks, so don't multiply by power_for again.
 const IDS: Array[String] = ["summon_bastion", "summon_lance", "summon_halo"]
 const MAX_RANK := 12
-const GRAB_WIND := 0.23
-const GRAB_INTERVAL := 0.43
-const GRAB_TIME := GRAB_WIND + 4.0 * GRAB_INTERVAL + 0.14
+const GRAB_WIND := 0.19
+const IMPACT_TIMES := [GRAB_WIND, 0.59, 0.95, 1.245, 2.12, 2.56]
+const SLAM_COUNT := 5
+const LOOK_START := 1.50
+const LOOK_END := 1.93
+const GRAB_TIME := 2.76
 
 # Called on rank changes and by read-only previews, never per physics tick.
 static func spec(i: int, n: int) -> Dictionary:

@@ -124,6 +124,12 @@ async function test() {
     b.clean();
     assert.ok(dom.boot.removed);
   }
+  const atlas=boot({search:'?zh&practice=atlas'});
+  assert.deepEqual([...atlas.config.args],['--','--zh','--practice-atlas']);
+  await atlas.start();
+  atlas.win.RoggeBoot.firstFrame();
+  atlas.clean();
+
   const slow=boot({search:'?practice=unknown'});
   assert.deepEqual([...slow.config.args],[]);
   assert.equal(slow.win.document.documentElement.lang,'en');

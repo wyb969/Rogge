@@ -52,11 +52,36 @@ func _initialize() -> void:
 					changed = true
 					break
 			assert(changed, "Rank transition did not alter any idle view")
-	for hit in 5:
-		var t: float = S.GRAB_WIND + S.GRAB_INTERVAL * hit
-		assert(ART.grip_offset(t) == Vector2(44 if hit % 2 == 0 else -44, -10))
-		if hit < 4:
-			var apex: float = t + S.GRAB_INTERVAL * 0.89 * pow(0.5, 1.0 / 1.32)
-			assert(ART.grip_offset(apex) == Vector2(0, -87))
+	assert(S.IMPACT_TIMES.size() == S.SLAM_COUNT + 1)
+	var contacts := [72, -72, 72, 72, 72, -72]
+	for hit in contacts.size():
+		var t := ART.impact_age(hit)
+		var ground := Vector2(contacts[hit], 0)
+		assert(ART.contact(hit) == ground)
+		assert(ART.grip_offset(t).is_equal_approx(ground + Vector2.UP*10))
+		assert(ART.grip_offset(t + 0.033).is_equal_approx(ART.grip_offset(t)))
+		if hit > 0:
+			assert(ART.load_pose(t).y < -0.59)
+			assert(ART.grip_offset(t - 0.016).y < -21, "No premature impact hold")
+		if hit in [0, 1, 4]:
+			var end := ART.impact_age(hit + 1)
+			var apex: float = lerpf(t, end, ART.FINAL_CREST if hit == 4 else ART.CREST)
+			assert(ART.grip_offset(apex).is_equal_approx(Vector2(0, -126)))
+			var crest_speed := ART.grip_offset(apex).distance_to(ART.grip_offset(apex - 0.016))
+			var impact_speed := ART.grip_offset(end).distance_to(ART.grip_offset(end - 0.016))
+			assert(impact_speed > 2 * crest_speed)
+	var short_arc := ART.grip_offset(ART.impact_age(2) + 0.176)
+	assert(short_arc.x > 35 and short_arc.y < -90)
+	for i in 31:
+		var age := lerpf(S.LOOK_START, S.LOOK_END, i/30.0)
+		assert(ART.grip_offset(age).is_equal_approx(F.GRIP[F.LOOK]))
+		assert(ART._grip_frame(age) == F.LOOK and ART.looking(age))
+	assert(ART.compression(ART.impact_age(5)) > ART.compression(ART.impact_age(1)))
+	assert(ART.load_pose(S.GRAB_TIME).is_zero_approx() and S.GRAB_TIME < 3.0)
+	for tick in ceili(S.GRAB_TIME * 120):
+		var age := tick / 120.0
+		var socket: Vector2 = F.GRIP[ART._grip_frame(age)]
+		assert(socket.distance_to(ART.grip_offset(age)) < 11.5)
+		assert(ART.load_pose(age).is_finite())
 	print("Summon art: ", F.REGION.size(), " frames, all upgrade transitions and hand sockets OK")
 	root.add_child.call_deferred(World.new())

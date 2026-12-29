@@ -258,7 +258,11 @@ func _summons() -> void:
 	hero.dash_grace_left = 0.0
 	for i in 42: await physics_frame
 	check(s._warned and s.catches==0,"second attempt needs a fresh warning")
-	for i in 165: await physics_frame
-	check(s.catches>=1 and s.slams>=4 and s.launched>=4,"enemy Atlas full grapple sequence and rockets")
+	# Allow a fresh warning and the full five-hit combo, including the stare.
+	for i in 220:
+		await physics_frame
+		if s.slams==5 and not s.grabbing(): break
+	check(s.catches==1 and s.slams==5 and s.launched>=4,"enemy Atlas full grapple sequence and rockets")
+	check(not s.grabbing() and rig.target.summon_grip==null,"hostile grip releases after the final hit")
 	await _finish()
 	check(hero.mirror_status==null and hero.atlas==null and hero.animated_sprite_2d.visible,"normal player restored")

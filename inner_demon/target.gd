@@ -179,7 +179,8 @@ func pocket_shrink(seconds: float) -> bool:
 		# pickup collider, health bar or the shared hero animation resources.
 		_unshrunk_scale = victim._visual_base_scale
 		victim._visual_base_scale = _unshrunk_scale * 0.5
-		sprite_2d.scale = victim._visual_base_scale
+		if summon_grip != null: summon_grip.resize(0.5)
+		else: sprite_2d.scale = victim._visual_base_scale
 		_shape.scale = Vector2.ONE * 0.5
 	pocket_small_left = maxf(pocket_small_left, seconds)
 	return true
@@ -190,7 +191,8 @@ func pocket_restore() -> void:
 	if not pocket_big: _shape.scale = Vector2.ONE
 	if is_instance_valid(victim) and is_instance_valid(sprite_2d):
 		victim._visual_base_scale = _unshrunk_scale
-		sprite_2d.scale = _unshrunk_scale
+		if summon_grip != null: summon_grip.resize(2.0)
+		else: sprite_2d.scale = _unshrunk_scale
 
 func pocket_launch(big: bool) -> bool:
 	if summon_grip != null or not vulnerable() or victim.movement_locked or pocket_rolling: return false

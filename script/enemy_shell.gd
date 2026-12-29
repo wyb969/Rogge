@@ -757,7 +757,7 @@ func _juice_profile() -> Vector3:
 			return Vector3(1.0, 1.0, 1.0)
 
 func _apply_move_juice(delta: float, ground_travel: float = 0.0) -> void :
-	if sprite_2d == null:
+	if summon_grip != null or sprite_2d == null:
 		return
 	var cruise: = maxf(speed, 8.0)
 

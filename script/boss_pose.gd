@@ -36,10 +36,12 @@ func _physics_process(delta: float) -> void:
 	previous = actor.global_position
 	sampled = true
 	var action: StringName = actor.pose_action()
+	if actor.summon_grip != null and action != &"defeat":
+		action = &"idle" if actor.summon_grip.inspecting else &"stun"
 	if action == &"approach":
 		if travel.length_squared() < 0.0001: action = &"idle"
 		elif absf(travel.x) > maxf(0.002, absf(travel.y)*0.12): sprite.flip_h = travel.x < 0
-	if hurt_left > 0 and action in [&"idle", &"approach", &"recover"]: action = &"hurt"
+	if hurt_left > 0 and actor.summon_grip == null and action in [&"idle", &"approach", &"recover"]: action = &"hurt"
 	hurt_left = maxf(0, hurt_left-delta)
 	if current != action:
 		current = action

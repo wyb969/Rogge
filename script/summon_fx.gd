@@ -122,20 +122,32 @@ static func _units(c: Node2D, t: float, hostile: bool) -> void:
 	if age < 0: return
 	var hand := feet + ART.grip_offset(age)
 	var wind: float = ART.STATS.GRAB_WIND
-	if age < wind:
-		var q: float = 1.0 - pow(1.0-age/wind,3)
-		var contact: Vector2 = c._from.lerp(hand,q)
+	var wrist: Vector2 = feet + ART.FRAMES.GRIP[ART._grip_frame(age)]
+	# Close the sub-frame gap between the metal gauntlet and its moving socket.
+	if wrist.distance_squared_to(hand) > 4.0:
+		c.draw_line(wrist, hand, Color("18293d"), 10.0)
+		c.draw_line(wrist, hand, Color("a6c0c9"), 6.0)
+		c.draw_line(wrist, hand, accent, 2.0)
+	if ART.looking(age):
+		var eye := feet + ART.FRAMES.VISOR
+		var glint := sin(PI * smoothstep(0.07, 0.32, age - ART.STATS.LOOK_START))
+		_sprite(c,GLOW,eye,Vector2(16,10)*(1.0+glint),Color(accent,0.8))
+		if glint > 0.0:
+			c.draw_line(eye-Vector2(7,0)*glint,eye+Vector2(15,0)*glint,Color(1,1,1,glint),1.8)
+			c.draw_line(eye-Vector2(0,6)*glint,eye+Vector2(0,6)*glint,Color(1,1,1,glint),1.4)
+	elif age < wind:
+		var contact: Vector2 = c._from.lerp(hand,ART.pull(age))
 		c.draw_line(hand,contact,Color(accent,0.55),4.0)
 		c.draw_line(hand,contact,Color.WHITE,1.0)
 	else:
 		# Sample the same hand poses as the captive; the wake never catches up
 		# with a different time base on slow displays.
 		var last := hand
-		for k in 4:
-			var p := feet + ART.grip_offset(age - float(k+1)*0.025)
+		for k in 6:
+			var p := feet + ART.grip_offset(maxf(wind, age - float(k+1)*0.014))
 			if p != last:
-				c.draw_line(last,p,Color(accent,0.32-0.065*k),8.0-1.5*k)
-				c.draw_line(last,p,Color(1,1,0.92,0.66-0.15*k),1.2)
+				c.draw_line(last,p,Color(accent,0.36-0.06*k),10.0-1.6*k)
+				c.draw_line(last,p,Color(1,1,0.92,0.75-0.13*k),2.2-0.31*k)
 			last = p
 	_sprite(c,GLOW,hand,Vector2(24,24),Color(accent,0.72))
 
@@ -185,6 +197,19 @@ static func _pulse(c: Node2D, p: RefCounted, hostile: bool) -> void:
 			var tint := Color.WHITE.lerp(col,0.48)
 			_sprite(c,crack,at,Vector2.ONE*r*(1.82 if last else 1.46),Color(tint,fade))
 			_ring(c,at,r*(1.0-fade*fade*fade),Color(col,fade))
+			if p.kind != &"land" and u < 0.42:
+				# Ground shear fans outward under the flattening body. Fixed
+				# two-sided spray, no new emitters or timers.
+				var a := u / 0.42
+				var spread := r * (0.32 + 0.64 * (1.0 - (1.0-a)*(1.0-a)))
+				_sprite(c,FLASH,at,Vector2(2.1*spread, (1.0-a)*25.0),Color(tint,0.90*(1.0-a)))
+				for sign_x in 2:
+					var x := -1.0 if sign_x == 0 else 1.0
+					var tip := at + Vector2(x*spread, -sin(a*PI)*r*0.12)
+					c.draw_line(tip-Vector2(x*18.0*(1.0-a),0),tip,Color(col,1.0-a),3.0)
+					if last:
+						var chip := tip + Vector2(-x*9.0,-sin(a*PI)*r*0.24)
+						c.draw_line(chip,chip+Vector2(x*5,-3),Color(1.0,0.92,0.59,1.0-a),3.0)
 			if last: _ring(c,at,r*(1.0-fade*fade),Color(1.0,0.92,0.59,fade*0.64))
 		&"heal":
 			c.draw_arc(at,maxf(1,r*u),0,TAU,54,Color(col,0.54*fade),1.8)

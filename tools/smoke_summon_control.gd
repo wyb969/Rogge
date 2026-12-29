@@ -91,11 +91,30 @@ func _grip(boss: Node2D, label: String) -> void:
 	if not CONTROL.is_held(boss,arm): return
 	var art: Node2D = boss.summon_grip.art
 	var old_angle: float = boss.summon_grip.angle
+	var rest := art.transform
+	var callbacks := art.draw.get_connections().size()
+	var skin: RefCounted = boss.summon_grip.skin
+	var flipped: bool = art.flip_h if art is Sprite2D else false
+	if skin:
+		CONTROL.move_held(boss, boss.global_position, .08, 1.13, PI/2, true, 1.0)
+		skin.paint()
+		var mid: int = skin.ROW * (skin.N >> 1)
+		var across: float = skin.points[mid].distance_to(skin.points[mid + skin.N])
+		check(across < art.get_rect().size.x * 1.01, label + " held mesh keeps bounded width")
+		check(art.flip_h and skin.uv[0].x > skin.uv[skin.N].x, label + " turns left at the visor")
+		check(skin.points[0].distance_to(art.get_rect().position) > 1.0, label + " loose edges curl")
+	var shape: Transform2D = boss.collision_shape_2d.transform
+	CONTROL.move_held(boss, boss.global_position, -1.4, -0.77, PI/2)
+	var flat := art.transform
+	check(flat.determinant() * rest.determinant() > 0, label + " keeps handedness during impact")
+	CONTROL.move_held(boss, boss.global_position, -1.4, -0.77, PI/2)
+	check(art.transform.is_equal_approx(flat), label + " no cumulative scale drift")
+	check(boss.collision_shape_2d.transform == shape, label + " art only, collider untouched")
 	check(not CONTROL.try_grab(boss,other),label + " single owner")
 	CONTROL.release(boss,other)
 	check(CONTROL.is_held(boss,arm),label + " mismatched release ignored")
-	for side in [-1,1,-1,1]:
-		var pos := hero.global_position + Vector2(48*side,-10)
+	for side in [-1,1,1,1,-1]:
+		var pos := hero.global_position + Vector2(72*side,-10)
 		CONTROL.move_held(boss,pos,1.14*side)
 		boss._physics_process(.1)
 		check(boss.global_position.is_equal_approx(pos),label + " can hold at impact")
@@ -103,7 +122,11 @@ func _grip(boss: Node2D, label: String) -> void:
 		var hp: float = boss.boss_current_health
 		boss.apply_hit({"damage":5.0,"damage_is_final":true,"from_status":true,"hitstop":false})
 		check(is_equal_approx(hp-5.0,boss.boss_current_health),label + " takes valid damage")
+	CONTROL.move_held(boss,boss.global_position,0.67,0.23,-0.41)
 	CONTROL.release(boss,arm)
+	if skin:
+		check(art.draw.get_connections().size() == callbacks - 1 and art.flip_h == flipped, label + " mesh and facing released")
+	check(art.transform.x.is_equal_approx(rest.x) and art.transform.y.is_equal_approx(rest.y),label + " signed axes restored")
 	check(not CONTROL.is_held(boss,arm) and is_equal_approx(art.rotation,old_angle),label + " pose restored")
 	check(hero.get_collision_exceptions().has(boss)==prior,label + " collision ownership restored")
 
@@ -169,7 +192,10 @@ func _horde(game: Node) -> void:
 	check(is_equal_approx(mob._mitigate(100),75.0),"defense restored")
 	check(CONTROL.try_grab(mob,arm),"wooden horde catchable")
 	var pos := arm.global_position + Vector2(15,20)
-	CONTROL.move_held(mob,pos,.9)
+	var mob_art: Node2D = mob.summon_grip.art
+	var mob_scale := mob_art.scale
+	CONTROL.move_held(mob,pos,.9,-.48,PI/2)
+	check(not mob_art.scale.is_equal_approx(mob_scale),"horde art compresses")
 	mob._physics_process(.2)
 	check(mob.global_position==pos and game.player.movement_locked,"held horde stops without unlocking player")
 	var before: int = game.spawner.enemy_killed_num
@@ -197,7 +223,11 @@ func _regroup(game: Node) -> void:
 	var temp := Arm.new()
 	game.add_child(temp)
 	check(CONTROL.try_grab(actor,temp), "temporary controller grabs actor")
+	var sprite: Node2D = actor.summon_grip.art
+	var saved := sprite.transform
+	CONTROL.move_held(actor,actor.global_position,.9,-.55,PI/2)
 	temp.free()
+	check(sprite.transform.is_equal_approx(saved),"owner deletion restores exact captive pose")
 	check(actor.summon_grip == null and actor.summon_grabber == null,"controller teardown releases actor")
 	var squad: Node = game.summons
 	for id in ["summon_bastion","summon_lance","summon_halo"]:
@@ -209,8 +239,8 @@ func _regroup(game: Node) -> void:
 	actor.queue_free()
 	await process_frame
 	await process_frame
-	for i in 136: squad._physics_process(1.0/60.0)
-	check(squad.slams == 4 and not squad.grabbing(),"early despawn still completes four ground impacts")
+	for i in ceili(squad.STATS.GRAB_TIME*60): squad._physics_process(1.0/60.0)
+	check(squad.slams == 5 and not squad.grabbing(),"early despawn still completes five ground impacts")
 	# Empty searches after the last target dies must not poll the registry at 60 Hz.
 	squad._clear_rockets()
 	var r: RefCounted = squad._pool[0]
@@ -245,10 +275,19 @@ func _mirror(boss: Node2D) -> void:
 	CONTROL.clear_taunt(victim,arm)
 	check(CONTROL.try_grab(victim,arm), "mirror proxy transfers hold")
 	var pos := arm.global_position + Vector2(-20,30)
-	CONTROL.move_held(victim,pos,-.67)
+	var initial: Transform2D = hero.animated_sprite_2d.transform
+	CONTROL.move_held(victim,pos,-.67,-.44,PI/2)
+	var compressed: Transform2D = hero.animated_sprite_2d.transform
+	hero._tick_visuals(0.05)
+	check(hero.animated_sprite_2d.transform.x.is_equal_approx(compressed.x),"walking scale does not override hostile slam")
+	check(victim.pocket_shrink(.5),"mirror shrink while held")
+	check(hero.animated_sprite_2d.transform.x.is_equal_approx(compressed.x * 0.5),"shrink keeps compression")
+	victim.pocket_restore()
+	check(hero.animated_sprite_2d.transform.x.is_equal_approx(compressed.x),"shrink expires in hand")
 	Input.action_press("right")
 	hero._physics_process(.01)
 	Input.action_release("right")
 	check(hero.global_position.is_equal_approx(pos) and victim.global_position.is_equal_approx(pos), "real player, proxy, and grip coincide")
 	victim.close()
+	check(hero.animated_sprite_2d.transform.x.is_equal_approx(initial.x) and hero.animated_sprite_2d.transform.y.is_equal_approx(initial.y),"player axes restored")
 	check(victim.summon_grip==null and is_zero_approx(hero.animated_sprite_2d.rotation), "mirror shutdown releases player and pose")

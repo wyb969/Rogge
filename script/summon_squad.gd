@@ -654,31 +654,52 @@ func _grab() -> void:
 		catches+=1
 	else: _arm_cd = 0.70 if hostile else 0.14
 
+func _pose_captive(age: float) -> void:
+	if not is_instance_valid(_caught) or not CONTROL.is_held(_caught,self):
+		_caught = null
+		return
+	var hand := _origin + ART.grip_offset(age)
+	var pose := ART.load_pose(age)
+	# Bend the loose ends toward the pivot as the wrist sweeps past it.
+	var curve := hand.direction_to(_origin).dot(Vector2.from_angle(pose.z).orthogonal())
+	CONTROL.move_held(_caught, _from.lerp(hand, ART.pull(age)), pose.x, pose.y, pose.z, ART.looking(age), curve, age)
+
+
 func _swing(dt: float) -> void:
 	_age += dt
-	if is_instance_valid(_caught) and CONTROL.is_held(_caught,self):
-		var arc := ART.grip_offset(_age)
-		var point := _from.lerp(_origin+arc,1-pow(1-clampf(_age/STATS.GRAB_WIND,0,1),3))
-		CONTROL.move_held(_caught,point,arc.x*0.025)
-	elif _caught!=null:
-		_caught = null
-	if _hits<4 and _age>=STATS.GRAB_WIND+(_hits+1)*STATS.GRAB_INTERVAL:
-		_hits+=1
-		slams+=1
-		var last := _hits==4
-		var at := _origin+Vector2(44 if _hits%2==0 else -44,0)
-		var amount := _power(float(mech.slamDmg)*(1.5 if last else 1.0),3)
-		_pulse(&"final" if last else &"slam",at,mech.slamRadius,LIME,0.46 if last else 0.32)
-		game.combat_feedback.camera_impulse(2.9 if last else 1.4,Vector2.DOWN)
-		game.combat_feedback.spray(at,Vector2.UP,GOLD,8 if last else 4,86)
-		AudioManager.attacks.cast("axe" if last else "cross_blade")
-		var held := _caught
-		if is_instance_valid(held) and CONTROL.is_held(held,self): _strike(held,amount,Vector2.DOWN)
-		# Even a fatal first hit finishes as ground strikes. Never hit the
-		# captive twice or keep a dead enemy in the registry for animation.
-		if not _running: return
-		_blast(at,mech.slamRadius,amount,held if is_instance_valid(held) else null,112.0)
-	if _age>=STATS.GRAB_TIME: _release()
+	# Sample each crossed contact before applying damage. Even a long step
+	# must not skip a hit or strike while the captive is already on the rise.
+	while _hits < STATS.SLAM_COUNT and _age >= ART.impact_age(_hits + 1):
+		_hits += 1
+		_pose_captive(ART.impact_age(_hits))
+		_slam()
+		if not _running or not grabbing(): return
+	if _age >= STATS.GRAB_TIME:
+		_release()
+	else:
+		_pose_captive(_age)
+
+
+func _slam() -> void:
+	slams += 1
+	var last := _hits == STATS.SLAM_COUNT
+	var at := _origin + ART.contact(_hits)
+	var held := _caught
+	# A wall can constrain a carried boss or the mirror's player. Keep
+	# sparks, the crack and the damage disc on that same ground contact.
+	if is_instance_valid(held) and CONTROL.is_held(held,self):
+		at += held.global_position - (_origin + ART.grip_offset(ART.impact_age(_hits)))
+	else:
+		held = null
+	var amount := _power(float(mech.slamDmg)*(1.5 if last else 0.75),3)
+	_pulse(&"final" if last else &"slam",at,mech.slamRadius,LIME,0.46 if last else 0.32)
+	game.combat_feedback.camera_impulse(2.9 if last else 1.4,Vector2.DOWN)
+	game.combat_feedback.spray(at,Vector2.UP,GOLD,8 if last else 4,86)
+	AudioManager.attacks.cast("axe" if last else "cross_blade")
+	if held != null: _strike(held,amount,Vector2.DOWN)
+	# A fatal hit finishes as ground strikes, without double hitting the captive.
+	if not _running or not grabbing(): return
+	_blast(at,mech.slamRadius,amount,held if is_instance_valid(held) else null,112.0)
 
 func _tick_pilot(dt: float) -> void:
 	if rank<=0: return

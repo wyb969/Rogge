@@ -524,8 +524,9 @@ func _tick_visuals(delta: float) -> void :
 	stretch += Vector2(0.025, -0.024)*_swing_kick.length()
 	stretch += Vector2(-0.05,0.08)*terrain_impulse.height_ratio()
 	stretch += Vector2(0.18,-0.15)*terrain_impulse.landing_strength()
-	animated_sprite_2d.scale = animated_sprite_2d.scale.lerp(_visual_base_scale * stretch, 1.0 - exp( - delta * 25))
-	if not _atlas_held(): animated_sprite_2d.rotation = signf(terrain_impulse.push.x)*0.12*terrain_impulse.height_ratio()
+	if not _atlas_held():
+		animated_sprite_2d.scale = animated_sprite_2d.scale.lerp(_visual_base_scale * stretch, 1.0 - exp( - delta * 25))
+		animated_sprite_2d.rotation = signf(terrain_impulse.push.x)*0.12*terrain_impulse.height_ratio()
 
 func speed_up(val: float):
 	SPEED += val

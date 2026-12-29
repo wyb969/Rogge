@@ -36,9 +36,6 @@ func _ready() -> void :
 	boss_current_health = health_max_value
 	health_bar.init_health(health_max_value)
 	state_left = 0.65 if role == Role.RANGED else 1.2
-	var fill: = StyleBoxFlat.new()
-	fill.bg_color = ROLE_COLORS[role]
-	health_bar.add_theme_stylebox_override("fill", fill)
 	_update_title()
 	_layout_hud()
 
@@ -156,7 +153,7 @@ func apply_hit(data: Dictionary) -> void :
 func _layout_hud() -> void :
 	if _hud == null or _title == null:
 		return
-	preload("res://script/boss_hud_layout.gd").fit(_hud,health_bar,_title,_action_label,role)
+	preload("res://script/boss_hud_layout.gd").fit(_hud,health_bar,_title,_action_label,role,ROLE_COLORS[role])
 
 func refresh_language() -> void:
 	super.refresh_language()

@@ -49,6 +49,7 @@ func _atlas_held() -> bool:
 
 func exit_atlas() -> void:
 	atlas = null
+	if is_instance_valid(health_bar): health_bar.position = _health_position(terrain_impulse.height())
 	_atlas_queued = false
 	if atlas_air > 0.0:
 		_cancel_dash()
@@ -177,6 +178,7 @@ func _ready() -> void :
 	_visual_base_scale = animated_sprite_2d.scale
 	_visual_base_position = animated_sprite_2d.position
 	_health_base_position = health_bar.position
+	health_bar.mark_player()
 	health_bar.init_health(player_health)
 	max_player_health = player_health
 	play_ring_tween()
@@ -506,6 +508,12 @@ func melee_kick(direction: Vector2, pixels: float) -> void:
 	if dashing or _hurt_punch > 0 or terrain_impulse.is_active(): return
 	if _swing_kick.length_squared() < pixels*pixels: _swing_kick = direction*pixels
 
+# The pilot shares the same HP and shield. Keep them at the ground shadow
+# while the suit flies and swings captives across its head.
+func _health_position(lift: float) -> Vector2:
+	if is_instance_valid(atlas): return Vector2(_health_base_position.x,10)
+	return _health_base_position+Vector2.UP*lift
+
 func _tick_visuals(delta: float) -> void :
 	if terrain_impulse.advance_visual(delta):
 		var feedback := JUICE.find(self)
@@ -514,7 +522,7 @@ func _tick_visuals(delta: float) -> void :
 	if dashing or terrain_impulse.is_active() or _hurt_punch > 0: _swing_kick = Vector2.ZERO
 	animated_sprite_2d.position = _visual_base_position+Vector2.UP*lift + _swing_kick.round()
 	_swing_kick = _swing_kick.move_toward(Vector2.ZERO, delta*34.0)
-	health_bar.position = _health_base_position+Vector2.UP*lift
+	health_bar.position = _health_position(lift)
 	player_ring.queue_redraw()
 	_hurt_punch = move_toward(_hurt_punch, 0, delta * 8)
 	# Constant scale and axis alignment while walking avoid crawling pixel edges.
@@ -885,5 +893,5 @@ func clear_terrain_impulse() -> void:
 		animated_sprite_2d.position = _visual_base_position
 		animated_sprite_2d.scale = _visual_base_scale
 		animated_sprite_2d.rotation = 0
-	if is_instance_valid(health_bar): health_bar.position = _health_base_position
+	if is_instance_valid(health_bar): health_bar.position = _health_position(0)
 	if is_instance_valid(player_ring): player_ring.queue_redraw()

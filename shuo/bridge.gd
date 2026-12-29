@@ -1,6 +1,7 @@
 extends Node2D
 ## Keep the stage, weather, and the player's spring camera for the entire fight.
 ## Local combat positions are relative to entry, with the same scale on both axes.
+const METER := preload("res://script/meter_paint.gd")
 const HUD := preload("res://script/boss_hud_layout.gd")
 const UNIT := 1.42
 const FOOT := Vector2(0,17)
@@ -97,8 +98,10 @@ func _draw_status() -> void:
 	_caption(x,y+14*ui,w*.58,L10n.text("鸣雷将 · 朔")+("  II" if enemy.phase else "  I"),HORIZONTAL_ALIGNMENT_LEFT,n,boss_color)
 	_caption(x+w*.53,y+14*ui,w*.47,enemy.action_name(),HORIZONTAL_ALIGNMENT_RIGHT,n,PAPER)
 	var hp: float = clampf(enemy.boss_current_health/enemy.health_max_value,0,1)
-	status.draw_rect(Rect2(x,y+20*ui,w,7*ui),Color("502831"))
-	status.draw_rect(Rect2(x,y+20*ui,w*hp,7*ui),Color("fb6951"))
+	var hp_box := Rect2(x,y+20*ui,w,7*ui)
+	status.draw_rect(hp_box,METER.TRACK)
+	METER.draw_boss(status,hp_box,hp,boss_color,ui)
+	# The white midpoint marks Shuo's phase change.
 	status.draw_rect(Rect2(x+w*.5-ui,y+19*ui,2*ui,9*ui),PAPER)
 	var weak: bool = enemy.exposed()
 	var t: float = enemy.meter()
@@ -109,7 +112,9 @@ func _draw_status() -> void:
 	for j in enemy.BREAK_HITS:
 		var fill := clampf(t*enemy.BREAK_HITS-j,0.0,1.0)
 		var r := Rect2(x+j*pitch,start,pitch-1,6*ui)
-		status.draw_rect(r,Color("364655"))
+		status.draw_rect(r,METER.TRACK)
 		r.size.x *= fill
-		if fill>0: status.draw_rect(r,bar_color)
+		if fill > 0:
+			status.draw_rect(r,bar_color)
+			status.draw_rect(Rect2(r.position,Vector2(r.size.x,ui)),Color(PAPER,0.32))
 	_caption(x+w*.54,start+8*ui,w*.46,enemy.meter_text(),HORIZONTAL_ALIGNMENT_RIGHT,maxi(11,roundi(13*ui)),col)

@@ -1,5 +1,6 @@
 extends "res://script/enemy_shell.gd"
 
+const METER := preload("res://script/meter_paint.gd")
 const DANGER_ART := preload("res://script/danger_art.gd")
 const SLAM_RADIUS: = 70.0
 const GUARDIAN_WINDUP := 0.85
@@ -103,8 +104,7 @@ func _draw() -> void :
 		draw_arc(center, radius, 0, TAU, 64, Color(1.0, 0.8, 0.6, 0.7), 1.0, true)
 
 	draw_arc(Vector2.ZERO, 15.0, 0, TAU, 48, Color(1.0, 0.78, 0.2, 0.8), 1.0, true)
-	draw_rect(Rect2(-22, -34, 44, 5), Color(0.03, 0.025, 0.035))
-	draw_rect(Rect2(-21, -33, 42.0 * clampf(health / max_health, 0, 1), 3), Color(1.0, 0.76, 0.18))
+	METER.draw_compact(self, Rect2(-22,-35,44,6), health / maxf(max_health,1), GamePalette.ENEMY_AMBER, 2, GamePalette.MARKER_GOLD)
 
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()

@@ -69,10 +69,10 @@ one_shot = true
 
 [node name="HealthBar" parent="." unique_id=9668729 instance=ExtResource("3")]
 z_index = 12
-offset_left = -14.0
-offset_top = -16.0
-offset_right = 12.0
-offset_bottom = -11.0
+offset_left = -10.0
+offset_top = -25.0
+offset_right = 16.0
+offset_bottom = -20.0
 
 [node name="player_ring" type="Sprite2D" parent="." unique_id=15386112]
 position = Vector2(-1, 19.000002)

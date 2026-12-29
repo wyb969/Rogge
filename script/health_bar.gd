@@ -1,5 +1,9 @@
 extends ProgressBar
 
+const METER := preload("res://script/meter_paint.gd")
+var _player := false
+var _boss_gem := Color.TRANSPARENT
+
 @onready var timer: Timer = $Timer
 @onready var demage_bar: ProgressBar = $DemageBar
 
@@ -67,13 +71,28 @@ func _apply_shield_layout() -> void :
 	var active := _shield > 0.0 and hp > 0.0 and max_hp > 0.0
 	var full := active and _shield >= max_hp
 	shield_fill.visible = active
-	var ratio := minf(_shield / max_hp, 1.0) if active else 0.0
-	shield_fill.set_anchor(SIDE_LEFT, 1.0 - ratio, true)
+	var shield_ratio := minf(_shield / max_hp, 1.0) if active else 0.0
+	shield_fill.set_anchor(SIDE_LEFT, 1.0 - shield_ratio, true)
 	if full != _shield_light.visible:
 		_shield_light.visible = full
 		_pulse_time = 0.0
 		shield_fill.color = SHIELD_BRIGHT if full else SHIELD_GOLD
 		set_process(full)
+
+func mark_player() -> void:
+	_player = true
+	queue_redraw()
+
+func set_boss_gem(tint: Color) -> void:
+	if _boss_gem == tint: return
+	_boss_gem = tint
+	queue_redraw()
+
+func _draw() -> void:
+	if _boss_gem.a > 0:
+		METER.draw_boss(self, Rect2(Vector2.ZERO,size), ratio, _boss_gem, size.y/12.0)
+	else:
+		METER.draw_health(self, size, ratio, _player)
 
 func _ready() -> void :
 	set_process(false)
@@ -85,6 +104,7 @@ func _create_shield_fill() -> void:
 	shield_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shield_fill.color = SHIELD_GOLD
 	shield_fill.z_index = 1
+	shield_fill.draw.connect(METER.draw_shield.bind(shield_fill))
 	add_child(shield_fill)
 	shield_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shield_light = ColorRect.new()

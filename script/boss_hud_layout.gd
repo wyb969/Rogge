@@ -4,7 +4,7 @@ const SIDE_MARGIN := 12.0
 const STATUS_ROW_HEIGHT := 26.0
 const SIDE_COLUMN_OFFSET := 148.0
 # Screen-space HUD, independent of card containers and world-camera zoom.
-static func fit(panel: Control, bar: ProgressBar, title: Label, action: Label=null, slot: int=0) -> float:
+static func fit(panel: Control, bar: ProgressBar, title: Label, action: Label=null, slot: int=0, gem: Color=GamePalette.ENEMY_RED) -> float:
 	var viewport:=panel.get_viewport()
 	var ui:=display_scale(panel)
 	var vp:=viewport.get_visible_rect().size
@@ -22,10 +22,7 @@ static func fit(panel: Control, bar: ProgressBar, title: Label, action: Label=nu
 	UiFonts.apply_to_label(title,int(13*ui),true)
 	bar.position=Vector2.ZERO
 	bar.size=Vector2(width,12*ui)
-	var trim := _trim.bind(bar)
-	if not bar.draw.is_connected(trim):
-		bar.draw.connect(trim)
-		bar.queue_redraw()
+	bar.set_boss_gem(gem)
 	if action!=null:
 		action.position=Vector2(0,36*ui)
 		action.size=Vector2(width,16*ui)
@@ -34,30 +31,6 @@ static func fit(panel: Control, bar: ProgressBar, title: Label, action: Label=nu
 	title.hide()
 	if action!=null: action.hide()
 	return ui
-
-# Draw on the existing meter; do not duplicate health, timers or state.
-# The end caps use the same diamond motif as the attack telegraphs.
-static func _trim(bar: ProgressBar) -> void:
-	var ui := bar.size.y / 12.0
-	var w := bar.size.x / ui
-	var ink := Color("131828")
-	var gold := Color("eeb966")
-	bar.draw_set_transform(Vector2.ZERO,0,Vector2.ONE * ui)
-	bar.draw_rect(Rect2(-1,-1,w+2,14),ink,false,2.0)
-	bar.draw_rect(Rect2(0,0,w,2), Color(1.0,0.9,0.72,0.4))
-	bar.draw_rect(Rect2(0,9,w,3), Color(0.21,0.05,0.18,0.42))
-	for part in range(1,4):
-		var x := roundf(w*part/4.0)
-		bar.draw_rect(Rect2(x-1,0,2,12),Color(ink,0.38))
-		bar.draw_rect(Rect2(x-1,-1,2,3),gold)
-	for x: float in [0.0,w]:
-		var tip := Vector2(x,6)
-		for radius in [9.0,6.0,3.0]:
-			var d := Vector2.RIGHT*float(radius)
-			var n := d.orthogonal()
-			var tint := ink if radius == 9 else (gold if radius == 6 else Color("842e44"))
-			bar.draw_colored_polygon(PackedVector2Array([tip+d,tip+n,tip-d,tip-n]),tint)
-	bar.draw_set_transform(Vector2.ZERO)
 
 static func display_scale(owner: Node) -> float:
 	var viewport:=owner.get_viewport()

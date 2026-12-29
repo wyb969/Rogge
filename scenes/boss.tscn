@@ -79,10 +79,6 @@ _data = {
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_djk6d"]
 size = Vector2(85, 125)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jncid"]
-bg_color = Color(0.7372549, 0.3019608, 0.30980393, 1)
-border_color = Color(0.29411766, 0.6039216, 0.15294118, 1)
-
 [node name="Boss" type="CharacterBody2D" unique_id=1458650795]
 collision_layer = 8
 script = ExtResource("1")
@@ -113,6 +109,5 @@ offset_left = -70.0
 offset_top = -105.0
 offset_right = 70.0
 offset_bottom = -93.0
-theme_override_styles/fill = SubResource("StyleBoxFlat_jncid")
 
 [connection signal="timeout" from="RushTimer" to="." method="_on_rush_timer_timeout"]

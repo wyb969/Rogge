@@ -1,5 +1,6 @@
 extends Node2D
 
+const METER := preload("res://script/meter_paint.gd")
 const HUD_LAYOUT := preload("res://script/boss_hud_layout.gd")
 var level: int = 0
 var coin_number: int = 0
@@ -13,13 +14,16 @@ func _ready() -> void :
 	label.text=L10n.text("等级 %d") % level
 	progress_bar.modulate = Color.WHITE
 	progress_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var back := preload("res://script/painted_ui.gd").MOSS
+	var back := StyleBoxFlat.new()
+	back.bg_color = GamePalette.XP_TRACK
 	var fill: = StyleBoxFlat.new()
 	fill.bg_color = GamePalette.XP_BAR
-	fill.set_corner_radius_all(4)
 	progress_bar.add_theme_stylebox_override("background", back)
 	progress_bar.add_theme_stylebox_override("fill", fill)
-	progress_bar.add_theme_color_override("font_color", Color(0.9, 0.94, 0.9))
+	progress_bar.add_theme_color_override("font_color", GamePalette.HIT_FLASH_WHITE)
+	progress_bar.add_theme_color_override("font_outline_color", GamePalette.INK)
+	progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	progress_bar.draw.connect(METER.draw_xp.bind(progress_bar))
 	pickup_glow = preload("res://script/xp_pickup_glow.gd").new()
 	progress_bar.add_child(pickup_glow)
 	pickup_glow.bind(progress_bar)
@@ -40,6 +44,7 @@ func _fit_hud() -> void:
 	UiFonts.apply_to_label(label,int(16*ui))
 	progress_bar.custom_minimum_size=Vector2(200*ui,30*ui)
 	progress_bar.add_theme_font_size_override("font_size",int(16*ui))
+	progress_bar.add_theme_constant_override("outline_size",maxi(1,roundi(2*ui)))
 	# The portrait font minimum may still be cached during size_changed.
 	row.set_deferred("size",Vector2(276,30)*ui)
 

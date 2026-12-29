@@ -102,9 +102,6 @@ func _setup_overlay() -> void:
 	health_bar.show()
 	for control in [_panel,_title,_badge,health_bar,health_bar.demage_bar]:
 		control.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = MOVE.HOT
-	health_bar.add_theme_stylebox_override("fill",fill)
 	_title.add_theme_constant_override("outline_size",3)
 	_title.add_theme_color_override("font_outline_color",DANGER_ART.INK)
 	_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -114,7 +111,7 @@ func _setup_overlay() -> void:
 	_fit()
 
 func _fit() -> void:
-	var ui := HUD.fit(_panel,health_bar,_title)
+	var ui := HUD.fit(_panel,health_bar,_title,null,0,MOVE.HOT)
 	_badge.size = Vector2.ONE*20*ui
 	_badge.position = Vector2(0,15)*ui
 	_title.position = Vector2(24,16)*ui

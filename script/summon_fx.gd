@@ -1,6 +1,7 @@
 extends RefCounted
 ## Render only the controller's snapshots. No physics queries, per-enemy timers,
 ## scene nodes or particle spawns. The shield markers have a fixed draw budget.
+const METER := preload("res://script/meter_paint.gd")
 const ART := preload("res://script/summon_art.gd")
 const SHEET := preload("res://assest/summon/effects.png")
 const GLOW := Rect2(392,44,80,80)
@@ -106,12 +107,11 @@ static func _units(c: Node2D, t: float, hostile: bool) -> void:
 		if bot.hurt > 0:
 			_sprite(c,FLASH,at - Vector2(0,20),Vector2(29,21),Color(1,1,1,bot.hurt/0.12))
 		# Compact above-body meter, no controls or labels. Warn before retirement.
-		var bar := (at - Vector2(15,BAR_Y[i])).round()
-		c.draw_rect(Rect2(bar,Vector2(30,4)),Color(0.03,0.06,0.1,0.87))
+		var bar := (at - Vector2(15,BAR_Y[i]+2)).round()
 		if bot.life < 1.7:
 			col.a = 0.55 + 0.45 * cos(t*16.0)
 		var ratio := clampf(bot.hp/float(bot.data.hp),0,1)
-		c.draw_rect(Rect2(bar+Vector2.ONE,Vector2(28*ratio,2)),col)
+		METER.draw_compact(c, Rect2(bar,Vector2(30,6)), ratio, col, 3, HOT if hostile else Color.TRANSPARENT)
 	if not c.piloting: return
 	var feet: Vector2 = c._origin
 	var age: float = c._age

@@ -388,10 +388,6 @@ Locked! Move sideways,Locked! Move sideways,锁定！横向移动
 Locking on · Move sideways,Locking on · Move sideways,锁定中 · 准备横移
 Loot Courier spotted! Catch it for XP and a reroll.,Loot Courier spotted! Catch it for XP and a reroll.,宝囊精出现！追上它获得经验和重抽次数
 Loot Courier · %ds,Loot Courier · %ds,宝囊精 · %ds
-"Lv.%d  →  Lv.%d
-同一张卡连续升级 %d 次，领取后生效","Rank %d → %d
-Upgrade this card %d times when claimed","Lv.%d  →  Lv.%d
-同一张卡连续升级 %d 次，领取后生效"
 Master Volume,Master Volume,音量
 Max Bullet Damage,Max Bullet Damage,单弹上限
 Max Health,Max Health,最大生命
@@ -469,10 +465,6 @@ Overlapping zones do not stack damage; no crits or status spread","敌人脚下�
 重叠区域不叠伤，不触发暴击和异常传播"
 Rain,Rain,雨天
 Rampaging Lizard / %s%s,Rampaging Lizard / %s%s,狂奔巨蜥 / %s%s
-"Rank %d → %d
-Upgrade this card %d times when claimed","Rank %d → %d
-Upgrade this card %d times when claimed","Lv.%d  →  Lv.%d
-同一张卡连续升级 %d 次，领取后生效"
 "Rank 5 Banana Fan + Molotov / Poison
 One extra status tick per gust, with no repeated hits or spread","Rank 5 Banana Fan + Molotov / Poison
 One extra status tick per gust, with no repeated hits or spread","芭蕉扇5级 + 汽油瓶 / 剧毒
@@ -612,10 +604,6 @@ Trial of Speed,Trial of Speed,速度试炼
 "Trial of Speed · Dash, then strike","Trial of Speed · Dash, then strike",速度试炼 · 冲刺后反击
 Trigger Interval,Trigger Interval,触发间隔
 Up to 12 books; later upgrades increase damage,Up to 12 books; later upgrades increase damage,最多12本 · 达上限后继续增伤
-"Upgrade a random card
-+2 ranks: 80% · +3 ranks: 15% · +1 rank: 5%","Upgrade a random card
-+2 ranks: 80% · +3 ranks: 15% · +1 rank: 5%","随机一张卡，直接提升等级
-+2 级 80%  ·  +3 级 15%  ·  +1 级 5%"
 VICTORY,VICTORY,胜利
 Vitality %d/3,Vitality %d/3,生机组合 %d/3
 Vitality active,Vitality active,生机组合 已激活
@@ -1208,10 +1196,6 @@ One extra status tick per gust, with no repeated hits or spread","芭蕉扇5级 
 阴天,Overcast,阴天
 阵风会推偏普通移动,Gusts push normal movement sideways,阵风会推偏普通移动
 阵风场景 · 风向 / 偏移,Wind · Trails / Drift,阵风场景 · 风向 / 偏移
-"随机一张卡，直接提升等级
-+2 级 80%  ·  +3 级 15%  ·  +1 级 5%","Upgrade a random card
-+2 ranks: 80% · +3 ranks: 15% · +1 rank: 5%","随机一张卡，直接提升等级
-+2 级 80%  ·  +3 级 15%  ·  +1 级 5%"
 难度  Difficulty,Difficulty,难度
 集齐无人机 + 枪支 + 炸弹可激活军械护盾,Equip Drone + Gun + Bomb to activate the Arsenal shield,集齐无人机 + 枪支 + 炸弹可激活军械护盾
 雨天,Rain,雨天
@@ -1466,8 +1450,15 @@ Lava Tortoise,Lava Tortoise,熔岩玄龟
 "The armored guardian rolls, creates lava rings and drops embers. Avoid lingering in close danger zones; phase two leaves shorter openings. Victory grants Stone Aegis, followed by the Trial of Speed.","The armored guardian rolls, creates lava rings and drops embers. Avoid lingering in close danger zones; phase two leaves shorter openings. Victory grants Stone Aegis, followed by the Trial of Speed.",防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。
 宝藏守卫,Treasure Guardian,宝藏守卫
 Treasure Guardian,Treasure Guardian,宝藏守卫
-中途出现的精英奖励敌人，生命较多，会预警后重击周围。击败后获得老虎机奖励：随机一张卡通常升两级，少量情况升三级或一级。,"A durable mid-run bonus enemy with a warned area slam. Defeat it for a lottery reward: a random card usually gains two ranks, occasionally three or one.",中途出现的精英奖励敌人，生命较多，会预警后重击周围。击败后获得老虎机奖励：随机一张卡通常升两级，少量情况升三级或一级。
-"A durable mid-run bonus enemy with a warned area slam. Defeat it for a lottery reward: a random card usually gains two ranks, occasionally three or one.","A durable mid-run bonus enemy with a warned area slam. Defeat it for a lottery reward: a random card usually gains two ranks, occasionally three or one.",中途出现的精英奖励敌人，生命较多，会预警后重击周围。击败后获得老虎机奖励：随机一张卡通常升两级，少量情况升三级或一级。
+守卫会预警后重击周围。击败它可开宝箱，三个槽位各出一张卡或留空。全空、1 张、2 张、3 张的概率分别为 1%、13%、71%、15%。每张升 1 级，可重复，不超过等级上限。,"The Guardian warns before slamming the ground. Defeat it to open a chest. Each slot holds a card or a blank. The chances of 0, 1, 2 or 3 cards are 1%, 13%, 71% and 15%. Each card grants one rank. Repeats are possible up to the rank cap.",守卫会预警后重击周围。击败它可开宝箱，三个槽位各出一张卡或留空。全空、1 张、2 张、3 张的概率分别为 1%、13%、71%、15%。每张升 1 级，可重复，不超过等级上限。
+"The Guardian warns before slamming the ground. Defeat it to open a chest. Each slot holds a card or a blank. The chances of 0, 1, 2 or 3 cards are 1%, 13%, 71% and 15%. Each card grants one rank. Repeats are possible up to the rank cap.","The Guardian warns before slamming the ground. Defeat it to open a chest. Each slot holds a card or a blank. The chances of 0, 1, 2 or 3 cards are 1%, 13%, 71% and 15%. Each card grants one rank. Repeats are possible up to the rank cap.",守卫会预警后重击周围。击败它可开宝箱，三个槽位各出一张卡或留空。全空、1 张、2 张、3 张的概率分别为 1%、13%、71%、15%。每张升 1 级，可重复，不超过等级上限。
+差一点！,So close!,差一点！
+So close!,So close!,差一点！
+开始,Start,开始
+领取,Claim,领取
+Claim,Claim,领取
+出发,Go,出发
+Go,Go,出发
 生机组合,Vitality Combo,生机组合
 Vitality Combo,Vitality Combo,生机组合
 同时装备拾取、移速和回复：经验获取增加百分之三十，移动速度与治疗效果增加百分之二十。同组装备边缘同步发光。,"Equip Pickup, Move Speed and Regeneration together for +30% experience, +20% move speed and +20% healing. Matching equipment borders glow in sync.",同时装备拾取、移速和回复：经验获取增加百分之三十，移动速度与治疗效果增加百分之二十。同组装备边缘同步发光。
@@ -1772,7 +1763,6 @@ Meeseeks 盒子,Meeseeks Box,Meeseeks 盒子
 末峰击碎冰壳，十二级解锁碎冰溅射。,The final peak shatters ice shells. Shards deal splash damage at Lv.12.,末峰击碎冰壳，十二级解锁碎冰溅射。
 鞭梢甩出范围鞭花，十二级解锁回抽二次命中。,The whip tip cracks in an area. The return swing can hit again at Lv.12.,鞭梢甩出范围鞭花，十二级解锁回抽二次命中。
 冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。,Dashing releases a shockwave. Each contributing weapon adds twice its level in damage.,冲刺时释放橙色震波，每项觉醒武器贡献自身等级两倍的伤害。
-%s ×%d（每张 +1 级）,%s ×%d (+1 level each),%s ×%d（每张 +1 级）
 折光弦,Prism Line,折光弦
 雷暴之眼,Storm Eye,雷暴之眼
 毒雾逆流,Backdraft,毒雾逆流

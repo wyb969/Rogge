@@ -105,7 +105,7 @@ func _run() -> void :
 	await process_frame
 	await process_frame
 	var lottery: Node = game.treasure_lottery
-	lottery.bonus_levels = 3
+	lottery.open_lottery([entry], game.equipment_panel, false, 99)
 	lottery._reveal()
 	lottery._button.pressed.emit()
 	lottery._button.pressed.emit()

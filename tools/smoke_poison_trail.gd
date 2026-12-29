@@ -206,8 +206,8 @@ func _run() -> void :
 	game.equipment_panel._slots.poison_trail.level = 4
 	var lottery: Node = load("res://script/treasure_lottery.gd").new()
 	game.add_child(lottery)
-	lottery.open_lottery([entry], game.equipment_panel)
-	_expect(lottery.bonus_levels == 1 and lottery.old_level == 4, "a tiny capped debug lottery displays the actual remaining rank")
+	lottery.open_lottery([entry], game.equipment_panel, false, 99)
+	_expect(lottery.bonus_levels == 1 and lottery.outcomes.count({}) == 2, "a tiny capped debug lottery displays the actual remaining rank")
 	lottery.hide()
 	paused = false
 	game._on_treasure_claimed("poison_trail", 3)

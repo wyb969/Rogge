@@ -10,10 +10,10 @@ func _expect(ok: bool, message: String) -> void :
 		failures.append(message)
 
 func _run() -> void :
-	var distribution: = {1: 0, 2: 0, 3: 0}
+	var distribution := {0: 0, 1: 0, 2: 0, 3: 0}
 	for roll in 100:
 		distribution[LOTTERY.bonus_for_roll(roll)] += 1
-	_expect(distribution == {1: 5, 2: 80, 3: 15}, "exact 5/80/15 probability intervals")
+	_expect(distribution == {0: 1, 1: 13, 2: 71, 3: 15}, "0/1/2/3 cards have exact 1/13/71/15 weights, average two")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
@@ -83,19 +83,31 @@ func _run() -> void :
 	_expect(is_instance_valid(lottery) and lottery.visible and paused, "chest opens after level selection and pauses combat")
 	_expect( not game.pause_menu.visible and not game._lottery_pending, "no overlapping reward menus")
 	lottery.set_process(false)
-	var chosen_id: = str(lottery.reward.id)
-	var chosen_bonus: int = lottery.bonus_levels
-	var before: int = game.equipment_panel.get_level(chosen_id)
+	var batches: Array = []
+	lottery.reward_claimed.connect(func(ids: Array[String]): batches.append(ids))
+	var drawn: Array = lottery.outcomes.duplicate(true)
+	var ids: Array[String] = []
+	var before := {}
+	for card in drawn:
+		if card.is_empty(): continue
+		ids.append(card.id)
+		before[card.id] = game.equipment_panel.get_level(card.id)
+	_expect(drawn.size() == 3 and ids.size() == lottery.bonus_levels, "every non-blank reel grants one rank")
 	lottery._button.pressed.emit()
 	lottery._button.pressed.emit()
 	_expect(lottery.spinning and lottery._button.disabled, "spin button cannot double spin")
 	for i in 31:
 		lottery._process(0.1)
-	_expect(lottery.revealed and not lottery.spinning and str(lottery.reward.id) == chosen_id and lottery.bonus_levels == chosen_bonus, "animation reveals the original draw without reroll")
-	_expect(game.equipment_panel.get_level(chosen_id) == before, "no stats granted until claim")
-	_expect(lottery._burst.strength == chosen_bonus, "gold rays and sparkle density increase with prize tier")
-	for reel in lottery._reels:
-		_expect(reel.texture.resource_path == str(lottery.reward.icon), "all three reels stop on the reward card")
+	_expect(lottery.revealed and not lottery.spinning and lottery.outcomes == drawn, "animation reveals the original draw without reroll")
+	for id in before:
+		_expect(game.equipment_panel.get_level(id) == before[id], "no stats granted until claim")
+	_expect(batches.is_empty(), "animation cannot settle the chest")
+	for i in drawn.size():
+		var icon: Texture2D = lottery._reels[i].texture
+		if drawn[i].is_empty():
+			_expect(icon == null, "a blank has no stale icon")
+		else:
+			_expect(icon != null and icon.resource_path == drawn[i].icon, "each reel stops on its own reward")
 	for size in [Vector2i(390, 844), Vector2i(900, 500)]:
 		root.size = size
 		await process_frame
@@ -105,26 +117,50 @@ func _run() -> void :
 		_expect(bounds.encloses(lottery._button.get_global_rect()), "claim fits %s" % size)
 	lottery._button.pressed.emit()
 	lottery._button.pressed.emit()
-	_expect(game.equipment_panel.get_level(chosen_id) == before + chosen_bonus, "claim grants exactly N real upgrade levels once")
-	_expect( not paused and not lottery.visible, "claim resumes combat")
+	_expect(batches == [ids], "claim emits exactly one batch in reel order")
+	for id in before:
+		_expect(game.equipment_panel.get_level(id) == before[id] + ids.count(id), "claim grants each rank exactly once")
+	_expect(not paused and not lottery.visible and spawner._mini_reward_claimed, "claim resumes combat and releases the guardian gate")
 
 	var necklace_data: Dictionary
+	var ring_data: Dictionary
 	for card in game.pause_menu.upgrade_pool:
-		if card.id == "monster_necklace":
-			necklace_data = card
-	for tier in [1, 2, 3]:
+		if card.id == "monster_necklace": necklace_data = card
+		if card.id == "lightning_ring": ring_data = card
+	var rolls := [0, 1, 14, 85]
+	for tier in rolls.size():
 		var old: int = player.monster_necklace_level
-		lottery.open_lottery([necklace_data], game.equipment_panel)
-		lottery.bonus_levels = tier
+		batches.clear()
+		spawner._mini_reward_claimed = false
+		lottery.open_lottery([necklace_data], game.equipment_panel, false, rolls[tier])
+		_expect(lottery.bonus_levels == tier and lottery.outcomes.count({}) == 3 - tier, "tier %d keeps its blanks" % tier)
 		lottery._reveal()
 		lottery._button.pressed.emit()
+		lottery._button.pressed.emit()
+		_expect(batches.size() == 1 and batches[0].size() == tier and not paused and spawner._mini_reward_claimed, "tier %d settles once even if empty" % tier)
 		_expect(player.monster_necklace_level == old + tier, "tier %d changes the actual necklace stat" % tier)
 		_expect(player.monster_necklace_heal_for(player.monster_necklace_level) == (old + tier) * 5, "healing scales for tier %d" % tier)
 
-	lottery.open_lottery([necklace_data], game.equipment_panel)
+	# Exactly three ranks of room in total guarantees a mixed hand in any order.
+	var first := necklace_data.duplicate()
+	var second := ring_data.duplicate()
+	first.max_level = game.equipment_panel.get_level(first.id) + 1
+	second.max_level = game.equipment_panel.get_level(second.id) + 2
+	batches.clear()
+	lottery.open_lottery([first, second], game.equipment_panel, false, 99)
+	lottery._reveal()
+	lottery._button.pressed.emit()
+	_expect(batches.size() == 1 and batches[0].count(first.id) == 1 and batches[0].count(second.id) == 2, "one capped card leaves room for two copies of the other card")
+	_expect(player.monster_necklace_level == first.max_level and game.lightning_ring.level == second.max_level, "mixed cards change both live stats")
+
+	lottery.open_lottery([first, second], game.equipment_panel, false, 99)
+	_expect(lottery._pool.is_empty() and lottery.bonus_levels == 0, "a fully capped pool yields no phantom ranks")
 	game.on_level_up(8)
 	_expect( not game.pause_menu.visible, "lottery defers a later level-up")
-	lottery._reveal()
+	lottery._button.pressed.emit()
+	for i in 31:
+		lottery._process(0.1)
+	_expect(lottery.revealed and lottery.outcomes == [{}, {}, {}], "empty pool still finishes the spin")
 	lottery._button.pressed.emit()
 	await process_frame
 	_expect(game.pause_menu.visible and paused, "queued level-up opens after claim")
@@ -169,7 +205,7 @@ func _run() -> void :
 	game.beast_powers.reward_claim.pressed.emit()
 	_expect(game.beast_powers.unlocked.has(0), "stage-three blessing unlocks the healing power")
 	if failures.is_empty():
-		print("TREASURE LOTTERY OK: third stage, real mini-boss, safe warning, one reward, probability intervals, actual stacked stats, pause ordering, responsive UI and victory")
+		print("TREASURE LOTTERY OK: third stage, real mini-boss, safe warning, batch claims, exact weights, empty and mixed reels, rank caps, pause ordering, responsive UI and victory")
 	else:
 		for failure in failures:
 			push_error(failure)

@@ -100,7 +100,7 @@ func _run() -> void:
 	var choices: Array = game.pause_menu.available_upgrades().filter(func(card): return card.id == "dragon_amp")
 	var chest: Node = game.TREASURE_LOTTERY.new()
 	game.add_child(chest)
-	chest.open_lottery(choices, game.equipment_panel, true)
+	chest.open_lottery(choices, game.equipment_panel, true, 99)
 	expect(choices.size() == 1 and chest.bonus_levels == 1, "treasure grants only the remaining amp cooldown level")
 	game.forge.add_card("dragon_amp")
 	expect(not game.pause_menu.available_upgrades().any(func(card): return card.id == "dragon_amp"), "fully upgraded amp leaves both draft and treasure pools")

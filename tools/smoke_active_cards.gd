@@ -28,8 +28,12 @@ func check_spin(machine: Node) -> void:
 	if not machine.spinning: machine._on_button()
 	for frame in 31:
 		machine._process(0.1)
-		for reel in machine._reels:
-			check(reel.texture.resource_path in icons, "retired artwork on a spinning reel")
+		for i in machine._reels.size():
+			var icon: Texture2D = machine._reels[i].texture
+			if icon == null:
+				check(i < machine.outcomes.size() and machine.outcomes[i].is_empty(), "only a blank reel may have no icon")
+			else:
+				check(icon.resource_path in icons, "retired artwork on a spinning reel")
 	check(machine.revealed, "lottery finishes normally")
 
 func check_starter() -> void:
@@ -114,12 +118,13 @@ func check_draft(game: Node, forged: bool) -> void:
 	root.add_child(chest)
 	for n in 64:
 		chest.open_lottery(stale if n == 0 else eligible, panel, forged)
-		check(chest.reward.id in active, "retired treasure")
+		for card in chest.outcomes:
+			check(card.is_empty() or card.id in active, "retired treasure")
 		if n == 0:
 			check(chest._pool == [original.front()], "stale chest leaves only one eligible prize")
 			check_spin(chest)
 		elif n == 1:
-			check_pool(chest._pool, "treasure reels")
+			check(chest._pool == menu.available_upgrades(), "reels skip capped ranks even for a stale pool")
 			check_spin(chest)
 	chest.queue_free()
 	paused = false

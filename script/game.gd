@@ -1107,7 +1107,7 @@ func _show_next_reward() -> void :
 		_lottery_pending = false
 		if not is_instance_valid(treasure_lottery):
 			treasure_lottery = TREASURE_LOTTERY.new()
-			treasure_lottery.reward_claimed.connect(_on_treasure_claimed)
+			treasure_lottery.reward_claimed.connect(_on_treasure_batch_claimed)
 			add_child(treasure_lottery)
 		treasure_lottery.open_lottery(pause_menu.available_upgrades(), equipment_panel, forge.enabled)
 	elif _blessing_pending >= 0:
@@ -1125,11 +1125,16 @@ func _show_next_reward() -> void :
 		_rest_pending = false
 		_open_rest_hub()
 
-func _on_treasure_claimed(upgrade_id: String, levels: int) -> void :
+func _on_treasure_claimed(upgrade_id: String, levels: int) -> void:
+	# Single-card practice presets also settle through the same batch path.
+	var ids: Array[String] = []
+	for _i in levels: ids.append(upgrade_id)
+	_on_treasure_batch_claimed(ids)
 
-
-	for _i in levels:
-		_on_upgrade_selected(upgrade_id)
+func _on_treasure_batch_claimed(ids: Array[String]) -> void:
+	for id in ids:
+		_on_upgrade_selected(id, 0)
+	# Even an empty chest releases the guardian gate and queued rewards once.
 	spawner.complete_treasure_reward()
 	get_tree().paused = false
 	call_deferred("_show_next_reward")

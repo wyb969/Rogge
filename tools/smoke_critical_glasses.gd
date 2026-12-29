@@ -85,10 +85,9 @@ func _run() -> void:
 	_expect(next.desc.contains("100%") and next.desc.contains("200%"), "rank-five preview advertises guaranteed double damage")
 	var lottery: Node = load("res://script/treasure_lottery.gd").new()
 	game.add_child(lottery)
-	lottery.open_lottery([entry], game.equipment_panel)
-	_expect(lottery.bonus_levels == 1 and lottery.old_level == 4, "lottery clamps its bonus to the one remaining rank")
-	lottery.reward_claimed.connect(func(id: String, ranks: int):
-		for _i in ranks: game._on_upgrade_selected(id))
+	lottery.open_lottery([entry], game.equipment_panel, false, 99)
+	_expect(lottery.bonus_levels == 1 and lottery.outcomes.count({}) == 2, "lottery clamps its bonus to the one remaining rank")
+	lottery.reward_claimed.connect(game._on_treasure_batch_claimed)
 	lottery._reveal()
 	lottery._on_button()
 	lottery.hide()

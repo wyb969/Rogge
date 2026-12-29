@@ -35,6 +35,9 @@ func run() -> void:
 				var scale: float=(root.get_final_transform()*Vector2.DOWN-root.get_final_transform()*Vector2.ZERO).length()
 				expect(bar.size.y*scale>=11.5,"health bar physical size")
 		for boss in g.spawner._active_bosses:
+			# move_and_slide() reads the engine delta, even with a manual
+			# _physics_process call. Sample in physics, independently of render FPS.
+			await physics_frame
 			var start: Vector2=boss.position
 			for i in 30:
 				if i%5==0:boss.apply_electric_stun(1)

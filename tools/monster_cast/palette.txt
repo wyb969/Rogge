@@ -1,0 +1,5 @@
+k=1a132b dark ink, d=502849 shadow, b=8a486f mauve, w=fff1bf butter cream, h=fffde8 ivory,
+a=acd941 lime, g=65a13b leaf, j=20634a forest, t=104044 deepest green, m=168370 teal, l=53c477 green,
+o=ff841e orange, r=cc431b burnt orange, y=ffcf59 gold, R=e52653 red, S=981b49 dark cherry, P=ff8390 pink, W=ffe9dc eggshell, B=e09bb8 rose shadow,
+v=a344b8 violet, u=582879 dark purple, p=ed94ed lavender,
+c=89e8ed icy blue, C=3aa1c7 sky blue, n=3d507d navy, s=8799b7 steel, i=d1e2e7 light metal, f=c07442 wood, F=854331 dark wood, Y=f1aa59 caramel.

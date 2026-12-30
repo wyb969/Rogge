@@ -4,6 +4,15 @@ extends Node2D
 @export var jump_delay: = 0.08
 @export var line_lifetime: = 0.14
 const MAX_VISIBLE_LINKS: = 8
+# tools/bake_gun_chain.cjs packs shorter arcs into progressively tighter rows.
+# Each row contains eight full-length poses, with the pulse arriving in pose 5.
+const ARC := preload("res://assest/effect/gun_chain.png")
+const POSES := 8
+const SPANS := [144.0, 76.0, 38.0, 16.0, 0.0]
+const CELLS := [
+	Rect2(0, 0, 192, 80), Rect2(0, 80, 112, 64), Rect2(0, 144, 64, 48),
+	Rect2(0, 192, 36, 32), Rect2(0, 224, 32, 32),
+]
 var hit_enemies: = {}
 var pool_owner: WeakRef
 var active: = false
@@ -14,7 +23,8 @@ var _range_squared: = 0.0
 var _group: StringName = &"EnemyGroup"
 var _jump_left: = 0.0
 var _tail_left: = 0.0
-var _points: Array[PackedVector2Array] = []
+var _axes: Array[Transform2D] = []
+var _bands := PackedByteArray()
 var _lives: = PackedFloat32Array()
 var _next_link: = 0
 var _rng: = RandomNumberGenerator.new()
@@ -22,10 +32,9 @@ var _rng: = RandomNumberGenerator.new()
 func _ready() -> void :
 	_rng.randomize()
 	_lives.resize(MAX_VISIBLE_LINKS)
-	for _i in MAX_VISIBLE_LINKS:
-		var points: = PackedVector2Array()
-		points.resize(6)
-		_points.append(points)
+	_axes.resize(MAX_VISIBLE_LINKS)
+	_bands.resize(MAX_VISIBLE_LINKS)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	set_process(false)
 	hide()
 
@@ -104,19 +113,39 @@ func find_nearest_enemy(from_pos: Vector2, search_range: float, enemy_group: Str
 	return CombatTargets.nearest(from_pos, search_range * search_range, hit_enemies, enemy_group)
 
 func draw_line_between(start: Vector2, end: Vector2) -> void :
-	var points: = _points[_next_link]
-	var i: = 0
-	while i < 6:
-		var point: = start.lerp(end, float(i) / 5)
-		if i != 0 and i != 5: point += Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-10, 10))
-		points[i] = point
-		i += 1
-	_points[_next_link] = points
+	var travel := end - start
+	var length := travel.length()
+	var band := 0
+	if length < 6.0: band = 4
+	elif length < 25.0: band = 3
+	elif length < 54.0: band = 2
+	elif length < 106.0: band = 1
+	_bands[_next_link] = band
+	var span: float = SPANS[band]
+	if span == 0.0:
+		# Overlapping bodies get one contact star, never a degenerate quad.
+		_axes[_next_link] = Transform2D(0.0, start.lerp(end, 0.5))
+	else:
+		# Stretch along the strike only. Mirror one entire lash, never its
+		# individual poses, to keep a stable bend with no gameplay RNG draws.
+		var normal := travel.orthogonal() / length
+		if _rng.randi() & 1: normal = -normal
+		_axes[_next_link] = Transform2D(travel / span, normal, start)
 	_lives[_next_link] = line_lifetime
 	_next_link = (_next_link + 1) % MAX_VISIBLE_LINKS
 
+func _pose(left: float) -> int:
+	return clampi(floori((1.0 - left / maxf(line_lifetime, 0.001)) * POSES), 0, POSES - 1)
+
 func _draw() -> void :
-	var i: = 0
-	while i < MAX_VISIBLE_LINKS:
-		if _lives[i] > 0: draw_polyline(_points[i], Color(0.48, 0.78, 0.84, _lives[i] / maxf(line_lifetime, 0.001)), 1.8, false)
-		i += 1
+	# Positions were captured in world space at the instant of each hit.
+	var world_to_local := global_transform.affine_inverse()
+	for i in MAX_VISIBLE_LINKS:
+		if _lives[i] <= 0.0: continue
+		var band := _bands[i]
+		var src: Rect2 = CELLS[band]
+		src.position.x = src.size.x * _pose(_lives[i])
+		var pivot := (src.size - Vector2(SPANS[band], 0.0)) * 0.5 + Vector2(0.5, 0.5)
+		draw_set_transform_matrix(world_to_local * _axes[i])
+		draw_texture_rect_region(ARC, Rect2(-pivot, src.size), src)
+	draw_set_transform_matrix(Transform2D.IDENTITY)

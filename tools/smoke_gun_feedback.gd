@@ -14,6 +14,29 @@ func check(ok: bool, message: String) -> void:
 	checks += 1
 	if not ok: failures.append(message)
 
+func _check_arc(chain: Node2D, start: Vector2, end: Vector2) -> void:
+	check(chain.line_lifetime == 0.14 and chain.jump_delay == 0.08, "gun chain timing")
+	check(chain.ARC.get_size() == Vector2(1536, 256), "eight gun arc poses per band")
+	check(chain._axes[0].origin.is_equal_approx(start) and chain._bands[0] == 2, "bullet creates a short arc")
+	var span: float = chain.SPANS[chain._bands[0]]
+	check((chain._axes[0] * Vector2(span, 0)).is_equal_approx(end), "bullet connects exact strike points")
+	for pose in 8:
+		var left := 0.14 * (1.0 - (pose + 0.5) / 8.0)
+		check(chain._pose(left) == pose, "pulse pose %d" % pose)
+	# Exercise a different direction and length at every insertion, wrapping the ring.
+	var sizes := [156.0, 70.0, 34.0, 9.0, 0.0]
+	for i in 25:
+		var a := Vector2(465.5, -118.25)
+		var b: Vector2 = a + Vector2.RIGHT.rotated(i * 0.71) * sizes[i % 5]
+		var slot: int = chain._next_link
+		chain.draw_line_between(a, b)
+		var axes: Transform2D = chain._axes[slot]
+		var band: int = chain._bands[slot]
+		check(band == i % 5 and axes.is_finite() and absf(axes.determinant()) > 0.0, "short arcs never degenerate")
+		check(axes.origin.is_equal_approx(a) and (axes * Vector2(chain.SPANS[band], 0)).is_equal_approx(b), "world anchors")
+		check(is_equal_approx(axes.y.length(), 1.0), "distance does not stretch the filament width")
+	check(chain._axes.size() == 8 and chain._bands.size() == 8 and chain.get_child_count() == 0, "fixed arc slots")
+
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -49,6 +72,9 @@ func _run() -> void:
 	shot._on_body_entered(first)
 	check(first.hits.size() == 1 and first.hits[0].damage == 41 and not first.hits[0].hitstop, "one direct hit without hitstop")
 	check(second.hits.size() == 1 and second.hits[0].effect == "lightning", "real lightning chain still fires")
+	if not second.hits.is_empty():
+		check(second.hits[0].damage == shot.lightning_damage and not second.hits[0].hitstop, "original secondary hit")
+		_check_arc(second.hits[0].source, first.global_position, second.global_position)
 	check(fx.shards.size() == 8 and shot.pierce == 5, "one burst and one pierce per target")
 	var impact: Color = fx.shards.back().color
 	shot._physics_process(0.4)

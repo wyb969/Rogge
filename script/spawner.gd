@@ -178,6 +178,17 @@ func _sync_run_clock() -> void :
 	if second != seconds:
 		second = seconds
 
+# Normal waves, trial minions and training targets all use the same art path.
+func prepare_mob(actor: Node2D, data: EnemyData) -> void:
+	actor.set_player_ref(player)
+	actor.set_enemy_data(data)
+	_monster_art.apply(actor, stage, data)
+
+func place_mob(actor: Node2D, pos: Vector2) -> void:
+	actor.global_position = pos
+	if is_instance_valid(player):
+		actor._face(player.global_position - pos, false)
+
 func spawn(pos: Vector2, elite: bool):
 	if _run_closed:
 		return
@@ -189,9 +200,7 @@ func spawn(pos: Vector2, elite: bool):
 	if data == null:
 		return
 	var enemy_instance: Node2D = enemy.instantiate() if _fresh_shells.is_empty() else _fresh_shells.pop_back()
-	enemy_instance.set_player_ref(player)
-	enemy_instance.set_enemy_data(data)
-	_monster_art.apply(enemy_instance, stage, data)
+	prepare_mob(enemy_instance, data)
 	enemy_instance.add_to_group("EnemyGroup")
 	var hp_mul: = threat_hp_multiplier()
 	var dmg_mul: = threat_damage_multiplier()
@@ -206,7 +215,7 @@ func spawn(pos: Vector2, elite: bool):
 
 	enemy_instance.health *= get_parent().run_difficulty.health_scale
 	_world_root().add_child(enemy_instance)
-	enemy_instance.global_position = pos
+	place_mob(enemy_instance, pos)
 
 func note_offense_card() -> void :
 	_offense_cards += 1

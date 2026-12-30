@@ -1,8 +1,8 @@
 extends SceneTree
-## Rebuild with godot --headless -s tools/bake_stage_pixels.gd, then --import.
+## Legacy ten-row preview only. Rebuild production sheets with node tools/monster_cast/bake.cjs.
 ## Keep the supplied poses as the masters. No runtime palette or filter pass.
 const SOURCE := "res://assest/stage_monsters/"
-const DEST := "res://rogge_art/pixel-monsters/"
+const DEST := "user://legacy-stage-monsters/"
 const FAMILIES := ["appliances","dino","fastfood","furniture","kitchen","stationery","vegetables","zoo"]
 const SIZE := 32
 const STRIDE := SIZE + 2

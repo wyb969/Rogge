@@ -113,6 +113,7 @@ var _sprite_base_scale: Vector2 = Vector2.ONE
 enum ArtAction { IDLE, MOVE, ATTACK, HURT, DEFEAT }
 var _has_action_art := false
 var _idle_phase := 0.0
+const HURT_FPS := 24.0
 var _hurt_pose_left := 0.0
 var _strike_left := 0.0
 var _strike_direction := Vector2.ZERO
@@ -234,7 +235,8 @@ func set_walk_sheet(sheet: Texture2D, row: int, source_facing: int, phase: float
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_has_action_art = true
 	sprite.hframes = 20
-	sprite.vframes = 10
+	sprite.vframes = 4
+	if not is_elite: sprite.material = null # Keep the authored palette, including dark eyes.
 	sprite.frame_coords = Vector2i(0, row)
 	sprite.scale = Vector2.ONE * (24.0 / 32.0)
 	_sprite_base_scale = sprite.scale
@@ -293,6 +295,9 @@ func _process(delta: float) -> void :
 	_hit_flash_left = maxf(0, _hit_flash_left - delta)
 	sprite_2d.self_modulate = _poison_tint * Color.WHITE.lerp(preload("res://script/visual_style.gd").HIT_FLASH, clampf(_hit_flash_left / 0.065, 0, 1))
 	if terrain_impulse.is_active(): _tick_airborne_visual(delta)
+	if _has_action_art and not is_physics_processing() and _hurt_pose_left > 0:
+		_apply_move_juice(delta)
+		if _hurt_pose_left > 0: return
 	if _hit_flash_left == 0 and not terrain_impulse.is_active(): set_process(false)
 
 func is_frozen() -> bool:
@@ -435,7 +440,9 @@ func _physics_process(delta: float) -> void :
 		velocity=solar_heading*speed*status_move_scale()
 		var before:=global_position
 		move_and_collide(velocity*delta)
-		_apply_move_juice(delta,before.distance_to(global_position))
+		var motion := global_position - before
+		_face(motion, false)
+		_apply_move_juice(delta, motion.length())
 		return
 	contact_timer = maxf(0.0, contact_timer - delta)
 	var recovering: = archetype == EnemyData.Archetype.DASHER and contact_recovery_left > 0.0
@@ -513,7 +520,8 @@ func _physics_process(delta: float) -> void :
 			_face(slam_dir, false)
 		elif shot_windup > 0 or slam_windup > 0:
 			_face(dir, false)
-		elif _strike_left > 0:
+		elif _strike_left > delta:
+			# Match the pose sampled *after* the strike clock advances this tick.
 			_face(_strike_direction, false)
 		elif walking and travel.length_squared() > 0.000001:
 			_face(travel, false)
@@ -727,6 +735,9 @@ func _show_strike(direction: Vector2, frames_left: int = 3) -> void:
 func _action_column(delta: float, travel: float) -> int:
 	_strike_left = maxf(0, _strike_left - delta)
 	_hurt_pose_left = maxf(0, _hurt_pose_left - delta)
+	# A short blink overrides only the drawing. The warning, aim and attack clock keep running.
+	if _hurt_pose_left > 0:
+		return ArtAction.HURT * 4 + clampi(4 - ceili(_hurt_pose_left * HURT_FPS), 0, 3)
 	if tactical_ai != null and tactical_ai.committed and tactical_ai.slot != null:
 		var slot = tactical_ai.slot
 		var after: float = slot.age - slot.windup
@@ -737,8 +748,6 @@ func _action_column(delta: float, travel: float) -> int:
 		return ArtAction.ATTACK * 4 + 1
 	if _strike_left > 0:
 		return ArtAction.ATTACK * 4 + clampi(4 - ceili(_strike_left * 9), 1, 3)
-	if _hurt_pose_left > 0:
-		return ArtAction.HURT * 4 + clampi(4 - ceili(_hurt_pose_left * 12), 0, 3)
 	if travel > 0.001:
 		return ArtAction.MOVE * 4 + floori(_wobble * 4.0 / TAU)
 	_idle_phase = fposmod(_idle_phase + delta * 4, 4)
@@ -894,11 +903,11 @@ func get_status_echo_damage(poison_tick: float) -> float:
 func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true, impact_sound: StringName = &"body") -> float:
 	if _death_started or damage_value <= 0: return 0.0
 	var dealt: float = damage_value if damage_is_final else _mitigate(damage_value)
+	if impact and dealt > 0.0: _blink_on_hit()
 	if not quiet_feedback:
 		var feedback: = JUICE.find(self)
 		if feedback != null: feedback.hit(global_position, direction, is_elite)
 		if feedback != null and dealt > 0 and impact: feedback.impact_feedback.pulse(self,sprite_2d,false,hitstop)
-		if impact and not status_damage: _hurt_pose_left = 4.0 / 12.0
 		play_hit_tween(direction)
 		show_damage_text(dealt, status_damage, critical, visual_effect)
 		if impact and dealt > 0: AudioManager.play_enemy_hurt(impact_sound)
@@ -1046,10 +1055,21 @@ func play_hit_tween(direction: Vector2):
 	sprite_2d.self_modulate = _poison_tint
 	_hit_flash_left = 0.0
 	# Hits end the flash, but airborne motion still owns the render clock.
-	set_process(terrain_impulse.is_active())
+	set_process(terrain_impulse.is_active() or (_hurt_pose_left > 0 and not is_physics_processing()))
+
+func _blink_on_hit() -> void:
+	if not _has_action_art: return
+	_hurt_pose_left = 4.0 / HURT_FPS
+	# Stationary training targets don't tick physics. Display the hit immediately.
+	if sprite_2d != null and sprite_2d.frame_coords.x != ArtAction.HURT * 4:
+		sprite_2d.frame_coords = Vector2i(ArtAction.HURT * 4, sprite_2d.frame_coords.y)
+		if is_elite: _sync_elite_frame(sprite_2d)
+	if not is_physics_processing(): set_process(true)
 
 func take_damage(damage_value: float) -> void :
-	if damage_value > 0 and not _death_started: AudioManager.play_enemy_hurt()
+	if damage_value > 0 and not _death_started:
+		AudioManager.play_enemy_hurt()
+		_blink_on_hit()
 	_apply_health_loss(_mitigate(damage_value))
 
 func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -> void :

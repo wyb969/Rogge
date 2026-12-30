@@ -42,6 +42,25 @@ func _run() -> void :
 	other.set_process(false)
 	_expect(randi() == expected, "cosmetic random branches do not consume combat/loot RNG")
 	_expect(other.bolts[0].frames[0].trunk != bolt.frames[0].trunk, "separate casts generate new shapes")
+	# A heavy cast keeps every contact but bounds the extra branch sprites.
+	var crowd: Array[Vector2] = []
+	for i in 96:
+		crowd.append(Vector2((i % 12) * 35, (i / 12) * 25))
+	var burst: Node = game.show_lightning_strikes(crowd, game.LIGHTNING_FX.GOLD)
+	burst.set_process(false)
+	var detailed := 0
+	_expect(burst.bolts.size() == crowd.size(), "all on-screen targets receive an arc")
+	for i in burst.bolts.size():
+		var hit: Dictionary = burst.bolts[i]
+		if hit.full: detailed += 1
+		for pose in hit.frames:
+			var basis: Transform2D = pose.main
+			_expect(burst.to_global(basis.origin).is_equal_approx(crowd[i]), "texture end anchored at contact")
+			_expect((basis * Vector2(0,-192)).is_equal_approx(pose.trunk[0]), "trunk starts at its source")
+			for j in pose.branches.size():
+				_expect(pose.branches[j].origin.is_equal_approx(pose.trunk[j+1]), "side fork starts on main discharge")
+	_expect(detailed == burst.FULL_BOLTS, "secondary branches remain bounded")
+	burst.queue_free()
 	var age: float = effect.age
 	paused = true
 	await process_frame

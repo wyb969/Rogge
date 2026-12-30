@@ -769,13 +769,12 @@ func prepare_blessing_debug() -> void :
 	spawn_healing_orb(player.global_position + Vector2(-1400, 100), 5)
 	for offset in [Vector2(-120, -40), Vector2(110, -35), Vector2(90, 75)]:
 		var target: Node = load("res://scenes/enemy_shell.tscn").instantiate()
-		target.set_player_ref(player)
-		target.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(target, load("res://resource/Enemy_1.tres"))
 		target.add_to_group("EnemyGroup")
 		target.health = 2000
 		target.death_signal.connect(spawner.on_enemy_killed.bind(target))
 		add_child(target)
-		target.global_position = player.global_position + offset
+		spawner.place_mob(target, player.global_position + offset)
 		target.set_physics_process(false)
 	variety.notify(L10n.text("点击左侧四个图标：体验祝福特效、音效与全图拾取"))
 
@@ -881,13 +880,12 @@ func prepare_ink_surf_debug() -> void:
 	ink_surf.enable_debug_training()
 	for offset in [Vector2(118,-22),Vector2(135,20),Vector2(160,-5)]:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
 		actor.health = 240
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position+offset
+		spawner.place_mob(actor, player.global_position+offset)
 
 func prepare_tactical_enemy_debug() -> void:
 	spawner.timer.stop()
@@ -899,14 +897,12 @@ func prepare_tactical_enemy_debug() -> void:
 	var offsets = [Vector2(-82,30),Vector2(170,-65),Vector2(-170,-95)]
 	for i in data.size():
 		var actor: Node2D = spawner.enemy.instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(data[i])
-		spawner._monster_art.apply(actor, spawner.stage, data[i])
+		spawner.prepare_mob(actor, data[i])
 		actor.health = 320*run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position+offsets[i]
+		spawner.place_mob(actor, player.global_position+offsets[i])
 
 func _on_treasure_earned() -> void :
 
@@ -919,13 +915,12 @@ func prepare_poison_debug(rank: int) -> void :
 	variety.notify(L10n.text("剧毒踪迹 %d 级 · 移动留下毒雾\n%s") % [poison_trail.level, L10n.text("每秒 25 点伤害 · 移速降低 25%") if rank >= 5 else L10n.text("每秒 5 点伤害 · 5 级解锁减速")])
 	for at in [Vector2(-100, 0), Vector2(100, 0), Vector2(0, 110)]:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
 		actor.health = 150 * run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position + at
+		spawner.place_mob(actor, player.global_position + at)
 
 func prepare_critical_debug(rank: int) -> void:
 	for _i in clampi(rank, 1, 5): _on_upgrade_selected("critical_glasses")
@@ -933,13 +928,12 @@ func prepare_critical_debug(rank: int) -> void:
 	variety.notify(L10n.text("暴击眼镜 %d 级 · 暴击率 %d%%\n大号金色伤害字与 ! 表示暴击") % [player.critical_glasses_level, roundi(player.CRITICAL_GLASSES.chance_for(player.critical_glasses_level) * 100.0)])
 	for offset in [Vector2(95, -28), Vector2(125, 22), Vector2(-100, -45)]:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
 		actor.health = 600.0 * run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position + offset
+		spawner.place_mob(actor, player.global_position + offset)
 
 func prepare_fan_status_debug() -> void:
 	prepare_control_debug(&"fan5")
@@ -1070,14 +1064,13 @@ func prepare_light_thorn_debug() -> void:
 func _spawn_control_targets(offsets := [Vector2(95, -28), Vector2(125, 22), Vector2(165, 0), Vector2(-100, -45), Vector2(65, 105)], hp := 240.0, pace := 1.0) -> void:
 	for offset in offsets:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
 		actor.health = hp * run_difficulty.health_scale
 		actor.speed *= pace
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position + offset
+		spawner.place_mob(actor, player.global_position + offset)
 
 func prepare_bomb_debug(mode: StringName) -> void:
 	var rank := 5 if mode in [&"bomb5", &"arsenal"] else 1
@@ -1090,13 +1083,12 @@ func prepare_bomb_debug(mode: StringName) -> void:
 	variety.notify(L10n.text("炸弹 %d 级 · 自动抛投、范围爆破与击飞\n%s") % [rank, L10n.text("军械组合：每3秒获得1秒无敌") if mode == &"arsenal" else L10n.text("集齐无人机 + 枪支 + 炸弹可激活军械护盾")])
 	for offset in [Vector2(125, -28), Vector2(145, 24), Vector2(175, 0), Vector2(-145, -35), Vector2(85, 130)]:
 		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		actor.set_player_ref(player)
-		actor.set_enemy_data(load("res://resource/Enemy_1.tres"))
+		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
 		actor.health = 400.0 * run_difficulty.health_scale
 		actor.add_to_group("EnemyGroup")
 		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
 		add_child(actor)
-		actor.global_position = player.global_position + offset
+		spawner.place_mob(actor, player.global_position + offset)
 
 func prepare_growth_debug(both: bool = false) -> void:
 	for id in EQUIPMENT_COMBOS.GROWTH_MEMBERS: _on_upgrade_selected(id)

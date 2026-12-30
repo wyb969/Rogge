@@ -62,12 +62,11 @@ func _ready() -> void:
 
 func _actor(resource_name: String, offset: Vector2) -> Node2D:
 	var actor: Node2D = game.spawner.enemy.instantiate()
-	actor.set_enemy_data(load("res://resource/%s.tres" % resource_name))
-	actor.set_player_ref(game.player)
+	game.spawner.prepare_mob(actor, load("res://resource/%s.tres" % resource_name))
 	actor.add_to_group("EnemyGroup")
 	actor.death_signal.connect(game.spawner.on_enemy_killed.bind(actor))
 	game.add_child(actor)
-	actor.global_position = game.player.global_position + offset
+	game.spawner.place_mob(actor, game.player.global_position + offset)
 	actor.health = 100000
 	actor.set_physics_process(false)
 	return actor

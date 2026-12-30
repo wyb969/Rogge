@@ -755,7 +755,7 @@ function drawBeast(c,kind,t,seed=0) {
 // For the horde the profile represents a role rather than any stage's species.
 async function silhouette(kind) {
   const actor=kind.startsWith('hero');
-  const enemy={small:['vegetables',1],runner:['zoo',7],heavy:['vegetables',2],range:['kitchen',7]}[kind];
+  const enemy={small:['vegetables',1],runner:['zoo',0],heavy:['vegetables',2],range:['kitchen',1]}[kind];
   const file=actor ? 'players/'+(kind[4]||'A')+'/right' : enemy ? 'pixel-monsters/'+enemy[0] : 'pixel-bosses/'+kind+'/poses';
   const image=await loadImage(path.join(root,'rogge_art',file+'.png'));
   const w=enemy ? 32 : actor ? 16 : image.width/4,h=actor ? 24 : w;

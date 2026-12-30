@@ -52,8 +52,7 @@ func advance(delta: float, seconds: float) -> void:
 	# A stalled frame never replays missed batches. At most four instances per update.
 	for _i in mini(BATCHES[wave], maxi(0, CAPS[wave] - _enemies.size())):
 		var actor: Node2D = game.spawner.enemy.instantiate()
-		actor.set_player_ref(game.player)
-		actor.set_enemy_data(DATA[spawned % DATA.size()])
+		game.spawner.prepare_mob(actor, DATA[spawned % DATA.size()])
 		actor.setHealth((270.0 + wave * 130.0) * game.run_difficulty.health_scale)
 		actor.defense = 0.04
 		actor.contact_damage = 14.0 + wave * 4.0
@@ -64,7 +63,7 @@ func advance(delta: float, seconds: float) -> void:
 		actor.death_signal.connect(_on_enemy_killed.bind(actor))
 		game.add_child(actor)
 		var angle := _rng.randf_range(0, TAU)
-		actor.global_position = _anchor + Vector2.from_angle(angle) * _rng.randf_range(235.0, 285.0)
+		game.spawner.place_mob(actor, _anchor + Vector2.from_angle(angle) * _rng.randf_range(235.0, 285.0))
 		actor.reset_physics_interpolation()
 		_enemies.append(weakref(actor))
 		spawned += 1

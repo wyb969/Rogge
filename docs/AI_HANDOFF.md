@@ -1,5 +1,14 @@
 # ROGGE 开发交接
 
+## 20261230-155429 普通怪物和雷电表现
+
+基线为 `2816255fb2aa16d3a1f835fb329d2064cf085b21`。开发分支 `feature/monster-cast-20261230`。按 `docs/ITCH_PUBLISH.md` 核对发布回执后再快进 master。
+
+- `rogge_art/pixel-monsters` 原路径下八个主题各四行，20 列，每格 32×32。原图全部朝右。每个主题的八种战斗行为固定映射到四个造型。主线、木头人试炼的杂兵和训练靶共用 spawner 的配置与入场朝向，宝箱守卫、信使、首领保留各自资源。保留原 24 像素基础显示框及职业、精英体型倍率。按实际水平位移换向，近竖直保留上一次方向。攻击方向跟随锁定，攻击结束后第一步和致盲行走改用实际位移。受击闭眼仅短暂覆盖姿势，不修改攻击计时，持续伤害不重复闭眼。倒地由原显示池保留方向，播放叉眼。
+- 使用 Node.js 和 pngjs 运行 `node tools/monster_cast/bake.cjs`。脚本校验 640 帧的眼区、留边、落脚和单主题最多 24 色。洗衣机开关的两处粉色像素与红色合并。旧版原稿保留在 assest/stage_monsters，Web 导出排除，旧生成器改存 user://。中电剪影通过 tools/overdrive_bake/zap.cjs 从新图重采样。
+- tools/bake_gun_chain.cjs 和 tools/bake_sky_bolts.cjs 生成闪电图集。枪支连锁按距离选取八帧蓝白电弧或短距星芒，每段一个四边形，复用八个槽位。神兽金雷和闪电戒指紫雷分色，各有三段放电，每段四帧。每个目标保留落点，最多十二道主雷附带独立侧枝。美术随机数独立，未改伤害、选敌、触发间隔或投射物清除。
+- 本地 Godot 4.7.2 的 smoke_stage_monster_art、smoke_enemy_cues、smoke_tactical_enemies、smoke_wooden_trial、smoke_gun_feedback、smoke_lightning、smoke_lightning_ring 通过。原生 Compatibility 检查了怪物、预警和雷电画面。部分独立进程退出时有资源占用提示。未做实体手机或线上浏览器操作验证。正式发布另按已提交版本执行导出包预检和 Actions 通道核验。
+
 ## 20261230-105146 黄昏湖畔 · 灵魂互换
 
 在 021155 基础上开发，本地分支 `feature/soul-lake`。累计补丁基线仍为 `wyb969/Rogge@8746bf683680196460c0321dcb0d087c3b2c26cc`。私有试玩使用原来的 Godot 4.7 Web 外壳，未改 GitHub master 或 itch。

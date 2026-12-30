@@ -114,9 +114,10 @@ func _run() -> void:
 			for id in items: check(id not in retired, "retired card excluded "+id)
 			var crimson: bool = machine.COMBOS.CRIMSON_MEMBERS.all(func(id): return id in items)
 			var atlas: bool = machine.COMBOS.SUMMON_MEMBERS.all(func(id): return id in items)
-			check((bucket < 30) == (growth or arsenal or crimson or atlas), "actual full set at the 30/70 boundary")
+			var whips: bool = machine.COMBOS.WHIP_MEMBERS.all(func(id): return id in items)
+			check((bucket < 30) == (growth or arsenal or crimson or atlas or whips), "actual full set at the 30/70 boundary")
 			check(machine.WEAPONS.any(func(id): return id in items), "every opening can attack")
-			if growth or arsenal or crimson or atlas: jackpots += 1
+			if growth or arsenal or crimson or atlas or whips: jackpots += 1
 		check(jackpots == 30, "exactly 30 jackpot buckets")
 	var picker: Node = main.hero_picker
 	await _check_picker(main)
@@ -179,6 +180,9 @@ func _run() -> void:
 		if id in ["summon_bastion", "summon_lance", "summon_halo"]:
 			check(path == "res://assest/summon/%s.png" % id.trim_prefix("summon_") and load(path).get_size() == Vector2(108,108), "baked summon icon " + id)
 			continue
+		if id == "lightning_whip":
+			check(path == "res://assest/five_whips/lightning_card.png" and load(path).get_size() == Vector2(40,40), "lightning whip matches the light whip icon size")
+			continue
 		var combat_icon: bool = id in ["light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash"]
 		var side := 40 if combat_icon else 32
 		check(path.begins_with("res://rogge_art/") and load(path).get_size() == Vector2(side, side), "equipment icon " + id)
@@ -219,7 +223,7 @@ func _run() -> void:
 		poses._physics_process(0.2)
 		check(poses.current == &"idle", "no motion returns to idle")
 		actor.free()
-	if errors.is_empty(): print("HERO ART OK: four heroes, 30/70 roll boundary, three rerolls, final-only equipment, both live sets, rank zero weapons, retry, icons, directional actions, eight boss walk/idle skins")
+	if errors.is_empty(): print("HERO ART OK: four heroes, 30/70 roll boundary, three rerolls, final-only equipment, five live sets, rank zero weapons, retry, icons, directional actions, eight boss walk/idle skins")
 	else:
 		for error in errors: push_error(error)
 	quit(0 if errors.is_empty() else 1)

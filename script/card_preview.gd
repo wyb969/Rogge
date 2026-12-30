@@ -39,7 +39,7 @@ static func rank_for(game: Node, id: String) -> int:
 		"wind_emblem": return game.variety.wind_level
 		"echo_ember": return game.variety.echo_level
 		"twin_fangs", "star_maul", "cloud_pike": return game.melee_weapons.levels[id]
-		"thorn_whip", "rune_bolt", "pulse_aura": return game.arcane_weapons.levels[id]
+		"thorn_whip", "lightning_whip", "rune_bolt", "pulse_aura": return game.arcane_weapons.levels[id]
 		"silver_knife", "cross_blade", "holy_water": return game.relic_weapons.levels[id]
 		"bomb": return game.bomb_controller.level
 		"light_thorn": return game.light_thorn.level
@@ -166,14 +166,30 @@ static func build(game: Node, id: String) -> Dictionary:
 			else:
 				_row(rows, "攻击距离", before.range if rank else 0, after.range)
 			_row(rows, "触发间隔", before.interval if rank else 0, after.interval, "s")
-		"thorn_whip", "rune_bolt", "pulse_aura":
+		"thorn_whip", "lightning_whip":
+			var before := ARCANE.stats_for(id, rank)
+			var after := ARCANE.stats_for(id, next)
+			if game.forge.enabled:
+				before = game.arcane_weapons.forged_stats.get(id, before)
+				after = game.forge.STATS.profile(game, id, next, game.forge.power_for(next), 1.0)
+			_row(rows, "单次伤害", before.damage if rank else 0, after.damage)
+			_row(rows, "攻击距离", before.range if rank else 0, after.range)
+			if id == "lightning_whip":
+				_row(rows, "麻痹目标", before.stun_limit if rank else 0, after.stun_limit, "", false)
+				_row(rows, "麻痹时间", before.stun_seconds if rank else 0, after.stun_seconds, "s")
+				_row(rows, "传导距离", before.chain_radius if rank else 0, after.chain_radius)
+			else:
+				_row(rows, "禁锢宽度", before.half_width * 2 if rank else 0, after.half_width * 2)
+				_row(rows, "禁锢时间", before.root_seconds if rank else 0, after.root_seconds, "s")
+			_row(rows, "触发间隔", before.interval if rank else 0, after.interval, "s")
+		"rune_bolt", "pulse_aura":
 			var before := ARCANE.stats_for(id,rank)
 			var after := ARCANE.stats_for(id,next)
 			for key in ["damage","count","range","radius","duration","interval"]:
 				if not after.has(key): continue
 				var label: String = {"damage":"单次伤害","count":"飞弹数量","range":"攻击距离","radius":"脉冲半径","duration":"持续时间","interval":"触发间隔"}[key]
 				_row(rows,label,float(before[key]) if rank>0 else 0,float(after[key]),"s" if key in ["duration","interval"] else "",key!="count")
-			hint = {"thorn_whip":L10n.text("自动瞄准 · 120度近身横扫"),"rune_bolt":L10n.text("固定符文区域边界反弹 · 穿透敌人\n同一飞弹对同一敌人命中间隔0.35秒"),"pulse_aura":L10n.text("围绕玩家周期攻击 · 不暴击或传播异常")}[id]+L10n.text("\n最高5级")
+			hint = {"rune_bolt":L10n.text("固定符文区域边界反弹 · 穿透敌人\n同一飞弹对同一敌人命中间隔0.35秒"),"pulse_aura":L10n.text("围绕玩家周期攻击 · 不暴击或传播异常")}[id]+L10n.text("\n最高5级")
 		"silver_knife", "cross_blade", "holy_water":
 			var before := RELICS.stats_for(id,rank)
 			var after := RELICS.stats_for(id,next)
@@ -227,6 +243,9 @@ static func build(game: Node, id: String) -> Dictionary:
 			var source: Script = {"bomb":BOMB,"light_thorn":LIGHT_THORN,"draw_slash":DRAW_SLASH,"banana_fan":FAN,"black_hole":HOLE,"poison_trail":POISON,"lightning_ring":RING}.get(id,VARIETY)
 			var before: Dictionary = source.wind_stats(maxi(rank,1)) if id == "wind_emblem" else (source.echo_stats(maxi(rank,1)) if id == "echo_ember" else source.stats_for(maxi(rank,1)))
 			var after: Dictionary = source.wind_stats(next) if id == "wind_emblem" else (source.echo_stats(next) if id == "echo_ember" else source.stats_for(next))
+			if id == "light_thorn" and game.forge.enabled:
+				before = game.light_thorn._stats
+				after = game.forge.STATS.profile(game, id, next, game.forge.power_for(next), 1.0)
 			if id == "draw_slash":
 				before = COMBOS.combat_stats(id,game.draw_slash._stats,game.equipment_panel.crimson_active)
 				after = COMBOS.combat_stats(id,after,crimson_after)

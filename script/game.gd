@@ -35,6 +35,7 @@ var beast_powers: Node2D
 var _blessing_pending: = -1
 
 var diagnostic_mode: = "normal"
+var reversal := preload("res://script/boss_reversal.gd").new()
 
 
 const DEATH_SLOWMO_SCALE: = 0.08
@@ -68,6 +69,8 @@ var _forge_stage_seen := 0
 signal game_over(stats: Dictionary)
 
 func _ready() -> void :
+	reversal.name = "BossReversal"
+	add_child(reversal)
 	pickup_container.child_entered_tree.connect(_pickup_entered)
 	pickup_container.child_exiting_tree.connect(_pickup_exited)
 	_capture_difficulty()
@@ -133,6 +136,7 @@ func prepare_game() -> void :
 	RunDiagnostics.finish("return_to_menu")
 	trials.reset()
 	damage_flash.reset()
+	reversal.cancel()
 	spawner.stop_run()
 	beast_powers.set_hud_visible(false)
 	visible = false
@@ -165,7 +169,7 @@ func start_game(rolled_start := false) -> void :
 	if equipment_panel and equipment_panel.has_method("reset_equipment"):
 		equipment_panel.reset_equipment(not rolled_start)
 	if rolled_start:
-		forge.begin(self,diagnostic_mode == "forge" or StringName(diagnostic_mode) in BALANCE_BUILDS)
+		forge.begin(self,diagnostic_mode == "forge" or StringName(diagnostic_mode) in BALANCE_BUILDS or StringName(diagnostic_mode) in GUARDIAN_BUILDS or StringName(diagnostic_mode) in REVERSAL_BUILDS)
 		level_manager.level = current_level
 		level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
 		level_manager.label.text = L10n.text("等级 %d") % current_level
@@ -192,6 +196,7 @@ func end_game() -> void :
 	_trial_pending = ""
 	trials.reset()
 	damage_flash.reset()
+	reversal.cancel()
 	spawner.stop_run()
 	beast_powers.reset_effects()
 	_lottery_pending = false
@@ -365,7 +370,7 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 			light_thorn.upgrade()
 		"black_hole":
 			black_hole.upgrade()
-		"thorn_whip", "rune_bolt", "pulse_aura":
+		"thorn_whip", "lightning_whip", "rune_bolt", "pulse_aura":
 			arcane_weapons.upgrade(upgrade_id)
 		"twin_fangs", "star_maul", "cloud_pike":
 			melee_weapons.upgrade(upgrade_id)
@@ -380,7 +385,7 @@ func _on_upgrade_selected(upgrade_id: String, tier := -1):
 		"wind_emblem", "echo_ember", 
 		"poison_trail", 
 		"summon_lance",
-		"portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "banana_fan", "black_hole", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "light_thorn", "critical_glasses", "bomb", "silver_knife", "cross_blade", "holy_water", "thorn_whip", "rune_bolt", "pulse_aura",
+		"portal_gun", "errand_box", "micro_cell", "solar_flare", "kienzan", "kamehameha", "small_light", "air_cannon", "big_light", "banana_fan", "black_hole", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "light_thorn", "critical_glasses", "bomb", "silver_knife", "cross_blade", "holy_water", "thorn_whip", "lightning_whip", "rune_bolt", "pulse_aura",
 		"twin_fangs", "star_maul", "cloud_pike",
 	]:
 		spawner.note_offense_card()
@@ -452,6 +457,7 @@ func _on_prepared_coin_collected(_raw: int, coin: Node) -> void :
 	_award_prepared_experience(prepared)
 
 func on_player_died() -> void :
+	if reversal.hero_down(): return
 	if trials.active_fight():
 		trials.fail(L10n.text("生命耗尽：这次试炼未通过。"))
 		return
@@ -1040,6 +1046,20 @@ func prepare_ice_wave_debug() -> void:
 	for i in 3: _on_upgrade_selected("ice_wave")
 	_spawn_control_targets()
 
+func prepare_five_whips_debug() -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for id in EQUIPMENT_COMBOS.WHIP_MEMBERS:
+		for i in 3: _on_upgrade_selected(id)
+	weather.set_hazard(weather.Hazard.ELECTRIC)
+	var grid: Node = weather.electric_grid
+	grid.practice_zone(player.global_position)
+	arcane_weapons.cooldowns.lightning_whip = 1.0
+	_spawn_control_targets([Vector2(83,0),Vector2(126,-29),Vector2(145,19),Vector2(175,-5),
+		Vector2(202,36),Vector2(222,-42),Vector2(248,19)], 850, 0.36)
+	variety.notify(L10n.text("电网充能 · 滚动禁锢 · 召唤五连鞭"))
+
 func prepare_light_thorn_debug() -> void:
 	hand_weapon.start_unequipped()
 	circle_weapon.start_unequipped()
@@ -1087,6 +1107,7 @@ func prepare_growth_debug(both: bool = false) -> void:
 	variety.notify(L10n.text("生机组合：经验+30%% · 移速/回复+20%%\n%s") % (L10n.text("两组图标已激活：荧光绿 / 金色同步流光") if both else L10n.text("右侧拾取、移速、回复图标：荧光绿同步流光")))
 
 func _show_next_reward() -> void :
+	if reversal.busy(): return
 	if _forge_collecting or (forge_screen and forge_screen.visible): return
 	if _death_presented or player.player_health <= 0.0 or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
@@ -1174,6 +1195,48 @@ func _on_blessing_claimed(stage_num: int, settle: bool) -> void :
 	else:
 		_rest_pending = true
 		call_deferred("_show_next_reward")
+
+const REVERSAL_BUILDS := [&"reversal_1",&"reversal_2",&"reversal_3",&"reversal_4",&"reversal_5",&"reversal_6"]
+
+func prepare_reversal_sparring(stage_num: int) -> void:
+	# A fixed practice build per chapter, never the campaign wallet or toss.
+	current_level = 2 + stage_num*2
+	player.apply_level_growth(current_level)
+	spawner.handle_level_up(current_level)
+	level_manager.level = current_level
+	level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
+	level_manager.label.text = L10n.text("等级 %d") % current_level
+	var kit := {"gun_up":mini(3,stage_num), "pickup_up":1, "axe_up":1, "speed_up":1}
+	if stage_num >= 2: kit["drone_up"] = 1
+	if stage_num >= 3: kit["lightning_whip"] = stage_num-2
+	if stage_num >= 4: kit["critical_glasses"] = 2
+	for id in kit:
+		for i in kit[id]: _on_upgrade_selected(id,0)
+	player.full_heal()
+	spawner.stage = stage_num
+	spawner._ensure_stage_theme()
+	spawner._refresh_stage_label()
+	spawner.stage_advanced.emit(stage_num)
+	weather.stop()
+	reversal.practice = true
+	spawner.boss_show_up()
+
+const GUARDIAN_BUILDS := [&"guardian_3",&"guardian_4",&"guardian_5",&"guardian_6"]
+const GUARDIAN_KIT := {"pickup_up":1,"light_thorn":3,"thorn_whip":3,"lightning_whip":3,"gun_up":3,"drone_up":2,"speed_up":1,"critical_glasses":3}
+
+func prepare_guardian_sparring(stage_num: int) -> void:
+	current_level = 15
+	player.apply_level_growth(current_level)
+	spawner.handle_level_up(current_level)
+	level_manager.level = current_level
+	level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
+	level_manager.label.text = L10n.text("Level: %d (Guardian test)") % current_level
+	for id in GUARDIAN_KIT:
+		for i in GUARDIAN_KIT[id]: _on_upgrade_selected(id,0)
+	for i in stage_num-3: beast_powers.unlock(i)
+	player.full_heal()
+	spawner.debug_start_beast(stage_num)
+	weather.stop()
 
 func prepare_beast_debug(stage_num: int) -> void :
 	current_level = 6 + (stage_num - 3) * 2
@@ -1277,7 +1340,7 @@ func prepare_arcane_debug() -> void:
 	for id in ["silver_knife","holy_water"]: _on_upgrade_selected(id)
 	player.apply_rest_max_hp(500)
 	player.full_heal()
-	variety.notify(L10n.text("新增三武器 + 自动飞刀 / 圣水伤害表现\n鞭子近身横扫 · 符文反弹 · 法阵脉冲"))
+	variety.notify(L10n.text("四种武器 + 自动飞刀 / 圣水伤害表现\n闪电麻痹 · 荆棘滚动禁锢 · 符文反弹 · 法阵脉冲"))
 
 func prepare_star_chain_debug() -> void:
 	player.max_player_health += 500

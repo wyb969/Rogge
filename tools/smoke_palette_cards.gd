@@ -45,7 +45,19 @@ func observed(id: String) -> Dictionary:
 		"twin_fangs", "star_maul", "cloud_pike":
 			var stats: Dictionary = game.melee_weapons.stats_for(id,level)
 			return {"单次伤害":stats.damage,"攻击距离":stats.get("range",0),"作用半径":stats.get("radius",0),"触发间隔":stats.interval}
-		"thorn_whip", "rune_bolt", "pulse_aura":
+		"thorn_whip", "lightning_whip":
+			var stats: Dictionary = game.arcane_weapons.stats_for(id, level)
+			if game.forge.enabled: stats = game.arcane_weapons.forged_stats[id]
+			var values := {"单次伤害":stats.damage, "攻击距离":stats.range, "触发间隔":stats.interval}
+			if id == "thorn_whip":
+				values["禁锢宽度"] = stats.half_width * 2
+				values["禁锢时间"] = stats.root_seconds
+			else:
+				values["麻痹目标"] = stats.stun_limit
+				values["麻痹时间"] = stats.stun_seconds
+				values["传导距离"] = stats.chain_radius
+			return values
+		"rune_bolt", "pulse_aura":
 			var stats: Dictionary = game.arcane_weapons.stats_for(id,level)
 			var values := {}
 			for key in stats:
@@ -106,18 +118,74 @@ func observed(id: String) -> Dictionary:
 				if not label.is_empty(): result[label] = stats[key]
 			return result
 
+func check_whip_forge() -> void:
+	var combo := preload("res://script/equipment_combos.gd")
+	await main._launch_run(&"", {"cards":combo.WHIP_MEMBERS})
+	game = main.game
+	paused = true
+	var panel: Node = game.equipment_panel
+	var forge: RefCounted = game.forge
+	var whips: Node = game.arcane_weapons.whips
+	expect(forge.enabled and panel.five_whips_active, "rolled trio enters a forge run")
+	var uids := {}
+	for card in forge.cards: uids[card.id] = card.uid
+	# Compare with the controller after the actual upgrade, including the
+	# additional damage and range at each third rank beyond the practice cap.
+	for level in range(2, 10):
+		for id in combo.WHIP_MEMBERS:
+			var before := observed(id)
+			var preview: Dictionary = PREVIEW.build(game, id)
+			game._on_upgrade_selected(id)
+			var after := observed(id)
+			expect(panel.get_level(id) == level and preview.desc.contains(L10n.text(combo.WHIP_HINT)), "rank and hint " + id)
+			for row in preview.rows:
+				expect(is_equal_approx(before[row.label], row.before) and is_equal_approx(after[row.label], row.after),
+					"forged %s %s at rank %d" % [id, row.label, level])
+	var target: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
+	target.set_player_ref(game.player)
+	target.set_enemy_data(load("res://resource/Enemy_1.tres"))
+	target.add_to_group("EnemyGroup")
+	game.add_child(target)
+	target.global_position = game.player.global_position + Vector2(40, 0)
+	forge.seal_stage()
+	forge.wallet = 10000
+	var primary: int = uids[main.HEROES.START_CARDS[main.hero_index]]
+	for id in combo.WHIP_MEMBERS:
+		whips.advance(0.5, true)
+		var stats: Dictionary = game.arcane_weapons.forged_stats.lightning_whip
+		expect(whips.fighter.get("level", 0) == panel.get_level("lightning_whip"), "summon inherits actual forge rank")
+		expect(whips.fighter.damage == stats.damage and whips.fighter.reach == stats.range, "summon inherits forged damage and reach")
+		var plan: Dictionary = forge.preview(primary, [uids[id]])
+		expect(L10n.text("%s 将失效") % L10n.text(combo.WHIP_TITLE) in plan.warnings, "set loss warned for " + id)
+		expect(forge.attempt(primary, [uids[id]]).ok, "sacrifice " + id)
+		expect(not panel.five_whips_active and panel._active_combo_borders.is_empty(), "set borders disabled immediately")
+		expect(whips.fighter.is_empty() and whips.summon_left == whips.FIRST_SUMMON, "no paused summon survives losing " + id)
+		game._on_upgrade_selected(id)
+		expect(panel.five_whips_active and panel.get_level(id) == 1, "redraw reactivates the trio " + id)
+	whips.advance(0.5, true)
+	expect(whips.fighter.level == 1 and whips.fighter.damage == 40, "redrawn lightning resets the fighter to Lv1")
+	game._on_upgrade_selected("lightning_whip")
+	game._on_upgrade_selected("lightning_whip")
+	var updated: Dictionary = game.arcane_weapons.forged_stats.lightning_whip
+	expect(whips.fighter.level == 3 and whips.fighter.damage == updated.damage and whips.fighter.reach == updated.range,
+		"pending lashes update even at a third-rank forge milestone")
+	paused = false
+
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
 	await settle()
 	PREVIEW = load("res://script/card_preview.gd")
+	await check_whip_forge()
 	var ids: Array = main.game.equipment_panel.EQUIP_DEFS.keys()
 	for id in ids:
 		await fresh()
 		# Real character progression must be included in axe/book previews.
 		game.current_level = 7
-		for _step in (12 if id in ["summon_bastion", "summon_lance", "summon_halo"] else 3):
+		var ranks := 12 if id in ["summon_bastion", "summon_lance", "summon_halo"] else 3
+		if id in ["light_thorn", "thorn_whip", "lightning_whip"]: ranks = 5
+		for _step in ranks:
 			var before_speed: float = game.player.SPEED
 			var data: Dictionary = PREVIEW.build(game,id)
 			expect(not data.rows.is_empty() and data.desc.contains("→"), id+" has a numeric comparison")
@@ -150,6 +218,16 @@ func _run() -> void:
 	var rhs: Control = panel._slots.right_fist.combo_border
 	expect(lhs.visible and rhs.visible and lhs.tint != rhs.tint and lhs.phase == rhs.phase, "paired glove borders share a phase but keep distinct colors")
 	expect(menu._build_card_data(right).combo == "", "upgrading the pair does not trigger it twice")
+	game._on_upgrade_selected("light_thorn")
+	game._on_upgrade_selected("thorn_whip")
+	var bolt: Dictionary = menu.upgrade_pool.filter(func(e): return e.id == "lightning_whip")[0]
+	expect(not panel.five_whips_active and menu._discovery_weight(panel, bolt.id) == 5, "the missing whip is favored")
+	expect(menu._build_card_data(bolt).combo == "five_whips", "the third whip advertises the set")
+	game._on_upgrade_selected(bolt.id)
+	expect(panel.five_whips_active and menu._build_card_data(bolt).combo == "", "the set triggers once")
+	for id in panel.COMBOS.WHIP_MEMBERS:
+		var border: Control = panel._slots[id].combo_border
+		expect(border.visible and border.tint == panel.COMBOS.WHIP_COLOR, "charged border " + id)
 	var chosen: Array = []
 	for entry in menu.upgrade_pool:
 		if entry.id in ["drone_up","bomb","freeze_up"]: chosen.append(entry)

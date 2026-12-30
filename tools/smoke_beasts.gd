@@ -86,10 +86,11 @@ func _run() -> void :
 		player.dashing = false
 		beast.apply_hit({"damage": beast.health_max_value * 0.51, "from_status": true})
 		_expect(beast.phase == 2 and beast.state == beast.State.PHASE and beast.shapes.is_empty(), "half health clears old warnings and enters safe second phase")
-		_expect(beast.warning_seconds() >= 0.75, "enraged warnings remain readable")
+		_expect(beast.is_control_immune(), "second phase clears control and remains unstoppable")
 		beast._physics_process(1.2)
 		beast.begin_attack()
 		_expect(beast.shapes.size() >= 1, "second phase has valid attack geometry")
+		_expect(beast.warning_seconds() >= 0.48 and beast.warning_seconds() <= 0.67 and is_equal_approx(beast.state_left,beast.warning_seconds()), "phase II opener shows its entire shorter tell")
 		if stage_num == 5:
 			beast.pattern_index = 1
 			beast.begin_attack()

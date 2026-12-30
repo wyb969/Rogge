@@ -6,12 +6,20 @@ const HP: = [3600.0, 4200.0, 4800.0, 5600.0]
 const COLORS: = [GamePalette.SKILL_TIDE, GamePalette.SKILL_THUNDER, GamePalette.SKILL_GALE, GamePalette.SKILL_AEGIS]
 const ROAM_SPEEDS: = [65.0, 96.0, 80.0, 43.0]
 const STANDOFFS: = [170.0, 145.0, 180.0, 110.0]
-const DIVE_SPEEDS: = [330.0, 470.0, 450.0, 260.0]
+const DIVE_SPEEDS: = [565.0, 735.0, 560.0, 580.0]
+const CONTROL_SCALE := 0.40
+const ROOT_CAP := 0.60
+const VORTEX_LIMIT := 0.60
+const GRIP_LIMIT := 1.0
+const GHOST_LIMIT := 0.40
+var _grip_age := 0.0
+var _ghost_age := 0.0
+var _vortex_age := 0.0
 enum State{APPROACH, WARN, ACTIVE, RECOVER, PHASE}
 var element: = 0
 var phase: = 1
 var state: = State.APPROACH
-var state_left: = 1.2
+var state_left: = 0.62
 var pattern_index: = 1
 var shapes: Array[Dictionary] = []
 var dive: = false
@@ -30,6 +38,99 @@ var _action_label: Label
 var _caption_state: = -1
 var _caption_move: = ""
 var _active_duration: = 0.3
+var _sequence := preload("res://script/beast_sequence.gd").new()
+var _resolve := preload("res://script/beast_resolve.gd").new()
+var _signs: Node2D
+var _encounter := false
+var _rally := false
+var _committed := false
+
+# The trial enemy also inherits this renderer. Only real stage guardians
+# receive the adaptation, retaliation and counterattack rules.
+func configure_encounter(game: Node) -> float:
+	if not _encounter:
+		_encounter = true
+		_signs = preload("res://script/beast_signs.gd").new()
+		add_child(_signs)
+	_resolve.configure(game, fight_stage)
+	return _resolve.health_scale
+
+func _strike_power(raw: float) -> float:
+	if not _encounter: return raw
+	# Heavy opener and lighter echo. The wind duo's lead strike is
+	# its dive, the fan remains a lower-damage travelling projectile.
+	var lead := dive if element == 2 else _sequence.step == 0
+	var force := (2.0 if lead else 1.60) if phase == 2 else (1.55 if lead else 1.35)
+	return roundf(_resolve.strike_power(raw)*force)
+
+func _guard_damage(raw: float) -> float:
+	if not _encounter: return raw
+	return _resolve.guard_damage(raw, _counter_open())
+
+func _counter_open() -> bool:
+	return _encounter and state == State.RECOVER and not _rally and not is_dying
+
+# Shorten the actual status, not the physics clock. Damage ticks, attack
+# warnings, poison damage and the shared three-second immunity keep real time.
+func apply_electric_stun(seconds: float) -> void:
+	super.apply_electric_stun(minf(seconds,1.0)*CONTROL_SCALE if _encounter else seconds)
+
+func apply_whip_root(seconds: float) -> bool:
+	return super.apply_whip_root(minf(ROOT_CAP,seconds*CONTROL_SCALE) if _encounter else seconds)
+
+func encase_in_blade_ice(ice: RefCounted) -> bool:
+	if not super.encase_in_blade_ice(ice): return false
+	if _encounter: ice.left *= CONTROL_SCALE
+	return true
+
+func set_poison_exposure(active: bool, slow: float, tint: Color) -> void:
+	super.set_poison_exposure(active,lerpf(1.0,slow,CONTROL_SCALE) if _encounter else slow,tint)
+
+func apply_terrain_impulse(push: Vector2) -> void:
+	if not _encounter:
+		super.apply_terrain_impulse(push)
+		return
+	if is_dying or summon_grip != null or is_control_immune(): return
+	_cancel_controlled_attack()
+	terrain_impulse.start(push*0.28,0.28*CONTROL_SCALE,20)
+
+func _tick_environment_control(delta: float) -> bool:
+	if get_tree().paused: return true
+	if _encounter:
+		_resolve.tick(delta)
+		# These holds normally end when the attack owner lets go. Release
+		# the body early without cancelling the mark or remaining AoE damage.
+		_ghost_age = _ghost_age+delta if ghost_bound else 0.0
+		if _ghost_age >= GHOST_LIMIT-0.000001:
+			ghost_bound = false
+			_ghost_age = 0.0
+		_vortex_age = _vortex_age+delta if is_instance_valid(blood_vortex_source) else 0.0
+		if _vortex_age >= VORTEX_LIMIT-0.000001:
+			blood_vortex_source = null
+			_vortex_age = 0.0
+		_grip_age = _grip_age+delta if summon_grip != null else 0.0
+		if _grip_age >= GRIP_LIMIT-0.000001:
+			summon_grip.detach()
+			_grip_age = 0.0
+	return super._tick_environment_control(delta)
+
+func rejects_taunt() -> bool:
+	return (_encounter and phase == 2) or super.rejects_taunt()
+
+func is_control_immune() -> bool:
+	if super.is_control_immune(): return true
+	if is_dying: return false
+	if _encounter and phase == 2: return true
+	return _committed and (state == State.WARN or state == State.ACTIVE)
+
+func _reset_control_guard() -> void:
+	_ghost_age = 0.0
+	_grip_age = 0.0
+	_vortex_age = 0.0
+	_committed = false
+	_rally = false
+	_sequence.clear()
+	super._reset_control_guard()
 
 func _death_stain_kind() -> StringName:
 	return StringName(IDS[element])
@@ -71,15 +172,27 @@ func deals_own_contact() -> bool:
 	return true
 
 func suspend_feedback() -> void :
+	_encounter = false
 	super.suspend_feedback()
+	if _signs != null: _signs.hide()
 	if is_instance_valid(_hud): _hud.hide()
 	if is_instance_valid(attack_visual): attack_visual.clear()
 
 func warning_seconds() -> float:
-	return 0.75 if phase == 2 else 1.0
+	# Shuo's double cut locks 38/32 ticks before its first impact and
+	# strikes again 38/30 ticks later. Five active ticks precede the return.
+	var lead := _sequence.step == 0
+	var ticks := (32 if lead else 25) if phase == 2 else (38 if lead else 33)
+	if dive: ticks = maxi(ticks,31)
+	if active_pose == &"lava_ring": ticks = 36 if phase == 2 else 40
+	if active_pose == &"falling_ember" and not _sequence.moves.is_empty() and _sequence.moves[_sequence.step]=="core":
+		ticks = 40 if phase == 2 else 44
+	if active_pose in [&"cross_lightning",&"tracking_mark",&"bubble_fall",&"falling_ember"]:
+		ticks = maxi(ticks,32)
+	return ticks / 60.0
 
 func roaming_seconds() -> float:
-	return 0.95 if phase == 2 else 1.25
+	return 0.16 if phase == 2 else 0.29
 
 func dive_speed() -> float:
 	if element == 2: return 600.0 if phase == 2 else 450.0
@@ -94,12 +207,16 @@ func _reposition(_delta: float, weight: float = 1.0) -> void :
 	var side: = 1.0 if pattern_index % 2 == 0 else -1.0
 	var heading: = dir * radial + dir.orthogonal() * side * (0.9 if absf(radial) < 0.65 else 0.3)
 	var speed: float = ROAM_SPEEDS[element] * (1.22 if phase == 2 else 1.0)
+	# Match a distant runner without teleporting or altering a locked lane.
+	var chase := smoothstep(174.0, 246.0, distance)
+	speed = lerpf(speed, maxf(speed, minf(550.0,player.effective_move_speed()*1.72 + 65.0)),chase)
 	velocity = heading.normalized() * speed * poison_slow * weight
 	if is_instance_valid(player.environment): velocity += player.environment.surface.wind_velocity(0.3)
 	move_and_slide()
 
 func _process(delta: float) -> void :
 	_elapsed += delta
+	if _signs != null and _hud.visible: _signs.refresh(delta)
 	_update_attack_visual()
 	if _action_label != null and (_caption_state != state or _caption_move != _move_name):
 		_caption_state = state
@@ -125,10 +242,15 @@ func _physics_process(delta: float) -> void :
 
 func _advance_battle(delta: float) -> void:
 	state_left -= delta
+	# Stay on the intended contact frame at 60 Hz despite float rounding.
+	if state_left < 0.000001: state_left = 0.0
 	match state:
 		State.APPROACH:
+			if reversal != null:
+				reversal.command(self)
+				return
 			_reposition(delta)
-			if state_left <= 0:
+			if state_left <= 0 and global_position.distance_squared_to(_prey_position()) <= 236.0*236.0:
 				begin_attack()
 		State.WARN:
 			if state_left > 0:
@@ -136,7 +258,7 @@ func _advance_battle(delta: float) -> void:
 			else:
 				state = State.ACTIVE
 				AudioManager.attacks.release(element+3)
-				state_left = clampf(dive_start.distance_to(dive_end) / dive_speed() + 0.05, 0.3, 1.3) if dive else 0.3
+				state_left = maxf(0.18, dive_start.distance_to(dive_end) / dive_speed() + 0.02) if dive else 5.0/60.0
 				_active_duration = state_left
 				_attack_hit = false
 		State.ACTIVE:
@@ -150,87 +272,54 @@ func _advance_battle(delta: float) -> void:
 				_hit()
 			if state_left <= 0.0:
 				shapes.clear()
-				if dive and _extra_dives > 0:
+				if element != 2 and _sequence.advance():
+					_prepare_beat()
+				elif dive and _extra_dives > 0:
 					_extra_dives -= 1
 					_prepare_dive(_prey_position())
 					_start_warning()
 					state_left = warning_seconds()
 				else:
 					state = State.RECOVER
-					state_left = 0.58 if phase == 2 else 1.0
+					state_left = (0.76 if phase == 2 else 0.89) if _sequence.step > 0 else 0.57
+					velocity = Vector2.ZERO
 		State.RECOVER:
-
-			if state_left < 0.3 and element != 2: _reposition(delta, 0.45)
+			if reversal != null: reversal.walk(self,0.55)
 			if state_left <= 0:
 				state = State.APPROACH
-				state_left = roaming_seconds()
+				state_left = 0.06 if _rally else roaming_seconds()
 		State.PHASE:
 			if state_left <= 0:
 				state = State.APPROACH
-				state_left = 0.4
+				state_left = 0.10
 	_update_attack_visual()
 	queue_redraw()
 
-func begin_attack() -> void :
+func begin_attack() -> void:
+	# Phase II opens on each guardian's signature. Never advance the
+	# pattern when re-targeting a beat inside the same combo.
+	_sequence.start(element, phase, pattern_index)
+	pattern_index += 1
+	_prepare_beat()
+
+func _prepare_beat() -> void:
 	shapes.clear()
 	dive = false
 	_extra_dives = 0
-	var target: = _prey_position()
-	var aim: = (target - global_position).normalized()
-	if aim.is_zero_approx():
-		aim = Vector2.DOWN
-	var count: = 5 if phase == 2 else 3
-	var alternate: = pattern_index % 3 == 2
-	update_facing_direction(target)
-	active_pose = [&"bubble_fall", &"cross_lightning", &"wind_blades", &"lava_ring"][element]
-	if alternate:
-		active_pose = [&"tidal_lane", &"tracking_mark", &"dive", &"falling_ember"][element]
-	if element != 2 and pattern_index % 3 == 1:
-		active_pose = [&"tidal_charge", &"lightning_pounce", &"dive", &"shell_roll"][element]
-		_prepare_dive(target)
-		_extra_dives = 1 if element == 1 and phase == 2 else 0
-		_move_name = [L10n.text("潮涌冲锋"), L10n.text("雷跃突袭"), L10n.text("俯冲"), L10n.text("熔壳滚动")][element]
-		pattern_index += 1
-		_start_warning()
-		state_left = warning_seconds()
-		velocity = Vector2.ZERO
-		_update_attack_visual(true)
-		queue_redraw()
-		return
-	_move_name = [L10n.text("水泡落点") if not alternate else L10n.text("潮汐水道"), L10n.text("交叉落雷") if not alternate else L10n.text("雷印追击"), L10n.text("风刃"), L10n.text("熔岩环") if not alternate else L10n.text("火种坠落")][element]
-	match element:
-		0:
-			if alternate:
-				_lanes(global_position, aim, 3 if phase == 2 else 1, 80.0, 22.0)
-			else:
-				_circles(target, count, 30.0)
-		1:
-			if alternate:
-				_circles(target, count, 34.0)
-			else:
-				var dir: = Vector2.from_angle(PI * 0.25 if phase == 2 else 0.0)
-				for axis in [dir, dir.orthogonal()]:
-					shapes.append({"kind": "lane", "a": target - axis * 240, "b": target + axis * 240, "width": 23.0})
-		2:
-			if alternate:
-				_extra_dives = 1 if phase == 2 else 0
-				_prepare_dive(target)
-			else:
-				_lanes(target - aim * 200, aim, count, 65.0, 20.0)
-		3:
-			if alternate:
-				_circles(target, count, 36.0)
-			else:
-				var inner: = 75.0
-				var outer: = 140.0
-				if phase == 2 and pattern_index % 4 == 2:
-					inner = 40.0
-					outer = 95.0
-				shapes.append({"kind": "ring", "center": global_position, "radius": outer, "inner": inner})
-	pattern_index += 1
+	var target := _prey_position()
+	var motion := Vector2.ZERO if _drawn_to_bastion() or player.dashing else player.velocity.limit_length(230.0)
+	var move: String = _sequence.moves[_sequence.step]
+	var meta: Array = _sequence.MOVES[move]
+	active_pose = meta[0]
+	_move_name = L10n.text(meta[1])
+	var aim := _sequence.build(shapes, global_position, target, motion, phase)
+	if shapes.is_empty():
+		_prepare_dive(aim)
+	else:
+		update_facing_direction(aim)
+	velocity = Vector2.ZERO
 	_start_warning()
 	state_left = warning_seconds()
-	velocity = Vector2.ZERO
 	_update_attack_visual(true)
 	queue_redraw()
 
@@ -239,8 +328,13 @@ func _update_attack_visual(force: bool = false) -> void :
 	var next_state: int = -1 if is_dying else int(state)
 	if not force and _visual_state == next_state: return
 	_visual_state = next_state
+	if _counter_open():
+		var feedback := preload("res://script/combat_feedback.gd").find(self)
+		if feedback != null:
+			feedback.spray(global_position+Vector2.UP*41, Vector2.UP, GamePalette.PLAYER_CYAN, 6, 82)
+			if dive: feedback.camera_impulse(1.35,dive_start.direction_to(dive_end))
 	if next_state == State.WARN:
-		var mode: = "dive" if dive else ("projectile" if get("role") == 0 else "area")
+		var mode: = "dive" if dive else ("projectile" if get("role") != null else "area")
 		attack_visual.prepare(element, shapes, mode)
 		attack_visual.set_dive_segment(global_position, global_position)
 	elif next_state == State.ACTIVE:
@@ -249,6 +343,15 @@ func _update_attack_visual(force: bool = false) -> void :
 		attack_visual.clear()
 
 func _start_warning() -> void:
+	# Only a counter to an interrupt, a committed follow-up or the first
+	# sequence after the phase change is armoured. Damage still goes through.
+	if _encounter:
+		_committed = control_immunity_left <= 0 and (_rally or state == State.ACTIVE)
+		_rally = false
+		if _committed:
+			whip_root_left = 0.0
+			poison_slow = 1.0
+			control_time = 0.0
 	state = State.WARN
 	AudioManager.attacks.warn(element+3)
 
@@ -259,19 +362,8 @@ func _prepare_dive(target: Vector2) -> void :
 	if aim.is_zero_approx():
 		aim = Vector2.DOWN
 	dive_start = global_position
-	dive_end = global_position + aim * clampf(global_position.distance_to(target) + 65.0, 120.0, 300.0)
+	dive_end = global_position + aim * clampf(global_position.distance_to(target) + 65.0, 120.0, 575.0 if element == 2 else 480.0)
 	shapes.append({"kind": "lane", "a": dive_start, "b": dive_end, "width": 30.0})
-
-func _lanes(origin: Vector2, dir: Vector2, count: int, gap: float, width: float) -> void :
-	for i in count:
-		var side: = dir.orthogonal() * (float(i) - float(count - 1) * 0.5) * gap
-		shapes.append({"kind": "lane", "a": origin + side, "b": origin + dir * 420 + side, "width": width})
-
-func _circles(target: Vector2, count: int, radius: float) -> void :
-	shapes.append({"kind": "circle", "center": target, "radius": radius})
-	for i in count - 1:
-		var offset: = Vector2.from_angle(TAU * float(i) / float(count - 1) + float(pattern_index) * 0.45) * 85.0
-		shapes.append({"kind": "circle", "center": target + offset, "radius": radius})
 
 func attack_contains(point: Vector2) -> bool:
 	for shape in shapes:
@@ -286,20 +378,33 @@ func attack_contains(point: Vector2) -> bool:
 
 func _hit() -> void :
 	_attack_hit = true
-	_strike_prey(65.0 + float(element) * 8.0 + (15.0 if phase == 2 else 0.0))
+	_strike_prey(_strike_power(65.0 + float(element) * 8.0 + (15.0 if phase == 2 else 0.0)))
 
 func apply_hit(data: Dictionary) -> void :
 	super.apply_hit(data)
 	if is_dying:
+		if _signs != null: _signs.hide()
 		shapes.clear()
 		_hud.hide()
 	elif phase == 1 and boss_current_health <= health_max_value * 0.5:
 		phase = 2
+		# Detach the captor and thaw the body before immunity can suspend
+		# those timers. This applies to each falcon independently.
+		if _encounter: _reset_control_guard()
+		else: _sequence.clear()
+		_committed = false
+		_rally = _encounter
+		if element != 2: pattern_index = 2
 		shapes.clear()
 		dive = false
 		_extra_dives = 0
 		state = State.PHASE
-		state_left = 1.1
+		state_left = 0.56
+		velocity = Vector2.ZERO
+		var feedback := preload("res://script/combat_feedback.gd").find(self)
+		if feedback != null:
+			feedback.spray(global_position, Vector2.UP, COLORS[element], 12, 124)
+			feedback.camera_impulse(1.8)
 		_title.text = L10n.text(NAMES[element]) + " / II"
 		_title.add_theme_color_override("font_color", COLORS[element])
 	_update_attack_visual()
@@ -361,10 +466,23 @@ func _layout_hud() -> void :
 func _summon_can_grab() -> bool:
 	return state != State.PHASE and super._summon_can_grab()
 
+func _whip_holds_motion() -> bool:
+	# Keep stationary spell warnings, strikes and phase changes running.
+	if state == State.PHASE or (_rally and state == State.RECOVER): return false
+	if state == State.WARN or state == State.ACTIVE:
+		if not dive: return false
+		_cancel_controlled_attack()
+	return true
+
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()
+	_sequence.clear()
+	_committed = false
+	if _encounter:
+		_rally = true
+		if state == State.PHASE: return
 	state = State.RECOVER
-	state_left = 0.5
+	state_left = 0.07 if _rally else 0.5
 	shapes.clear()
 	dive = false
 	_extra_dives = 0

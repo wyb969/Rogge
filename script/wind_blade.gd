@@ -1,18 +1,34 @@
 extends "res://script/enemy_projectile.gd"
 
 var bastion: Node2D
+var target: Node2D
 var _swirl: = 0.0
 var _redraw_left: = 0.0
 
+func _ready() -> void:
+	super._ready()
+	if target == null: target = get_tree().get_first_node_in_group("player")
+
+func _crosses(point: Vector2, previous: Vector2) -> bool:
+	var near := Geometry2D.get_closest_point_to_segment(point, previous, global_position)
+	return near.distance_squared_to(point) <= 18.0 * 18.0
+
 func _physics_process(delta: float) -> void :
-	if live and is_instance_valid(bastion) and bastion.bastion_alive():
-		var at: Vector2 = bastion.bastion_position()
-		var near := Geometry2D.get_closest_point_to_segment(at, global_position, global_position + velocity * delta)
-		if near.distance_squared_to(at) <= 18.0 * 18.0:
-			bastion.hurt_bastion(damage)
-			queue_free()
-			return
-	super._physics_process(delta)
+	if not live or is_queued_for_deletion(): return
+	# Match the warning capsule, even on a hitch and on the last short step.
+	var previous := global_position
+	global_position += velocity * minf(delta, life)
+	life -= delta
+	if is_instance_valid(bastion) and bastion.bastion_alive() and _crosses(bastion.bastion_position(), previous):
+		bastion.hurt_bastion(damage)
+		live = false
+	elif is_instance_valid(target) and _crosses(target.global_position, previous):
+		target.receive_attack(damage, self)
+		live = false
+	if not live or life <= 0.0:
+		live = false
+		queue_free()
+		return
 	_swirl += delta * 19
 	_redraw_left -= delta
 	if _redraw_left <= 0:

@@ -95,6 +95,12 @@ function boot({ language='en', search='', quiet=false, canvas=true, missing=[] }
 }
 
 async function test() {
+  const reversal = boot({search:'?zh&practice=reversal'});
+  assert.deepEqual([...reversal.config.args], ['--','--zh','--practice-reversal']);
+  const guardians = boot({search:'?zh&practice=guardians'});
+  assert.deepEqual([...guardians.config.args], ['--','--zh','--practice-guardians']);
+  const whips = boot({search:'?zh&practice=five-whips'});
+  assert.deepEqual([...whips.config.args], ['--','--zh','--practice-five-whips']);
   for (const frameFirst of [false,true]) {
     const b=boot({search:'?zh&practice=knight'});
     const {win,dom,progress}=b;

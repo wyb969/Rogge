@@ -100,6 +100,7 @@ const BURN_SPREAD_RADIUS: = 78.0
 
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
+var whip_root_left := 0.0
 var blood_vortex_source: Node2D
 var ghost_bound := false
 var blade_ice: RefCounted
@@ -420,12 +421,17 @@ func _physics_process(delta: float) -> void :
 		pocket_small_left-=delta
 		if pocket_small_left<=0: pocket_restore()
 	if pocket_rolling: return
+	var rooted := whip_root_left > 0.0
 	if _tick_environment_control(delta):
 		if _has_action_art and summon_grip == null:
 			_apply_move_juice(delta)
 		return
 	if solar_blind_left>0:
 		solar_blind_left-=delta
+		if rooted:
+			velocity = Vector2.ZERO
+			_apply_move_juice(delta)
+			return
 		velocity=solar_heading*speed*status_move_scale()
 		var before:=global_position
 		move_and_collide(velocity*delta)
@@ -459,6 +465,9 @@ func _physics_process(delta: float) -> void :
 			_steer_chaser(dir, move_speed if dist > _contact_reach() * 0.65 else 0.0)
 	elif tactical_ai!=null:
 		tactical_ai.steer(self,delta,dir,dist,move_speed)
+	elif rooted and not recovering and (archetype == EnemyData.Archetype.DASHER or archetype == EnemyData.Archetype.TANK):
+		# A root prevents new lunges, but doesn't silence stationary attacks.
+		velocity = Vector2.ZERO
 	else:
 		match archetype:
 			EnemyData.Archetype.DASHER:
@@ -483,8 +492,9 @@ func _physics_process(delta: float) -> void :
 		velocity += knockback
 		knockback = knockback.move_toward(Vector2.ZERO, knockback_decay * delta)
 	_apply_crowd_motion(delta)
+	if rooted: velocity = Vector2.ZERO
 	var start := global_position
-	var collision := move_and_collide(velocity * delta)
+	var collision := move_and_collide(velocity * delta) if not rooted else null
 	var end := global_position
 	var travel := end - start
 	if collision:
@@ -1048,6 +1058,7 @@ func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -
 	health -= dealt
 	if health <= 0:
 		_death_started = true
+		whip_root_left = 0.0
 		if summon_grip != null: summon_grip.detach()
 		if blade_ice != null: blade_ice.release(self)
 		var feedback: = JUICE.find(self)
@@ -1127,6 +1138,15 @@ func encase_in_blade_ice(ice: RefCounted) -> bool:
 func _exit_tree() -> void:
 	if blade_ice != null: blade_ice.release(self)
 
+func apply_whip_root(seconds: float) -> bool:
+	if _death_started or pocket_rolling or seconds <= 0.0: return false
+	whip_root_left = maxf(whip_root_left, seconds)
+	velocity = Vector2.ZERO
+	knockback = Vector2.ZERO
+	if is_dashing or dash_windup > 0.0 or slam_windup > 0.0 or slam_time_left > 0.0:
+		_cancel_controlled_attack()
+	return true
+
 func apply_electric_stun(seconds: float) -> void:
 	if _death_started: return
 	electric_stun_left = maxf(electric_stun_left,clampf(seconds,0,1))
@@ -1166,6 +1186,7 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	set_process(true)
 
 func _tick_environment_control(delta: float) -> bool:
+	if whip_root_left > 0.0: whip_root_left = maxf(0.0, whip_root_left - delta)
 	var stunned := electric_stun_left > 0 and _tick_electric_stun(delta)
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
@@ -1229,6 +1250,7 @@ func pocket_restore() -> void:
 	_apply_body_scale()
 
 func pocket_launch(big: bool) -> bool:
+	if whip_root_left > 0.0: return false
 	if summon_grip != null or not _ordinary_theme_target() or pocket_rolling or ghost_bound or blade_ice != null or blood_vortex_source != null: return false
 	_cancel_controlled_attack()
 	clear_terrain_impulse()

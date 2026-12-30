@@ -1,5 +1,9 @@
 extends RefCounted
 
+const WHIP_MEMBERS: Array[String] = ["light_thorn", "thorn_whip", "lightning_whip"]
+const WHIP_COLOR := Color("#65e6ff")
+const WHIP_TITLE := "松果弹抖五连鞭"
+const WHIP_HINT := "集齐光之荆棘、荆棘鞭和闪电鞭，每8秒召唤一位武师，连挥五次闪电鞭后退场。武师的闪电鞭与你的闪电鞭等级相同。"
 const SUMMON_MEMBERS := preload("res://script/summon_stats.gd").IDS
 const SUMMON_COLOR := Color("#c5f84d")
 const SUMMON_TITLE := "天穹套装"
@@ -50,7 +54,7 @@ static func owned_count(panel: Node, members: Array[String]) -> int:
 const SETS := {
 	"dragon": DRAGON_MEMBERS, "pocket": POCKET_MEMBERS, "dimension": DIMENSION_MEMBERS,
 	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS,
-	"fists": FIST_MEMBERS, "sky_atlas": SUMMON_MEMBERS
+	"fists": FIST_MEMBERS, "sky_atlas": SUMMON_MEMBERS, "five_whips": WHIP_MEMBERS
 }
 const PAIRS := {
 	"prism": {
@@ -86,6 +90,7 @@ static func completes_set(panel: Node, added: String) -> String:
 
 static func color_for(group: String) -> Color:
 	if PAIRS.has(group): return PAIRS[group].color
+	if group == "five_whips": return WHIP_COLOR
 	if group == "sky_atlas": return SUMMON_COLOR
 	if group == "fists": return GamePalette.SKILL_THUNDER
 	if group == "dragon": return DRAGON_COLOR
@@ -98,6 +103,7 @@ static func hint_for(id: String) -> String:
 	var group := group_for(id)
 	if PAIRS.has(group): return L10n.text(PAIRS[group].hint)
 	match group:
+		"five_whips": return L10n.text(WHIP_HINT)
 		"sky_atlas": return L10n.text(SUMMON_HINT)
 		"fists": return L10n.text(FIST_HINT)
 		"dragon": return L10n.text(DRAGON_HINT)

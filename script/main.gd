@@ -22,6 +22,8 @@ var game: Node = null
 var mobile_controls: CanvasLayer = null
 var fullscreen_toggle: CanvasLayer = null
 var settings_page: CanvasLayer = null
+var guardian_practice: Control
+var reversal_practice: Control
 var _test_mode: StringName = &""
 var _rolled_start := false
 var _starting_run: bool = false
@@ -137,11 +139,35 @@ func _ready() -> void :
 			"--practice-blood-vortex": await _launch_run(&"blood_vortex")
 			"--practice-mines": await _launch_run(&"minefield")
 			"--practice-spikes": await _launch_run(&"ice_scene")
+			"--practice-five-whips": await _launch_run(&"five_whips")
 			"--practice-grid": await _launch_run(&"electric_grid")
 			"--practice-jade": await _launch_run(&"jade")
+			"--practice-guardians": _open_guardians()
+			"--practice-reversal": _open_reversal()
 			"--practice-tide": await _launch_run(&"beast_3")
 			_: continue
 		break
+
+func _open_reversal(selected := 0) -> void:
+	if reversal_practice == null:
+		reversal_practice = preload("res://script/guardian_practice.gd").new()
+		reversal_practice.reverse_mode = true
+		$mainUI/Control.add_child(reversal_practice)
+		reversal_practice.chosen.connect(_launch_run)
+		reversal_practice.back.connect(show_main_menu)
+	menu_page.hide()
+	build_version_label.hide()
+	reversal_practice.open(selected)
+
+func _open_guardians(selected := 0) -> void:
+	if guardian_practice == null:
+		guardian_practice = preload("res://script/guardian_practice.gd").new()
+		$mainUI/Control.add_child(guardian_practice)
+		guardian_practice.chosen.connect(_launch_run)
+		guardian_practice.back.connect(show_main_menu)
+	menu_page.hide()
+	build_version_label.hide()
+	guardian_practice.open(selected)
 
 func _start_pursuit() -> void:
 	await _launch_run(&"balance_random", {}, 1799)
@@ -229,6 +255,8 @@ func _ensure_fullscreen_toggle() -> void:
 
 
 func show_main_menu() -> void :
+	if guardian_practice != null: guardian_practice.hide()
+	if reversal_practice != null: reversal_practice.hide()
 	practice.hide()
 	starter_lottery.hide()
 	if session_menu: session_menu.dismiss()
@@ -390,9 +418,13 @@ func _on_game_end_ui_main_menu_pressed() -> void :
 	get_tree().paused = true
 	game_end_ui.hide_result()
 
+	var returning_to: int = game.GUARDIAN_BUILDS.find(_test_mode)
+	var reversed_stage: int = game.REVERSAL_BUILDS.find(_test_mode)
 	await load_new_game()
 
 	show_main_menu()
+	if returning_to >= 0: _open_guardians(returning_to)
+	if reversed_stage >= 0: _open_reversal(reversed_stage)
 	_returning_home = false
 
 
@@ -444,6 +476,9 @@ func _on_game_track_changed(title: String) -> void :
 	var index: int = AudioManager.adventure_music.track_index + 1
 	button.text = L10n.text("试听：%s（%d/8）· 下一首") % [L10n.text(title), index]
 
+func _on_debug_five_whips_pressed() -> void:
+	await _launch_run(&"five_whips")
+
 func _on_debug_atlas_pressed() -> void:
 	await _launch_run(&"atlas")
 
@@ -467,7 +502,7 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 		await load_new_game()
 	game.diagnostic_mode = str(mode) if mode != &"" else "normal"
 	game.player.set_hero(hero_index if mode == &"" else 0)
-	start_game(_rolled_start or mode == &"forge" or mode in game.BALANCE_BUILDS)
+	start_game(_rolled_start or mode == &"forge" or mode in game.BALANCE_BUILDS or mode in game.GUARDIAN_BUILDS or mode in game.REVERSAL_BUILDS)
 	if mode == &"":
 		game._on_upgrade_selected(HEROES.START_CARDS[hero_index],0)
 		for id in opening.get("cards", []):
@@ -505,6 +540,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_draw_slash_debug()
 		&"ice_wave":
 			game.prepare_ice_wave_debug()
+		&"five_whips":
+			game.prepare_five_whips_debug()
 		&"light_thorn":
 			game.prepare_light_thorn_debug()
 		&"arcane_weapons":
@@ -585,6 +622,10 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 		game.prepare_balance_duel(mode,duel_seed)
 	if str(mode).begins_with("trial_"):
 		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
+	if mode in game.REVERSAL_BUILDS:
+		game.prepare_reversal_sparring(1 + game.REVERSAL_BUILDS.find(mode))
+	if mode in game.GUARDIAN_BUILDS:
+		game.prepare_guardian_sparring(3 + game.GUARDIAN_BUILDS.find(mode))
 	if str(mode).begins_with("beast_"):
 		game.prepare_beast_debug(int(str(mode).trim_prefix("beast_")))
 	_starting_run = false

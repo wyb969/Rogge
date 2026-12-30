@@ -40,7 +40,8 @@ func run() -> void:
 			await physics_frame
 			var start: Vector2=boss.position
 			for i in 30:
-				if i%5==0:boss.apply_electric_stun(1)
+				# 0.4 s guardian shocks need a faster pulse for a continuous 3 s chain.
+				if i%(3 if stage>=3 else 5)==0:boss.apply_electric_stun(1)
 				boss._physics_process(0.1)
 				if i<29:expect(boss.position==start,"every boss including both wind roles stops during shock")
 			expect(boss.is_control_immune() and boss.electric_stun_left==0,"3s continuous control releases boss")

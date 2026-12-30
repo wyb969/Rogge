@@ -106,7 +106,11 @@ func _run() -> void :
 	_expect(spawner.get_node("UI/HBoxContainer/Mintue").text == "03" and spawner.get_node("UI/HBoxContainer/Second").text == "29", "HUD displays the actual total combat time")
 	spawner._process(0.02)
 	_expect(spawner._boss_fight_active and spawner.stage == 3 and spawner.minute == 3 and spawner.second == 30, "03:30 starts the final warning without entering stage four")
-	await create_timer(2.4).timeout
+	# Both faces freeze the world. Tails also plays the exchange before spawning.
+	var opening_timeout := create_timer(8.0, true, false, true)
+	while game.reversal.flipping() and opening_timeout.time_left > 0.0:
+		await process_frame
+	_expect(not game.reversal.flipping() and not paused, "the coin and any exchange finish before combat")
 	var knights: = 0
 	for node in get_nodes_in_group("EnemyGroup"):
 		if node.get_script() == load("res://script/beast_boss.gd"):

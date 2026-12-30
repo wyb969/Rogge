@@ -47,7 +47,11 @@ func _run() -> void:
 	game.end_game()
 	main.queue_free()
 	root.get_node("AudioManager").stop_bgm()
-	for i in 3: await process_frame
+	# The fixed simulation clock can outrun the dummy mixer in headless runs.
+	for voice in root.find_children("*", "AudioStreamPlayer", true, false): voice.stop()
+	for i in 12:
+		OS.delay_msec(10)
+		await process_frame
 	for failure in failures: push_error(failure)
 	print(("PASS " if failures.is_empty() else "FAIL "),"MIRROR GEAR ",seen.size()," cards, ",checks," checks, failures=",failures.size())
 	quit(0 if failures.is_empty() else 1)
@@ -191,6 +195,10 @@ func _physical() -> void:
 	for frame in 100: await physics_frame
 	check(rig.relic_weapons.hits>0 and rig.relic_weapons.casts>=3, "relic projectiles and pools")
 	check(rig.arcane_weapons.hits>0 and rig.arcane_weapons.casts>=3, "arcane casts hit the hero")
+	await _finish()
+	await _spawn({"lightning_whip":3},85)
+	for frame in 58: await physics_frame
+	check(hero.electric_stun_left>0 and rig.arcane_weapons.whips.summons==0, "single borrowed lightning whip stuns without summoning")
 	await _finish()
 
 func _schools() -> void:

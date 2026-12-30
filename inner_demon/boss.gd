@@ -277,6 +277,16 @@ func _summon_capture() -> Node2D:
 	super._summon_capture()
 	return mirror
 
+func _whip_holds_motion() -> bool:
+	# The stolen weapons and a stationary sweep keep their own clocks.
+	if state == State.HUNT:
+		_walk(Vector2.ZERO, 0.0)
+		return true
+	if (state == State.LOCK or state == State.STRIKE) and move.shape == MOVE.Shape.DASH:
+		_cancel_controlled_attack()
+		return true
+	return false
+
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()
 	if _active and not is_dying:

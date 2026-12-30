@@ -1238,14 +1238,14 @@ Practice against normal waves. Upgrade cards to rank 5.","三武器1级 · 飞�
 Practice against normal waves. Upgrade cards to rank 5.","Three rank-1 weapons: auto-aim knives / returning cross / holy water
 Practice against normal waves. Upgrade cards to rank 5.","三武器1级 · 飞刀自动瞄准 / 十字往返 / 圣水净化
 正常刷怪练习 · 升级卡可继续强化到5级"
-"新增三武器 + 自动飞刀 / 圣水伤害表现
-鞭子近身横扫 · 符文反弹 · 法阵脉冲","Three new weapons + auto-aim knives / holy water hit effects
-Whip sweeps · Bouncing runes · Pulsing aura","新增三武器 + 自动飞刀 / 圣水伤害表现
-鞭子近身横扫 · 符文反弹 · 法阵脉冲"
-"Three new weapons + auto-aim knives / holy water hit effects
-Whip sweeps · Bouncing runes · Pulsing aura","Three new weapons + auto-aim knives / holy water hit effects
-Whip sweeps · Bouncing runes · Pulsing aura","新增三武器 + 自动飞刀 / 圣水伤害表现
-鞭子近身横扫 · 符文反弹 · 法阵脉冲"
+"四种武器 + 自动飞刀 / 圣水伤害表现
+闪电麻痹 · 荆棘滚动禁锢 · 符文反弹 · 法阵脉冲","Four weapons + auto-aim knives / holy water hit effects
+Lightning stun · Rolling roots · Bouncing runes · Pulsing aura","四种武器 + 自动飞刀 / 圣水伤害表现
+闪电麻痹 · 荆棘滚动禁锢 · 符文反弹 · 法阵脉冲"
+"Four weapons + auto-aim knives / holy water hit effects
+Lightning stun · Rolling roots · Bouncing runes · Pulsing aura","Four weapons + auto-aim knives / holy water hit effects
+Lightning stun · Rolling roots · Bouncing runes · Pulsing aura","四种武器 + 自动飞刀 / 圣水伤害表现
+闪电麻痹 · 荆棘滚动禁锢 · 符文反弹 · 法阵脉冲"
 "冰面有惯性：松开后滑行，反向输入刹车
 位移 +30%；红尖刺伤玩家12 / 怪物36，每秒一次","Ice has inertia: release to slide; move against it to brake.
 Dashes +30%; red spikes deal 12 to players / 36 to enemies, once per second.","冰面有惯性：松开后滑行，反向输入刹车
@@ -1434,20 +1434,20 @@ Rampaging Lizard,Rampaging Lizard,狂奔巨蜥
 Iron Knight,Iron Knight,钢铁骑士
 潮汐巨象,Tidal Colossus,潮汐巨象
 Tidal Colossus,Tidal Colossus,潮汐巨象
-水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。,"The water guardian uses tidal charges, bubble impacts and channels. Leave red zones and attack during recovery. Defeat it to earn Tidal Renewal.",水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。
-"The water guardian uses tidal charges, bubble impacts and channels. Leave red zones and attack during recovery. Defeat it to earn Tidal Renewal.","The water guardian uses tidal charges, bubble impacts and channels. Leave red zones and attack during recovery. Defeat it to earn Tidal Renewal.",水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。
+一阶段受控时间缩短60%，二阶段全程免控。巨象冲锋后会放出三道浪。回潮会封住上一轮的空隙，趁预警回到第一波的水道里。半血后还有横浪。蓝盾破碎时增伤25%。击败后获得潮汐复苏。,"Phase I cuts control duration by 60%. Phase II is immune to control. The elephant floods three lanes. Its return wave covers the gaps, so step back into a drained lane. A crosscurrent follows below half health. A cracked blue shield means +25% damage. Grants Tidal Renewal.",一阶段受控时间缩短60%，二阶段全程免控。巨象冲锋后会放出三道浪。回潮会封住上一轮的空隙，趁预警回到第一波的水道里。半血后还有横浪。蓝盾破碎时增伤25%。击败后获得潮汐复苏。
+"Phase I cuts control duration by 60%. Phase II is immune to control. The elephant floods three lanes. Its return wave covers the gaps, so step back into a drained lane. A crosscurrent follows below half health. A cracked blue shield means +25% damage. Grants Tidal Renewal.","Phase I cuts control duration by 60%. Phase II is immune to control. The elephant floods three lanes. Its return wave covers the gaps, so step back into a drained lane. A crosscurrent follows below half health. A cracked blue shield means +25% damage. Grants Tidal Renewal.",一阶段受控时间缩短60%，二阶段全程免控。巨象冲锋后会放出三道浪。回潮会封住上一轮的空隙，趁预警回到第一波的水道里。半血后还有横浪。蓝盾破碎时增伤25%。击败后获得潮汐复苏。
 雷鬃狮王,Thunder Lion,雷鬃狮王
 Thunder Lion,Thunder Lion,雷鬃狮王
-雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。,"The thunder guardian leaps and calls down lightning. Find gaps between crossing warnings and avoid running along danger lines. Defeat it for Thunder Judgment, followed by the Trial of Power.",雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。
-"The thunder guardian leaps and calls down lightning. Find gaps between crossing warnings and avoid running along danger lines. Defeat it for Thunder Judgment, followed by the Trial of Power.","The thunder guardian leaps and calls down lightning. Find gaps between crossing warnings and avoid running along danger lines. Defeat it for Thunder Judgment, followed by the Trial of Power.",雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。
+一阶段受控时间缩短60%，二阶段全程免控。狮王会提前瞄准你的移动方向。红线出现后再变向，躲开雷跃。半血后当心雷印在原地再次炸开。击败后获得雷霆裁决，进入力量试炼。,"Phase I cuts control duration by 60%. Phase II is immune to control. The lion aims ahead. Change direction after the red lane appears. Below half health, lightning can strike the old mark again. Grants Thunder Judgment and opens the Power Trial.",一阶段受控时间缩短60%，二阶段全程免控。狮王会提前瞄准你的移动方向。红线出现后再变向，躲开雷跃。半血后当心雷印在原地再次炸开。击败后获得雷霆裁决，进入力量试炼。
+"Phase I cuts control duration by 60%. Phase II is immune to control. The lion aims ahead. Change direction after the red lane appears. Below half health, lightning can strike the old mark again. Grants Thunder Judgment and opens the Power Trial.","Phase I cuts control duration by 60%. Phase II is immune to control. The lion aims ahead. Change direction after the red lane appears. Below half health, lightning can strike the old mark again. Grants Thunder Judgment and opens the Power Trial.",一阶段受控时间缩短60%，二阶段全程免控。狮王会提前瞄准你的移动方向。红线出现后再变向，躲开雷跃。半血后当心雷印在原地再次炸开。击败后获得雷霆裁决，进入力量试炼。
 苍风双隼,Gale Falcons,苍风双隼
 Gale Falcons,Gale Falcons,苍风双隼
-风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。,Two falcons share the wind encounter. The ranged mage fires windblades while the melee hunter dives. Keep track of both warnings. Victory grants Gale Gathering.,风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。
-Two falcons share the wind encounter. The ranged mage fires windblades while the melee hunter dives. Keep track of both warnings. Victory grants Gale Gathering.,Two falcons share the wind encounter. The ranged mage fires windblades while the melee hunter dives. Keep track of both warnings. Victory grants Gale Gathering.,风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。
+一阶段受控时间缩短60%，二阶段全程免控。术隼扇形放风刃，猎隼从侧面俯冲突袭。等红线出现再变向，从风刃间隙穿过。落单的隼会接出同伴的招式。击败双隼获得苍风牵引。,Phase I cuts control duration by 60%. Phase II is immune to control. The mage fans out blades as the hunter flanks you. Change course when the dive locks and slip between blades. The survivor follows up with its partner's move. Defeat both for Gale Gathering.,一阶段受控时间缩短60%，二阶段全程免控。术隼扇形放风刃，猎隼从侧面俯冲突袭。等红线出现再变向，从风刃间隙穿过。落单的隼会接出同伴的招式。击败双隼获得苍风牵引。
+Phase I cuts control duration by 60%. Phase II is immune to control. The mage fans out blades as the hunter flanks you. Change course when the dive locks and slip between blades. The survivor follows up with its partner's move. Defeat both for Gale Gathering.,Phase I cuts control duration by 60%. Phase II is immune to control. The mage fans out blades as the hunter flanks you. Change course when the dive locks and slip between blades. The survivor follows up with its partner's move. Defeat both for Gale Gathering.,一阶段受控时间缩短60%，二阶段全程免控。术隼扇形放风刃，猎隼从侧面俯冲突袭。等红线出现再变向，从风刃间隙穿过。落单的隼会接出同伴的招式。击败双隼获得苍风牵引。
 熔岩玄龟,Lava Tortoise,熔岩玄龟
 Lava Tortoise,Lava Tortoise,熔岩玄龟
-防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。,"The armored guardian rolls, creates lava rings and drops embers. Avoid lingering in close danger zones; phase two leaves shorter openings. Victory grants Stone Aegis, followed by the Trial of Speed.",防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。
-"The armored guardian rolls, creates lava rings and drops embers. Avoid lingering in close danger zones; phase two leaves shorter openings. Victory grants Stone Aegis, followed by the Trial of Speed.","The armored guardian rolls, creates lava rings and drops embers. Avoid lingering in close danger zones; phase two leaves shorter openings. Victory grants Stone Aegis, followed by the Trial of Speed.",防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。
+一阶段受控时间缩短60%，二阶段全程免控。熔岩环亮起时可贴近玄龟。随后龟壳下方喷火，退到两圈之间。半血后外环还会烧回来。等蓝盾破碎再反击。击败后获得玄岩壁垒。,"Phase I cuts control duration by 60%. Phase II is immune to control. Step inside the lava ring. When the core erupts, move into the gap between the circles. Below half health the outer ring burns again. Strike when the blue shield cracks. Grants Stone Aegis.",一阶段受控时间缩短60%，二阶段全程免控。熔岩环亮起时可贴近玄龟。随后龟壳下方喷火，退到两圈之间。半血后外环还会烧回来。等蓝盾破碎再反击。击败后获得玄岩壁垒。
+"Phase I cuts control duration by 60%. Phase II is immune to control. Step inside the lava ring. When the core erupts, move into the gap between the circles. Below half health the outer ring burns again. Strike when the blue shield cracks. Grants Stone Aegis.","Phase I cuts control duration by 60%. Phase II is immune to control. Step inside the lava ring. When the core erupts, move into the gap between the circles. Below half health the outer ring burns again. Strike when the blue shield cracks. Grants Stone Aegis.",一阶段受控时间缩短60%，二阶段全程免控。熔岩环亮起时可贴近玄龟。随后龟壳下方喷火，退到两圈之间。半血后外环还会烧回来。等蓝盾破碎再反击。击败后获得玄岩壁垒。
 宝藏守卫,Treasure Guardian,宝藏守卫
 Treasure Guardian,Treasure Guardian,宝藏守卫
 守卫会预警后重击周围。击败它可开宝箱，三个槽位各出一张卡或留空。全空、1 张、2 张、3 张的概率分别为 1%、13%、71%、15%。每张升 1 级，可重复，不超过等级上限。,"The Guardian warns before slamming the ground. Defeat it to open a chest. Each slot holds a card or a blank. The chances of 0, 1, 2 or 3 cards are 1%, 13%, 71% and 15%. Each card grants one rank. Repeats are possible up to the rank cap.",守卫会预警后重击周围。击败它可开宝箱，三个槽位各出一张卡或留空。全空、1 张、2 张、3 张的概率分别为 1%、13%、71%、15%。每张升 1 级，可重复，不超过等级上限。
@@ -2151,3 +2151,97 @@ Lanterns cleared! You made it through all three acts.,Lanterns cleared! You made
 驻场延长,Extra duration,驻场延长
 机体增伤,Robot damage bonus,机体增伤
 重召触发间隔,Respawn Interval,重召触发间隔
+松果弹抖五连鞭,Pinecone Flurry,松果弹抖五连鞭
+Pinecone Flurry,Pinecone Flurry,松果弹抖五连鞭
+闪电鞭,Lightning Whip,闪电鞭
+Lightning Whip,Lightning Whip,闪电鞭
+五连鞭,Five Whips,五连鞭
+Five Whips,Five Whips,五连鞭
+电网充能 · 滚动禁锢 · 召唤五连鞭,"Grid charge, rolling roots and five lightning lashes",电网充能 · 滚动禁锢 · 召唤五连鞭
+"Grid charge, rolling roots and five lightning lashes","Grid charge, rolling roots and five lightning lashes",电网充能 · 滚动禁锢 · 召唤五连鞭
+集齐光之荆棘、荆棘鞭和闪电鞭，每8秒召唤一位武师，连挥五次闪电鞭后退场。武师的闪电鞭与你的闪电鞭等级相同。,"Equip Thorn of Light, Thorn Whip and Lightning Whip to summon a martial artist every 8 seconds. He strikes five times at your current Lightning Whip level, then vanishes.",集齐光之荆棘、荆棘鞭和闪电鞭，每8秒召唤一位武师，连挥五次闪电鞭后退场。武师的闪电鞭与你的闪电鞭等级相同。
+"Equip Thorn of Light, Thorn Whip and Lightning Whip to summon a martial artist every 8 seconds. He strikes five times at your current Lightning Whip level, then vanishes.","Equip Thorn of Light, Thorn Whip and Lightning Whip to summon a martial artist every 8 seconds. He strikes five times at your current Lightning Whip level, then vanishes.",集齐光之荆棘、荆棘鞭和闪电鞭，每8秒召唤一位武师，连挥五次闪电鞭后退场。武师的闪电鞭与你的闪电鞭等级相同。
+荆棘沿地面向前翻滚，禁锢沿途敌人并造成伤害。同一波只命中每个敌人一次。升级提高伤害，扩大禁锢范围并延长禁锢时间。,"Rolling thorns root and damage foes in their path. Each wave hits each foe once. Upgrades raise damage, widen the wave and extend root duration.",荆棘沿地面向前翻滚，禁锢沿途敌人并造成伤害。同一波只命中每个敌人一次。升级提高伤害，扩大禁锢范围并延长禁锢时间。
+"Rolling thorns root and damage foes in their path. Each wave hits each foe once. Upgrades raise damage, widen the wave and extend root duration.","Rolling thorns root and damage foes in their path. Each wave hits each foe once. Upgrades raise damage, widen the wave and extend root duration.",荆棘沿地面向前翻滚，禁锢沿途敌人并造成伤害。同一波只命中每个敌人一次。升级提高伤害，扩大禁锢范围并延长禁锢时间。
+鞭身命中后，电弧跳向附近敌人，造成伤害并麻痹1秒。升级提高伤害，麻痹目标从2个增至6个。靠近电网挥鞭时，伤害提高50%，鞭长增加45%，电弧也能跳得更远。,"On contact, lightning arcs to nearby foes, dealing damage and stunning them for 1 second. Upgrades raise damage and the target cap from 2 to 6. Swing near a grid for 50% more damage, 45% more reach and longer arcs.",鞭身命中后，电弧跳向附近敌人，造成伤害并麻痹1秒。升级提高伤害，麻痹目标从2个增至6个。靠近电网挥鞭时，伤害提高50%，鞭长增加45%，电弧也能跳得更远。
+"On contact, lightning arcs to nearby foes, dealing damage and stunning them for 1 second. Upgrades raise damage and the target cap from 2 to 6. Swing near a grid for 50% more damage, 45% more reach and longer arcs.","On contact, lightning arcs to nearby foes, dealing damage and stunning them for 1 second. Upgrades raise damage and the target cap from 2 to 6. Swing near a grid for 50% more damage, 45% more reach and longer arcs.",鞭身命中后，电弧跳向附近敌人，造成伤害并麻痹1秒。升级提高伤害，麻痹目标从2个增至6个。靠近电网挥鞭时，伤害提高50%，鞭长增加45%，电弧也能跳得更远。
+荆棘向前翻滚，禁锢沿途敌人。,Rolling thorns root foes in their path.,荆棘向前翻滚，禁锢沿途敌人。
+Rolling thorns root foes in their path.,Rolling thorns root foes in their path.,荆棘向前翻滚，禁锢沿途敌人。
+电弧连锁麻痹，靠近电网充能。,Chain stuns. Charge near a grid.,电弧连锁麻痹，靠近电网充能。
+Chain stuns. Charge near a grid.,Chain stuns. Charge near a grid.,电弧连锁麻痹，靠近电网充能。
+麻痹目标,Stun targets,麻痹目标
+Stun targets,Stun targets,麻痹目标
+麻痹时间,Stun duration,麻痹时间
+Stun duration,Stun duration,麻痹时间
+传导距离,Arc range,传导距离
+Arc range,Arc range,传导距离
+禁锢宽度,Root width,禁锢宽度
+Root width,Root width,禁锢宽度
+禁锢时间,Root duration,禁锢时间
+Root duration,Root duration,禁锢时间
+禁锢 %s伤,Root %s dmg,禁锢 %s伤
+Root %s dmg,Root %s dmg,禁锢 %s伤
+余风 · 俯冲,Echo Dive,余风 · 俯冲
+Echo Dive,Echo Dive,余风 · 俯冲
+余风 · 风刃,Echo Fan,余风 · 风刃
+Echo Fan,Echo Fan,余风 · 风刃
+侧翼穿袭,Flank Dive,侧翼穿袭
+Flank Dive,Flank Dive,侧翼穿袭
+横浪断流,Crosscurrent,横浪断流
+Crosscurrent,Crosscurrent,横浪断流
+回潮换道,Undertow,回潮换道
+Undertow,Undertow,回潮换道
+旋转雷网,Forked Lightning,旋转雷网
+Forked Lightning,Forked Lightning,旋转雷网
+回雷,Thunder Echo,回雷
+Thunder Echo,Thunder Echo,回雷
+熔心爆发,Core Eruption,熔心爆发
+Core Eruption,Core Eruption,熔心爆发
+回潮时换道,Switch lanes,回潮时换道
+Switch lanes,Switch lanes,回潮时换道
+落雷前变向,Feint the strike,落雷前变向
+Feint the strike,Feint the strike,落雷前变向
+留意侧翼俯冲,Watch the flank,留意侧翼俯冲
+Watch the flank,Watch the flank,留意侧翼俯冲
+内外圈交替,Step in and out,内外圈交替
+Step in and out,Step in and out,内外圈交替
+神兽对决,Guardian Duels,神兽对决
+Guardian Duels,Guardian Duels,神兽对决
+15级 · 五连鞭套装 · 自选对手,Lv. 15 · Five Whips · Pick a rival,15级 · 五连鞭套装 · 自选对手
+Lv. 15 · Five Whips · Pick a rival,Lv. 15 · Five Whips · Pick a rival,15级 · 五连鞭套装 · 自选对手
+半血后免控，蓝盾破碎时增伤25%。,CC immune below half HP. Broken shield gives +25% damage.,半血后免控，蓝盾破碎时增伤25%。
+CC immune below half HP. Broken shield gives +25% damage.,CC immune below half HP. Broken shield gives +25% damage.,半血后免控，蓝盾破碎时增伤25%。
+返回主菜单,Return to title,返回主菜单
+Return to title,Return to title,返回主菜单
+第 %d 关 · 命运硬币,STAGE %d · COIN TOSS,第 %d 关 · 命运硬币
+正面迎战 · 反面互换,Heads you fight · Tails you swap,正面迎战 · 反面互换
+正面 · 迎战首领,HEADS · FIGHT THE BOSS,正面 · 迎战首领
+反面 · 化身首领,TAILS · PLAY AS THE BOSS,反面 · 化身首领
+击败对手，选一张卡升一级,Win to upgrade a card of your choice,击败对手，选一张卡升一级
+反转胜利,Reversal Victory,反转胜利
+选择一张已有卡片，直接升一级,Choose one owned card for a free level,选择一张已有卡片，直接升一级
+没有可升级的卡片,No owned card can be upgraded,没有可升级的卡片
+确认升级 +1,Upgrade +1,确认升级 +1
+Reversal Victory,Reversal Victory,反转胜利
+Choose one owned card for a free level,Choose one owned card for a free level,选择一张已有卡片，直接升一级
+No owned card can be upgraded,No owned card can be upgraded,没有可升级的卡片
+Upgrade +1,Upgrade +1,确认升级 +1
+疾冲,Rush,疾冲
+折返连冲,Double Rush,折返连冲
+连斩,Flurry,连斩
+冲锋斩,Dash Cut,冲锋斩
+潮涌,Surge,潮涌
+回潮,Undertow,回潮
+雷跃,Pounce,雷跃
+雷印,Thunder Seal,雷印
+滚击,Roll,滚击
+首领战败,Boss Defeated,首领战败
+你,YOU,你
+对手 AI,HERO AI,对手 AI
+摇杆移动 · 按住出招,Move with stick · Hold to cast,摇杆移动 · 按住出招
+WASD 移动 · 按住 Q / E 出招,WASD to move · Hold Q / E,WASD 移动 · 按住 Q / E 出招
+首领反转,Boss Reversal,首领反转
+练习必出反面 · 正式冒险正反各半,Practice always swaps · Adventure is 50/50,练习必出反面 · 正式冒险正反各半
+化身首领，击败对手后选一张卡升一级。,Beat the hero to upgrade one card.,化身首领，击败对手后选一张卡升一级。
+你 · 霸体,YOU · GUARD,你 · 霸体
+E · 解控,E · Break free,E · 解控

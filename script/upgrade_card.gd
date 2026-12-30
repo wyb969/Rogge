@@ -99,6 +99,7 @@ func setup(data: Dictionary):
 			var title: String = COMBOS.PAIRS[group].title if COMBOS.PAIRS.has(group) else "激活组合"
 			if group == "fists": title = COMBOS.FIST_TITLE
 			if group == "sky_atlas": title = COMBOS.SUMMON_TITLE
+			if group == "five_whips": title = COMBOS.WHIP_TITLE
 			combo_label.text = "+ " + L10n.text(title)
 	rarity_label.visible = tier >= 0
 	if tier >= 0:

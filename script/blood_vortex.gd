@@ -153,6 +153,9 @@ func _capture(inside: Dictionary) -> void:
 		_retry_at.erase(id)
 	for id in inside:
 		var actor: Node = inside[id]
+		# A guardian can break the hold before leaving the funnel. Keep
+		# striking it, but do not recapture it on the next 80 ms scan.
+		if _held.has(id) and actor.blood_vortex_source == null: continue
 		if actor.has_method("catch_blood_vortex") and actor.blood_vortex_source != self:
 			if actor.catch_blood_vortex(self):
 				_held[id] = actor

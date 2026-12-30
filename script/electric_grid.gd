@@ -165,6 +165,28 @@ func _refresh_exploration() -> void:
 		zones[i] = _new_zone(at,i,heading)
 		queue_redraw()
 
+func practice_zone(origin: Vector2) -> void:
+	# The first fight must show charging without a random grid killing the targets.
+	_stage = weather.stage
+	_explore_at = origin
+	zones.clear()
+	for offset in [Vector2(-90,0), Vector2(15,-185), Vector2(15,185), Vector2(400,0)]:
+		zones.append(make_zone(Rect2(origin + offset - Vector2(45,45), Vector2(90,90)), true, WARNING))
+	queue_redraw()
+
+# A deployed grid remains a power source during the short gap between pulses.
+# Warning tiles and the cached layout of an inactive stage never power a lash.
+func whip_source(point: Vector2) -> Variant:
+	if not _running or not weather.hazard_enabled(weather.Hazard.ELECTRIC): return null
+	for zone in zones:
+		if _clock < maxf(WARNING, zone.armed_at): continue
+		if preload("res://script/whip_rules.gd").near_grid(point, zone.bounds, zone.circle):
+			return zone.bounds.get_center()
+	return null
+
+func owns_stun(actor: Node2D) -> bool:
+	return _stunned.has(actor.get_instance_id())
+
 func zone_live(zone: Dictionary) -> bool:
 	return energized() and _clock>=float(zone.armed_at)
 

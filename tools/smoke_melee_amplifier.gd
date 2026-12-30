@@ -5,6 +5,10 @@ extends SceneTree
 class Target extends StaticBody2D:
 	var hits := 0
 	var amount := 0.0
+	var whip_root_left := 0.0
+	func apply_whip_root(seconds: float) -> bool:
+		whip_root_left = seconds
+		return true
 	func apply_hit(hit: Dictionary) -> void:
 		hits += 1
 		amount += hit.damage
@@ -65,8 +69,14 @@ func _sample(multiplier: float) -> void:
 		_take(id, base[id] * multiplier)
 	var arcane: Node = game.arcane_weapons
 	arcane.clear_combat_effects()
-	arcane.cast("thorn_whip")
+	target.whip_root_left = 0.0
+	_expect(arcane.cast("thorn_whip") and target.hits==0,"thorns travel before applying melee damage")
+	arcane.whips.advance(0.24,false)
 	_take("thorn whip", 32.0 * multiplier)
+	_expect(is_equal_approx(target.whip_root_left,0.9),"melee multiplier leaves root time unchanged")
+	_expect(arcane.cast("lightning_whip") and target.hits==0,"lightning has a windup")
+	arcane.whips.advance(0.36,false)
+	_take("uncharged lightning whip", 40.0 * multiplier)
 	arcane.cast("pulse_aura")
 	_take("aura is unaffected", 8.0)
 	arcane.cast("rune_bolt")
@@ -120,7 +130,7 @@ func _run() -> void:
 	game.player.set_physics_process(false)
 	game.hand_weapon.get_node("AttackTimer").stop()
 	game.circle_weapon.set_process(false)
-	for id in ["draw_slash","light_thorn","thorn_whip","rune_bolt","pulse_aura","twin_fangs","star_maul","cloud_pike"]:
+	for id in ["draw_slash","light_thorn","thorn_whip","lightning_whip","rune_bolt","pulse_aura","twin_fangs","star_maul","cloud_pike"]:
 		game._on_upgrade_selected(id)
 	for weapon in [game.draw_slash,game.light_thorn,game.melee_weapons,game.arcane_weapons]:
 		weapon.set_physics_process(false)
@@ -148,8 +158,14 @@ func _run() -> void:
 	_sample(1.0)
 	_check_sides()
 	game.end_game()
+	game.queue_free()
 	root.get_node("AudioManager").stop_bgm()
-	await create_timer(0.3,true,false,true).timeout
-	if errors.is_empty(): print("MELEE AMPLIFIER OK: %d checks covering 8 melee weapons, gun, rune, aura, player sides and poison" % checks)
+	# The mixer drains in wall time even when --fixed-fps advances a whole
+	# simulated second in a few milliseconds. Retire the same-frame samples.
+	for voice in root.find_children("*", "AudioStreamPlayer", true, false): voice.stop()
+	for i in 12:
+		OS.delay_msec(10)
+		await process_frame
+	if errors.is_empty(): print("MELEE AMPLIFIER OK: %d checks covering 9 melee weapons, gun, rune, aura, player sides and poison" % checks)
 	for error in errors: push_error(error)
 	quit(0 if errors.is_empty() else 1)

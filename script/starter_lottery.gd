@@ -4,14 +4,14 @@ signal loadout_claimed(loadout: Dictionary)
 
 const MAX_REROLLS := 3
 const JACKPOT_CHANCE := 30.0
-const JACKPOTS := ["growth", "arsenal", "crimson", "sky_atlas"]
+const JACKPOTS := ["growth", "arsenal", "crimson", "five_whips", "sky_atlas"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
 # Ghost Dash is valid as a weapon, but requires player input.
 const WEAPONS := ["axe_up", "circle_up", "gun_up", "drone_up", "bomb", "rune_bolt",
 	"twin_fangs", "star_maul", "cloud_pike", "left_fist", "right_fist",
-	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring", "summon_lance"]
+	"silver_knife", "cross_blade", "holy_water", "pulse_aura", "thorn_whip", "lightning_whip", "light_thorn", "ice_wave", "ghost_dash", "blood_vortex", "draw_slash", "lightning_ring", "summon_lance"]
 var loadout: Dictionary = {}
 var rerolls_left := MAX_REROLLS
 var foil := ShaderMaterial.new()
@@ -127,7 +127,7 @@ func _reveal() -> void:
 	if not _set_id.is_empty():
 		foil.set_shader_parameter("crimson", _set_id == "crimson")
 		foil.set_shader_parameter("dimension", _set_id == "dimension")
-		foil.set_shader_parameter("toon", _set_id in ["dragon", "pocket", "sky_atlas"])
+		foil.set_shader_parameter("toon", _set_id in ["dragon", "pocket", "sky_atlas", "five_whips"])
 		foil.set_shader_parameter("toon_tint", COMBOS.color_for(_set_id))
 		_panel.material = foil
 	_reroll.show()

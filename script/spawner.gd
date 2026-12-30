@@ -407,6 +407,11 @@ func boss_show_up() -> void :
 	RunDiagnostics.mark("boss_warning", {"stage": stage}, true)
 	if timer:
 		timer.stop()
+	# Debug presets still support immediate deterministic encounters.
+	var game := get_parent()
+	if game.diagnostic_mode == "normal" or game.reversal.practice:
+		game.reversal.toss(stage)
+		return
 	var warning = boss_warning_scene.instantiate()
 	_world_root().add_child(warning)
 
@@ -438,7 +443,7 @@ func _guardian_scene() -> PackedScene:
 	return boss
 
 func spawn_boss() -> void :
-	if _run_closed or _rest_open:
+	if _run_closed or _rest_open or get_parent().reversal.flipping():
 		return
 
 	_active_bosses = _active_bosses.filter( func(node): return is_instance_valid(node) and not node.is_queued_for_deletion())
@@ -464,7 +469,13 @@ func spawn_boss() -> void :
 		_active_bosses.append(boss_instance)
 		boss_instance.boss_defeated.connect(_on_boss_defeated.bind(boss_instance))
 		_world_root().add_child(boss_instance)
-		boss_instance.apply_difficulty_health(get_parent().run_difficulty.health_scale)
+		var health_factor: float = get_parent().run_difficulty.health_scale
+		if get_parent().reversal.fighting():
+			# Difficulty follows the human side, including after the coin turns.
+			health_factor = get_parent().reversal.health_factor(health_factor)
+		if stage >= 3:
+			health_factor *= boss_instance.configure_encounter(get_parent())
+		boss_instance.apply_difficulty_health(health_factor)
 		var offset: = 220.0 * Vector2.RIGHT.rotated(randf_range(0, TAU))
 		if stage >= 2:
 			var camera: = get_viewport().get_camera_2d()

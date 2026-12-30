@@ -56,11 +56,16 @@ func check_starter() -> void:
 			for id in loadout.cards:
 				check(id in active, "retired starter card " + id)
 				seen[id] = true
-		check(groups == {"":280, "growth":30, "arsenal":30, "crimson":30, "sky_atlas":30}, "70% mixed and 7.5% per active set for " + perk)
+		check(groups == {"":280, "growth":24, "arsenal":24, "crimson":24, "five_whips":24, "sky_atlas":24}, "70% mixed and 6% per active set for " + perk)
 	check(seen == active, "all live starter cards reachable")
 	var starter := STARTER.new()
 	root.add_child(starter)
 	check_pool(starter._pool, "starter reels")
+	starter.open_for(HEROES.START_CARDS[0], 20)
+	check_spin(starter)
+	check(starter.loadout.group == "five_whips" and starter.loadout.cards == ["light_thorn", "thorn_whip", "lightning_whip"], "whip set on three reels")
+	check(starter._title.text == L10n.text(STARTER.COMBOS.WHIP_TITLE), "whip set title")
+	check(starter.foil.get_shader_parameter("toon_tint") == STARTER.COMBOS.WHIP_COLOR, "whip set foil")
 	starter.open_for(HEROES.START_CARDS[0])
 	check_spin(starter)
 	for i in starter.MAX_REROLLS:
@@ -126,6 +131,14 @@ func check_draft(game: Node, forged: bool) -> void:
 		elif n == 1:
 			check(chest._pool == menu.available_upgrades(), "reels skip capped ranks even for a stale pool")
 			check_spin(chest)
+	if not forged:
+		# One rank left for each member guarantees a complete, non-duplicate chest.
+		var members: Array = eligible.filter(func(card): return card.id in STARTER.COMBOS.WHIP_MEMBERS)
+		for card in members: panel.set_card_count(card.id, 4)
+		chest.open_lottery(members, panel, false, 99)
+		check_spin(chest)
+		check(chest._set_id == "five_whips" and chest._title.text == L10n.text(STARTER.COMBOS.WHIP_TITLE), "three whip prizes reveal the set")
+		panel.reset_equipment(false)
 	chest.queue_free()
 	paused = false
 
@@ -134,8 +147,8 @@ func _run() -> void:
 		if id in RETIRED: continue
 		active[id] = true
 		icons[STARTER.EQUIPMENT[id].icon] = true
-	check(active.size() == 40, "expected 40 available cards with the summon trio")
-	for id in ["left_fist", "right_fist", "dragon_amp", "summon_bastion", "summon_lance", "summon_halo"]:
+	check(active.size() == 41, "expected 41 available cards including Lightning Whip")
+	for id in ["left_fist", "right_fist", "dragon_amp", "summon_bastion", "summon_lance", "summon_halo", "light_thorn", "thorn_whip", "lightning_whip"]:
 		check(id in active, "unrelated equipment preserved " + id)
 	var codex := {}
 	for entry in load("res://script/codex_data.gd").entries():
@@ -151,9 +164,11 @@ func _run() -> void:
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	for forged in [false, true]: check_draft(game, forged)
 	game.queue_free()
-	await process_frame
-	await process_frame
+	# The final jackpot sound retires in real time, even under --fixed-fps.
+	for i in 12:
+		OS.delay_msec(10)
+		await process_frame
 	for issue in failures: push_error(issue)
 	if failures.is_empty():
-		print("ACTIVE CARDS OK: %d active, %d starts, %d drafts, 128 chests, rerolls, forge and codex" % [active.size(), 400 * HEROES.START_CARDS.size(), DRAWS * 2])
+		print("ACTIVE CARDS OK: %d active, %d starts, %d drafts, 129 chests, rerolls, forge and codex" % [active.size(), 400 * HEROES.START_CARDS.size(), DRAWS * 2])
 	quit(0 if failures.is_empty() else 1)

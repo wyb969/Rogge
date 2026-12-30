@@ -53,6 +53,9 @@ func _campaign(difficulty: int) -> void:
 	s.timer.stop()
 	s.get_node("Elite").stop()
 	g.weather.set_hazard(g.weather.Hazard.SPIKES)
+	# This test kills the knight to earn loot, so it needs the heads path.
+	# The reversed path pays nothing on knight death (smoke_reversal.gd).
+	g.reversal.rng.seed = 2
 	s._process(s.stage_boss_countdown+0.01)
 	check(s._boss_fight_active and s._active_bosses.is_empty(),"warning before spawn")
 	await create_timer(2.35).timeout
@@ -60,6 +63,7 @@ func _campaign(difficulty: int) -> void:
 	check(s._active_bosses.size()==1,"warning and a duplicate spawn produce only one boss")
 	if s._active_bosses.is_empty(): return
 	var b: Node = s._active_bosses[0]
+	check(b.reversal==null and not g.reversal.busy(),"heads preserves the AI knight")
 	check(b.fight_stage==2 and b.get_script()==load("res://script/knight_boss.gd"),"normal run spawns Iron Knight")
 	check(b.is_in_group("EnemyGroup") and not b.is_in_group("trial_enemy"),"stage guardian, not a trial")
 	check(not t.blocks_rewards() and t.enemy==null and t.results.is_empty(),"no finale trial opened")

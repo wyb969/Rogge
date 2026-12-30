@@ -87,6 +87,7 @@ func _set_armor(enabled: bool) -> void:
 		# The first warning can be interrupted. The committed sequence ignores
 		# control only. Never refresh the shared three-second immunity timer.
 		control_time = 0.0
+		whip_root_left = 0.0
 		poison_slow = 1.0
 		_base_material = sprite_2d.material
 		sprite_2d.material = _armor_outline
@@ -96,9 +97,11 @@ func _set_armor(enabled: bool) -> void:
 	_sync_outline_frame_uv()
 
 func dash_windup_seconds() -> float:
+	if reversal != null: return 0.32 if phase == 2 else 0.4
 	return 0.62 if phase == 2 else 0.76
 
 func slash_windup_seconds() -> float:
+	if reversal != null: return 0.42 if _finishing() else 0.33
 	if _finishing(): return 0.58 if phase == 2 else 0.66
 	if _armored: return 0.45 if phase == 2 else 0.52
 	return 0.48 if phase == 2 else 0.72
@@ -129,6 +132,9 @@ func _physics_process(delta: float) -> void :
 	state_left -= delta
 	match attack_state:
 		AttackState.APPROACH:
+			if reversal != null:
+				reversal.command(self)
+				return
 			var offset: = _prey_position() - global_position
 			attack_angle = offset.angle()
 			update_facing_direction(_prey_position())
@@ -174,6 +180,7 @@ func _physics_process(delta: float) -> void :
 			if state_left <= 0.0:
 				_next_strike()
 		AttackState.RECOVER:
+			if reversal != null: reversal.walk(self,0.55)
 			if state_left <= 0.0:
 				_set_state(AttackState.APPROACH, 0.25 if phase == 2 else 0.45)
 		AttackState.PHASE_SHIFT:
@@ -236,7 +243,7 @@ func slash_contains(world_point: Vector2) -> bool:
 
 func _hit_player(amount: float) -> void :
 	attack_hit = true
-	_strike_prey(amount)
+	_strike_prey(roundf(amount * 1.45) if reversal != null else amount)
 
 func apply_hit(hit_data: Dictionary) -> void :
 	super.apply_hit(hit_data)
@@ -318,6 +325,11 @@ func _layout_boss_hud() -> void :
 
 func _summon_can_grab() -> bool:
 	return attack_state != AttackState.PHASE_SHIFT and super._summon_can_grab()
+
+func _whip_holds_motion() -> bool:
+	if attack_state == AttackState.DASH_WINDUP or attack_state == AttackState.DASH:
+		_cancel_controlled_attack()
+	return attack_state == AttackState.APPROACH or attack_state == AttackState.RECOVER
 
 func _cancel_controlled_attack() -> void:
 	super._cancel_controlled_attack()

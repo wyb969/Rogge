@@ -252,6 +252,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		request_board()
 
 func _may_board() -> bool:
+	if not hostile and game.player.reversal != null: return false
 	# The stationary siege prevents movement, but permits all weapon skills.
 	return not game.player.movement_locked or game.trials.kind=="wooden"
 

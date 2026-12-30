@@ -83,8 +83,11 @@ func _run() -> void:
 	main.get_node("mainUI/Control/MenuCenter/VBoxContainer/DebugButton").pressed.emit()
 	var page: Control = main.debug_page
 	_expect(page.visible and not main.menu_page.visible and paused, "Debug opens a separate paused page")
-	_expect(page.entries.size() == page.RECENT_ORDER.size() and page.entries[1].name == &"DebugDrawSlashButton", "recent test entries include sword practice on the first page")
-	_expect(page.entries[2].name == &"DebugKnightButton", "the enhanced stage-two knight is on page one")
+	_expect(page.entries.size() == page.RECENT_ORDER.size(), "every recent test has an entry")
+	var leading: Array = page.entries.slice(0, 4).map(func(button): return button.name)
+	_expect(&"DebugFiveWhipsButton" in leading, "five whips practice is on page one")
+	_expect(&"DebugDrawSlashButton" in leading, "sword practice is on page one")
+	_expect(&"DebugKnightButton" in leading, "the enhanced stage-two knight is on page one")
 	for old in ["DebugNecklaceButton", "DebugWeatherButton", "DebugBeast3Button", "DebugMusicButton", "DebugStabilityButton", "DebugDragonButton", "DebugDimensionButton", "DebugPocketButton"]:
 		_expect(not page.box.has_node(old), "restored old entry removed: " + old)
 	for size in [Vector2i(390,844), Vector2i(320,568), Vector2i(280,480), Vector2i(844,390), Vector2i(640,360), Vector2i(900,500), Vector2i(1440,900)]:

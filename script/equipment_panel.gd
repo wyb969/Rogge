@@ -21,6 +21,7 @@ var dragon_active := false
 var pocket_active := false
 var dimension_active := false
 var crimson_active := false
+var five_whips_active := false
 var _arsenal_label: Label
 var _growth_label: Label
 const COMBOS := preload("res://script/equipment_combos.gd")
@@ -58,7 +59,14 @@ const EQUIP_DEFS: = {
 		"title": "穿云枪", "icon": "res://rogge_art/melee/cloud_pike-icon.png", "start_level": 0, "max_level": 5,
 		"tip": "枪刺能贯穿整排敌人，最远三分之一的枪程造成双倍伤害。攻击很窄，两侧容易受袭。边退边打，让追兵排成一线。"
 	},
-	"thorn_whip": {"title": "荆棘鞭", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "start_level": 0, "max_level": 5},
+	"thorn_whip": {
+		"title": "荆棘鞭", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "start_level": 0, "max_level": 5,
+		"tip": "荆棘沿地面向前翻滚，禁锢沿途敌人并造成伤害。同一波只命中每个敌人一次。升级提高伤害，扩大禁锢范围并延长禁锢时间。"
+	},
+	"lightning_whip": {
+		"title": "闪电鞭", "icon": "res://assest/five_whips/lightning_card.png", "start_level": 0, "max_level": 5,
+		"tip": "鞭身命中后，电弧跳向附近敌人，造成伤害并麻痹1秒。升级提高伤害，麻痹目标从2个增至6个。靠近电网挥鞭时，伤害提高50%，鞭长增加45%，电弧也能跳得更远。"
+	},
 	"rune_bolt": {"title": "符文飞弹", "icon": "res://rogge_art/icons/skills-equipment/A027.png", "start_level": 0, "max_level": 5},
 	"pulse_aura": {"title": "脉冲法阵", "icon": "res://rogge_art/icons/skills-equipment/A028.png", "start_level": 0, "max_level": 5},
 	"silver_knife": {"title": "银翼飞刀", "icon": "res://rogge_art/icons/skills-equipment/A029.png", "start_level": 0, "max_level": 5},
@@ -384,6 +392,7 @@ func reset_combo_effects() -> void:
 	pocket_active = false
 	dimension_active = false
 	crimson_active = false
+	five_whips_active = false
 	for slot in _slots.values():
 		var border: Control = slot.get("combo_border")
 		if is_instance_valid(border): border.visible = false
@@ -397,6 +406,7 @@ func refresh_combo_borders() -> void:
 	pocket_active = COMBOS.owned_count(self,COMBOS.POCKET_MEMBERS) == COMBOS.POCKET_MEMBERS.size()
 	dimension_active = COMBOS.owned_count(self, COMBOS.DIMENSION_MEMBERS) == COMBOS.DIMENSION_MEMBERS.size()
 	crimson_active = COMBOS.completes_crimson(self, "")
+	five_whips_active = COMBOS.owned_count(self, COMBOS.WHIP_MEMBERS) == COMBOS.WHIP_MEMBERS.size()
 	var growth := COMBOS.owned_count(self, COMBOS.GROWTH_MEMBERS) == COMBOS.GROWTH_MEMBERS.size()
 	var arsenal := COMBOS.owned_count(self, COMBOS.ARSENAL_MEMBERS) == COMBOS.ARSENAL_MEMBERS.size()
 	_active_combo_borders.clear()
@@ -412,6 +422,7 @@ func refresh_combo_borders() -> void:
 		if group == "dragon": active = dragon_active
 		if group == "pocket": active = pocket_active
 		if group == "dimension": active = dimension_active
+		if group == "five_whips": active = five_whips_active
 		var tint := GamePalette.icon_accent(id) if group == "fists" else COMBOS.color_for(group)
 		border.configure(group, tint, active)
 		if active: _active_combo_borders.append(border)

@@ -33,6 +33,7 @@ func bind_player(player: Node) -> void :
 	dash_button.set_cooldown(player.dash_cooldown_progress(), player.can_dash, false)
 
 func _ready() -> void :
+	add_to_group(&"run_touch_controls")
 	layer = 80
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -330,7 +331,9 @@ func _handle_touch(event: InputEventScreenTouch) -> bool:
 		var skill_ui: = get_tree().get_first_node_in_group("beast_power_ui")
 		if skill_ui != null and skill_ui.owns_pointer(pos):
 			return false
-		if _point_in_control(dash_button, pos) and _dash_touch_index < 0:
+		var reverse_ui := get_tree().get_first_node_in_group(&"reversal_buttons")
+		if reverse_ui != null and reverse_ui.owns_pointer(pos): return false
+		if dash_button.visible and _point_in_control(dash_button, pos) and _dash_touch_index < 0:
 			_dash_touch_index = event.index
 			_set_dash_pressed_visual(true)
 			MobileInput.request_dash()

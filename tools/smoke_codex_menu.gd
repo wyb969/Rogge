@@ -67,7 +67,7 @@ func run() -> void:
 		expect(seen.has(id) == (id not in retired),"codex only lists available equipment "+id)
 	for id in ["combo_dragon","combo_dimension","combo_pocket"]:
 		expect(not seen.has(id),"retired set absent from codex "+id)
-	for id in ["combo_crimson","combo_growth","combo_arsenal","combo_sky_atlas","combo_prism","combo_storm","combo_miasma"]:
+	for id in ["combo_crimson","combo_growth","combo_arsenal","combo_sky_atlas","combo_five_whips","combo_prism","combo_storm","combo_miasma"]:
 		expect(seen.has(id),"available set stays in codex "+id)
 	main.get_node("mainUI/Control/MenuCenter/VBoxContainer/CodexButton").pressed.emit()
 	await settle()
@@ -159,6 +159,17 @@ func run() -> void:
 			expect(sample.desc_label.get_content_height()<=sample.desc_label.size.y+1,"short description fits "+entry.id+lang)
 			expect(sample.stats_label.get_content_height()<=sample.stats_label.size.y+1,"key values fit "+entry.id+lang)
 			expect(sample.desc_label.text==DATA.summary(entry.id),"card uses shared short description")
+			if entry.id == "lightning_whip":
+				var data: Dictionary = g.pause_menu._build_card_data(entry)
+				data.combo = "five_whips"
+				sample.setup(data)
+				# Narrowest supported three-column draft on a 320px phone.
+				sample.set_display_size(Vector2((320.0 - 72.0) / 3.0, 264.0), 1.0, false)
+				await settle()
+				var ribbon: Label = sample.combo_label
+				expect(ribbon.visible and ribbon.text == "+ " + L10n.text(sample.COMBOS.WHIP_TITLE), "whip set name " + lang)
+				expect(sample.get_global_rect().grow(1).encloses(ribbon.get_global_rect()), "whip set fits narrow card " + lang)
+				expect(not sample.icon.get_global_rect().intersects(ribbon.get_global_rect()), "whip ribbon clears icon " + lang)
 	sample.queue_free()
 	g._open_rest_hub()
 	await settle()

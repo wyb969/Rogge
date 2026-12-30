@@ -80,6 +80,7 @@ func _begin(from: String) -> void:
 	saved_focus=weakref(focus) if focus!=null else null
 	if focus!=null: focus.release_focus()
 	active=true
+	if is_instance_valid(host.game): host.game.reversal.suspend(true)
 	visible=true
 	get_tree().paused=true
 	host.mobile_controls.hide_controls()
@@ -126,6 +127,7 @@ func _settings_closed() -> void:
 func close_menu() -> void:
 	if not active:return
 	var restore_pause:=previous_pause
+	if is_instance_valid(host.game): host.game.reversal.suspend(false)
 	active=false
 	visible=false
 	codex.hide()

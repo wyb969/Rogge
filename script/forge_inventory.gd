@@ -196,6 +196,8 @@ func preview(uid: int, subs: Array) -> Dictionary:
 		out.warnings.append(L10n.text("跨维度外包将失效"))
 	if _set_active(cards,COMBOS.SUMMON_MEMBERS) and not _set_active(kept,COMBOS.SUMMON_MEMBERS):
 		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.SUMMON_TITLE))
+	if _set_active(cards, COMBOS.WHIP_MEMBERS) and not _set_active(kept, COMBOS.WHIP_MEMBERS):
+		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.WHIP_TITLE))
 	if _set_active(cards,COMBOS.FIST_MEMBERS) and not _set_active(kept,COMBOS.FIST_MEMBERS):
 		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.FIST_TITLE))
 	if main.id == "dragon_amp" and main.level >= STATS.AMP_MAX_LEVEL:

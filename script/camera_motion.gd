@@ -34,12 +34,20 @@ func reset() -> void:
 func tick(delta: float, paused: bool, comfort: float) -> void:
 	if not is_instance_valid(camera) or not is_instance_valid(player): return
 	var target := player.global_position + _origin
+	var shift := Vector2.ZERO
+	if "reversal" in player and player.reversal != null:
+		shift = player.reversal.camera_shift()
+		target += shift
 	if comfort <= 0:
 		reset()
+		camera.position += shift
 		return
 	if paused: return
 	if target.distance_to(_previous_target) > TELEPORT_DISTANCE:
 		reset()
+		camera.position += shift
+		_focus = target
+		_previous_target = target
 		return
 	_previous_target = target
 	var dt := clampf(delta, 0, 0.05)
@@ -51,4 +59,4 @@ func tick(delta: float, paused: bool, comfort: float) -> void:
 	_velocity = (_velocity - spring * omega * dt) * decay
 	drag = (_focus - target).limit_length(MAX_DRAG)
 	_focus = target + drag
-	camera.position = _origin + drag * clampf(comfort, 0, 1)
+	camera.position = _origin + shift + drag * clampf(comfort, 0, 1)

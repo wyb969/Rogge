@@ -41,6 +41,7 @@ var upgrade_pool: = [
 	{"id": "star_maul", "title": "星陨重锤", "desc": "", "icon": "res://rogge_art/melee/star_maul-icon.png", "max_level": 5},
 	{"id": "cloud_pike", "title": "穿云枪", "desc": "", "icon": "res://rogge_art/melee/cloud_pike-icon.png", "max_level": 5},
 	{"id": "thorn_whip", "title": "荆棘鞭", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A026.png", "max_level": 5},
+	{"id": "lightning_whip", "title": "闪电鞭", "desc": "", "icon": "res://assest/five_whips/lightning_card.png", "max_level": 5},
 	{"id": "rune_bolt", "title": "符文飞弹", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A027.png", "max_level": 5},
 	{"id": "pulse_aura", "title": "脉冲法阵", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A028.png", "max_level": 5},
 	{"id": "silver_knife", "title": "银翼飞刀", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A029.png", "max_level": 5},
@@ -404,7 +405,7 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
 		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
-		if id in game.forge.STATS.MELEE or id == "dragon_amp" or id in _DRAFT_SETS.SUMMON_MEMBERS:
+		if id in game.forge.STATS.MELEE or id == "dragon_amp" or id in _DRAFT_SETS.SUMMON_MEMBERS or id in _DRAFT_SETS.WHIP_MEMBERS:
 			result.desc = PREVIEW.build(game, id).desc
 			if id == "dragon_amp": result.desc += "\n" + L10n.text(game.forge.STATS.AMP_FORGE_TIP)
 			if result.get("awakening",false): result.desc += "\n" + result.short_desc

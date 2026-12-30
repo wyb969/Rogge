@@ -72,7 +72,7 @@ func _run() -> void :
 						boss._physics_process(0.12)
 						_expect(fx.mode == "dive" and fx._dive_to == boss.global_position and fx._dive_to != fx._dive_from, "wind melee effect follows the actual swept body segment")
 						var dive_damage: float = (88 if phase == 2 else 74) if stage == 5 else (65 + float(stage - 3) * 8 + (15 if phase == 2 else 0))
-						_expect(game.player.player_health == before - dive_damage, "visible elemental dive keeps its real damage")
+						_expect(game.player.player_health == before - boss._strike_power(dive_damage), "visible elemental dive keeps its real damage")
 					else:
 						var shape: Dictionary = geometry[0]
 						var target: Vector2
@@ -87,7 +87,7 @@ func _run() -> void :
 								target += Vector2.RIGHT * (shape.inner + shape.radius) * 0.5
 						game.player.global_position = target
 						boss._physics_process(0.01)
-						_expect(game.player.player_health == before - (65 + (stage - 3) * 8 + (15 if phase == 2 else 0)), "elemental footprint still deals its original attack damage")
+						_expect(game.player.player_health == before - boss._strike_power(65 + (stage - 3) * 8 + (15 if phase == 2 else 0)), "elemental footprint uses the entrance snapshot once")
 					boss.state = boss.State.RECOVER
 					boss._update_attack_visual()
 					_expect( not fx.visible and not fx.active and fx.geometry.is_empty(), "recovery clears the damaging presentation immediately")

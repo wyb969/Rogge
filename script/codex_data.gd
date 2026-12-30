@@ -177,8 +177,12 @@ const CARDS = {
 		"detail": EQUIPMENT.EQUIP_DEFS.cloud_pike.tip
 	},
 	"thorn_whip": {
-		"summary": "自动瞄准，以近身鞭击横扫敌群。",
-		"detail": "以一百二十度扇形横扫近身敌人。升级提高伤害和攻击距离，并改善触发间隔，最高五级。靠近敌群时更容易发挥效果。"
+		"summary": "荆棘向前翻滚，禁锢沿途敌人。",
+		"detail": EQUIPMENT.EQUIP_DEFS.thorn_whip.tip
+	},
+	"lightning_whip": {
+		"summary": "电弧连锁麻痹，靠近电网充能。",
+		"detail": EQUIPMENT.EQUIP_DEFS.lightning_whip.tip
 	},
 	"rune_bolt": {
 		"summary": "符文飞弹反弹并穿透区域内敌人。",
@@ -283,7 +287,7 @@ const EXTRA = [
 		"category": 2,
 		"title": "潮汐巨象",
 		"icon": "res://rogge_art/pixel-bosses/tide/poses.png",
-		"detail": "水属性神兽使用潮涌冲锋、水泡落点和水道攻击。离开红色区域，利用移动后的恢复期输出。击败后获得潮汐复苏。",
+		"detail": "一阶段受控时间缩短60%，二阶段全程免控。巨象冲锋后会放出三道浪。回潮会封住上一轮的空隙，趁预警回到第一波的水道里。半血后还有横浪。蓝盾破碎时增伤25%。击败后获得潮汐复苏。",
 		"frames": 4
 	},
 	{
@@ -291,7 +295,7 @@ const EXTRA = [
 		"category": 2,
 		"title": "雷鬃狮王",
 		"icon": "res://rogge_art/pixel-bosses/thunder/poses.png",
-		"detail": "雷属性神兽用跳跃突袭和落雷追击。交叉预警会留下安全空隙，避免沿危险路线直跑。击败后获得雷霆裁决，并进入力量试炼。",
+		"detail": "一阶段受控时间缩短60%，二阶段全程免控。狮王会提前瞄准你的移动方向。红线出现后再变向，躲开雷跃。半血后当心雷印在原地再次炸开。击败后获得雷霆裁决，进入力量试炼。",
 		"frames": 4
 	},
 	{
@@ -299,7 +303,7 @@ const EXTRA = [
 		"category": 2,
 		"title": "苍风双隼",
 		"icon": "res://rogge_art/pixel-bosses/wind-ranged/poses.png",
-		"detail": "风之战由远程术隼和近战猎隼共同参与。术隼施放风刃，猎隼俯冲突袭；保持两者都在视野内，注意不同预警。击败后获得苍风牵引。",
+		"detail": "一阶段受控时间缩短60%，二阶段全程免控。术隼扇形放风刃，猎隼从侧面俯冲突袭。等红线出现再变向，从风刃间隙穿过。落单的隼会接出同伴的招式。击败双隼获得苍风牵引。",
 		"frames": 4
 	},
 	{
@@ -307,7 +311,7 @@ const EXTRA = [
 		"category": 2,
 		"title": "熔岩玄龟",
 		"icon": "res://rogge_art/pixel-bosses/aegis/poses.png",
-		"detail": "防御型神兽使用熔壳滚动、熔岩环和火种坠落。别长时间站在近身危险区；二阶段更紧凑。击败后获得玄岩壁垒，随后进入速度试炼。",
+		"detail": "一阶段受控时间缩短60%，二阶段全程免控。熔岩环亮起时可贴近玄龟。随后龟壳下方喷火，退到两圈之间。半血后外环还会烧回来。等蓝盾破碎再反击。击败后获得玄岩壁垒。",
 		"frames": 4
 	},
 	{
@@ -376,6 +380,14 @@ const EXTRA = [
 		"category": 4,
 		"power": 3,
 		"icon": "res://rogge_art/icons/skills-equipment/A057.png"
+	},
+	{
+		"id": "combo_five_whips",
+		"category": 4,
+		"title": EQUIPMENT.COMBOS.WHIP_TITLE,
+		"icon": "equipment:lightning_whip",
+		"detail": EQUIPMENT.COMBOS.WHIP_HINT,
+		"frames": 1
 	},
 	{
 		"id": "combo_sky_atlas",
@@ -484,7 +496,7 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 				return body + "\n" + L10n.text("战曲间隔已缩至12秒。")
 			if entry.id in FORGE.SUMMONS.IDS and PREVIEW.rank_for(game,entry.id) >= cap:
 				return body + "\n" + L10n.text("已达到最高等级") + "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
-			if entry.id in FORGE.MELEE or entry.id == "dragon_amp" or entry.id in FORGE.SUMMONS.IDS:
+			if entry.id in FORGE.MELEE or entry.id == "dragon_amp" or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS:
 				body += "\n\n" + L10n.text("当前构筑 · 下一次升级") + "\n" + str(PREVIEW.build(game,entry.id).desc)
 			else:
 				var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
@@ -494,7 +506,7 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 		body += "\n\n" + (L10n.text("最高等级：%d") % cap if cap>0 else L10n.text("可继续升级，具体数值随当前构筑变化。"))
 		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap:
 			body += "\n"+L10n.text("已达到最高等级")
-			if entry.id in FORGE.FISTS or entry.id in FORGE.SUMMONS.IDS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
+			if entry.id in FORGE.FISTS or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
 		else: body += "\n\n"+L10n.text("当前构筑 · 下一次升级")+"\n"+str(PREVIEW.build(game,entry.id).desc)
 	return body
 
@@ -521,12 +533,13 @@ static func compact_stats(rows: Array) -> String:
 	return "\n".join(lines)
 
 const DRAFT_LINES = {
+	"lightning_whip":"雷击 %s伤",
 	"summon_bastion":"生命 %s", "summon_lance":"激光 %s伤", "summon_halo":"回复 %s生命",
 	"left_fist":"快拳 %s伤", "right_fist":"重拳 %s伤", "dragon_amp":"近战 +%s%%",
 	"twin_fangs":"挥斩 %s伤",
 	"star_maul":"重砸 %s伤",
 	"cloud_pike":"突刺 %s伤",
-	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "横扫 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
+	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "禁锢 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
 
 static func draft_line(id: String, rows: Array) -> String:
 	if rows.is_empty(): return ""

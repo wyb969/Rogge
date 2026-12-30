@@ -164,7 +164,11 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 		return
 	if SINGLE_SPELLS.has(id):
 		var controller: Node = g.get(SINGLE_SPELLS[id])
-		if count <= 0: controller.reset()
+		if count <= 0:
+			controller.reset()
+			# This member has a separate controller. A paused sacrifice or
+			# equipment loan must retire the summon before the next physics tick.
+			if id == "light_thorn": g.arcane_weapons.whips.cancel_skill(id)
 		else:
 			if count > old_count: controller.upgrade()
 			controller.level = count

@@ -10,6 +10,10 @@ const DANGER_ART := preload("res://script/danger_art.gd")
 
 signal boss_defeated
 
+# A live reversal only replaces approach decisions. The original AI's attack
+# states, telegraphs, hit tests, armor and damage APIs keep running.
+var reversal: Node
+
 var charge_speed: float = 600.0
 var is_charging: bool = false
 var charge_direction: Vector2 = Vector2.ZERO
@@ -50,6 +54,7 @@ var rush_feedback: Node2D
 @onready var _terrain_base_position: Vector2 = $Sprite2D.position
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
+var whip_root_left := 0.0
 const CONTROL_LIMIT := 3.0
 const CONTROL_IMMUNITY := 3.0
 var blood_vortex_source: Node2D
@@ -86,6 +91,7 @@ func configure_stage(stage: int) -> void :
 	fight_stage = maxi(stage, 1)
 
 func get_touch_damage() -> float:
+	if reversal != null and fight_stage == 1: return 100.0
 	return 95.0 if fight_stage >= 2 else 60.0
 
 const BossPose := preload("res://script/boss_pose.gd")
@@ -135,6 +141,7 @@ func enraged() -> bool:
 	return boss_current_health <= health_max_value * 0.72
 
 func warning_duration() -> float:
+	if reversal != null: return 0.44 if _chain_warning else 0.34
 	if _chain_warning: return 1.3
 	return 0.72 if enraged() else 0.86
 
@@ -227,6 +234,11 @@ func _physics_process(delta: float) -> void :
 	_contact_left = maxf(0, _contact_left - delta)
 	match charge_state:
 		ChargeState.WAIT:
+			if reversal != null:
+				reversal.command(self)
+				if charge_state == ChargeState.WAIT:
+					animation_player.play("walk" if velocity.length_squared()>1 else "idle")
+				return
 			update_facing_direction(_prey_position())
 			velocity = Vector2.ZERO
 			if not rush_timer.is_stopped():
@@ -258,14 +270,15 @@ func _physics_process(delta: float) -> void :
 			if collision != null or _distance_left <= 0.001 or _state_left <= 0:
 				stop_charge()
 		ChargeState.RECOVER:
-			update_facing_direction(_prey_position())
+			if reversal != null: reversal.walk(self,0.55)
+			else: update_facing_direction(_prey_position())
 			_state_left = maxf(0, _state_left - delta)
 			if _state_left <= 0:
 				charge_state = ChargeState.WAIT
 				if _combo_left > 0:
 					_combo_left -= 1
 					start_charge_attack(true)
-				else:
+				elif reversal == null:
 					rush_timer.wait_time = 1.4
 					rush_timer.start()
 	_try_contact_damage()
@@ -285,7 +298,7 @@ func _try_charge_sweep(before: Vector2, after: Vector2) -> void :
 		_contact_left = CONTACT_INTERVAL
 
 func start_charge_attack(chained: bool = false) -> void :
-	if summon_grip != null or ghost_bound or blood_vortex_source != null or electric_stun_left>0: return
+	if summon_grip != null or ghost_bound or blood_vortex_source != null or electric_stun_left > 0 or whip_root_left > 0: return
 	if is_dying or not is_instance_valid(player) or player.player_health <= 0 or charge_state != ChargeState.WAIT:
 		return
 	rush_timer.stop()
@@ -341,6 +354,7 @@ func set_player(player_var: Node2D) -> void :
 	_hurt_area = player.get_node_or_null("Area2D")
 
 func _on_rush_timer_timeout() -> void :
+	if reversal != null: return
 	if is_dying or not player:
 		return
 	start_charge_attack()
@@ -375,11 +389,13 @@ func apply_hit(hit_data: Dictionary) -> void :
 		# Apply vulnerability before the encounter guard, never to final hits.
 		if summon_shred > 0 and _drawn_to_bastion(): damage_value *= 1.0 + summon_shred
 		damage_value = _guard_damage(damage_value)
+		if reversal != null and reversal.braced(self): damage_value *= 0.5
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
 	if damage_value > 0 and not hit_data.get("from_status", false):
 		AudioManager.play_enemy_hurt(hit_data.get("impact_sound", &"body"))
 	boss_current_health = max(0.0, boss_current_health - damage_value)
+	if reversal != null and damage_value > 0: reversal.body_hurt(self,damage_value)
 	if damage_value > 0 and (status_damage or critical):
 		_show_damage_number(damage_value, status_damage, critical, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))))
 	if health_bar:
@@ -494,6 +510,12 @@ func start_defeat_sequence() -> void :
 	if is_dying:
 		return
 	is_dying = true
+	if reversal != null:
+		# The pilot owns the outcome. Emitting boss_defeated here would pay
+		# the run for losing and could start an ordinary forge settlement.
+		suspend_feedback()
+		reversal.boss_down(self)
+		return
 	_reset_control_guard()
 	if rush_feedback != null: rush_feedback.reset()
 	var feedback: = preload("res://script/combat_feedback.gd").find(self)
@@ -571,6 +593,18 @@ func encase_in_blade_ice(ice: RefCounted) -> bool:
 func _exit_tree() -> void:
 	if blade_ice != null: blade_ice.release(self)
 
+func apply_whip_root(seconds: float) -> bool:
+	if is_dying or seconds <= 0.0 or is_control_immune(): return false
+	whip_root_left = maxf(whip_root_left, seconds)
+	velocity = Vector2.ZERO
+	return true
+
+func _whip_holds_motion() -> bool:
+	# The lizard only attacks by charging. Discard the locked lane rather
+	# than resuming a stale sweep when the vines expire.
+	if charge_state != ChargeState.RECOVER: _cancel_controlled_attack()
+	return true
+
 func apply_electric_stun(seconds: float) -> void:
 	if is_dying or is_control_immune() or seconds<=0: return
 	electric_stun_left = maxf(electric_stun_left,clampf(seconds,0,1))
@@ -599,8 +633,11 @@ func apply_terrain_impulse(push: Vector2) -> void:
 	_cancel_controlled_attack()
 	terrain_impulse.start(push*0.28,0.28,34)
 
+func rejects_taunt() -> bool:
+	return reversal != null and reversal.braced(self)
+
 func is_control_immune() -> bool:
-	return control_immunity_left>0
+	return control_immunity_left > 0 or (reversal != null and reversal.braced(self))
 
 func _reset_control_guard() -> void:
 	if summon_grip != null: summon_grip.detach()
@@ -612,6 +649,7 @@ func _reset_control_guard() -> void:
 	control_time=0
 	control_immunity_left=0
 	electric_stun_left=0
+	whip_root_left=0
 	poison_slow=1
 	clear_terrain_impulse()
 
@@ -621,7 +659,9 @@ func _tick_environment_control(delta: float) -> bool:
 	if is_control_immune():
 		control_immunity_left=maxf(0,control_immunity_left-step)
 		return false
-	var duration := maxf(electric_stun_left,terrain_impulse.left)
+	var rooted := whip_root_left > 0.0
+	var duration := maxf(whip_root_left,maxf(electric_stun_left,terrain_impulse.left))
+	if rooted: whip_root_left = maxf(0.0, whip_root_left - step)
 	if summon_grip != null or ghost_bound or blood_vortex_source != null: duration = maxf(duration,step)
 	if blade_ice != null: duration = maxf(duration, blade_ice.left)
 	if duration>0 or poison_slow<1:
@@ -634,6 +674,7 @@ func _tick_environment_control(delta: float) -> bool:
 			ghost_bound = false
 			if blade_ice != null: blade_ice.release(self)
 			electric_stun_left=0
+			whip_root_left=0
 			poison_slow=1
 			clear_terrain_impulse()
 			return false
@@ -651,6 +692,9 @@ func _tick_environment_control(delta: float) -> bool:
 	if not stunned and is_instance_valid(blood_vortex_source):
 		blood_vortex_source.pull_body(self, delta, 0.32)
 		return true
+	if rooted and not stunned:
+		velocity = Vector2.ZERO
+		return _whip_holds_motion()
 	return stunned
 
 func _tick_terrain_visual(delta: float, base: Vector2) -> void:

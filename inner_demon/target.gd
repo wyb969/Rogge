@@ -33,8 +33,17 @@ var summon_grip: RefCounted
 var sprite_2d: AnimatedSprite2D
 var health: float:
 	get: return victim.player_health if is_instance_valid(victim) else 0.0
+var whip_root_left: float:
+	get: return victim.whip_root_left if not _closed and is_instance_valid(victim) else 0.0
+	set(seconds):
+		if not _closed and is_instance_valid(victim) and victim.mirror_status == self:
+			victim.whip_root_left = seconds
+var electric_stun_left: float:
+	get: return victim.electric_stun_left if not _closed and is_instance_valid(victim) else 0.0
+var _accepted_hit_frame := -1
 var movement_scale: float:
 	get:
+		if whip_root_left > 0.0 or electric_stun_left > 0.0: return 0.0
 		if summon_grip != null or blade_ice != null or ghost_bound or is_instance_valid(blood_vortex_source): return 0.0
 		if pocket_rolling or solar_blind_left > 0.0: return 0.0
 		if _blast.left > 0.0 or _airflow.left > 0.0: return 0.0
@@ -91,6 +100,8 @@ func _summon_can_grab() -> bool:
 	return vulnerable() and not victim.movement_locked and not pocket_rolling
 
 func _summon_capture() -> Node2D:
+	# The grab needs the real sprite for deformation even during paralysis.
+	host.arcane_weapons.whips.release_zap_art(self)
 	_cancel_push()
 	victim.clear_terrain_impulse()
 	solar_blind_left = 0.0
@@ -134,7 +145,7 @@ func _physics_process(delta: float) -> void:
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
 		return
-	if summon_grip != null or ghost_bound or pocket_rolling: return
+	if summon_grip != null or ghost_bound or pocket_rolling or whip_root_left > 0.0 or electric_stun_left > 0.0: return
 	var motion := _airflow.step(delta) + _gravity.step(delta, false)
 	if _blast.left > 0.0: motion = _blast.step(delta)
 	if not vulnerable() or victim.movement_locked or victim.terrain_impulse.left > 0.0: return
@@ -202,6 +213,8 @@ func pocket_launch(big: bool) -> bool:
 	pocket_rolling = true
 	pocket_big = big
 	if big: _shape.scale = Vector2.ONE * 1.8
+	# Never memorize a temporary hidden state as the post-landing pose.
+	host.arcane_weapons.whips.release_zap_art(self)
 	_sprite_was_visible = sprite_2d.visible
 	sprite_2d.hide()
 	return true
@@ -235,6 +248,7 @@ func travel_through_portal(exit: Vector2, direction: Vector2) -> bool:
 	return true
 
 func apply_hit(hit: Dictionary) -> void:
+	_accepted_hit_frame = -1
 	if not vulnerable() or victim.hurt_lock > 0.0: return
 	# The fan's second, status-only packet would be swallowed by the player's
 	# hurt lock. Its pre-hit snapshot is included once in the direct impact.
@@ -249,6 +263,8 @@ func apply_hit(hit: Dictionary) -> void:
 	var before := health
 	victim.receive_attack(amount, host.boss)
 	if _closed or health <= 0.0: return
+	if amount > 0.0 and hit.get("source") == host.arcane_weapons:
+		_accepted_hit_frame = Engine.get_physics_frames()
 	var direct: bool = not final_damage and not hit.get("from_status", false)
 	if direct and health < before:
 		host.player.notify_damage_dealt(before - health)
@@ -262,6 +278,21 @@ func apply_hit(hit: Dictionary) -> void:
 	var frost = host.freeze_controller
 	if frost != null and frost.level > 0 and randf() < frost.get_on_hit_chance():
 		apply_freeze({"freeze_duration": frost.get_freeze_duration(), "slow_factor": frost.get_slow_factor()})
+
+# Whips apply damage first. The successful hit's own hurt lock permits its
+# follow-up control. Strikes rejected during grace cannot refresh it.
+func _accept_whip_control() -> bool:
+	if not vulnerable() or victim.movement_locked or summon_grip != null or pocket_rolling: return false
+	if victim.hurt_lock > 0.0 and _accepted_hit_frame != Engine.get_physics_frames(): return false
+	_accepted_hit_frame = -1
+	_cancel_push()
+	return true
+
+func apply_whip_root(seconds: float) -> bool:
+	return seconds > 0.0 and _accept_whip_control() and victim.apply_whip_root(seconds)
+
+func apply_electric_stun(seconds: float) -> void:
+	if seconds > 0.0 and _accept_whip_control(): victim.apply_electric_stun(seconds)
 
 func is_frozen() -> bool:
 	return freeze_time > 0.0 or blade_ice != null
@@ -359,6 +390,9 @@ func close() -> void:
 	pocket_restore()
 	ghost_bound = false
 	blood_vortex_source = null
+	# Electricity can also belong to terrain. Only release the mirror's roots.
+	if is_instance_valid(victim) and (victim.mirror_status == self or victim.mirror_status == null):
+		victim.whip_root_left = 0.0
 	clear_airflow()
 	clear_blast_impulse()
 	clear_gravity_pull()

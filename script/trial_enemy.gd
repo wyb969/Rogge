@@ -88,6 +88,14 @@ func _physics_process(delta: float) -> void :
 func _summon_can_grab() -> bool:
 	return vulnerable() and director.active_fight() and super._summon_can_grab()
 
+func apply_whip_root(_seconds: float) -> bool:
+	# Power and speed trial clocks must run through their dodge windows.
+	return false
+
+func apply_electric_stun(_seconds: float) -> void:
+	# These duels have their own clock. They never tick a normal stun.
+	pass
+
 func _summon_capture() -> Node2D:
 	var visual := super._summon_capture()
 	trial_state = TrialState.RECOVER

@@ -7,6 +7,7 @@ const TARGET := preload("res://inner_demon/target.gd")
 class Gear extends Node:
 	var ranks := {}
 	var crimson_active := false
+	var five_whips_active := false
 	var dragon_active := false
 	var pocket_active := false
 	var dimension_active := false
@@ -24,6 +25,7 @@ var equipment_panel := Gear.new()
 var boss: CharacterBody2D
 var target := TARGET.new()
 var spawner: Node2D
+var weather: Node
 var diagnostic_mode := "mirror"
 var _xp_actors: Array[Node2D] = []
 var _closed := false
@@ -36,6 +38,7 @@ func configure(actor: CharacterBody2D) -> void:
 	modulate = Color(1.0,0.59,0.65)
 	current_level = run.current_level
 	spawner = run.spawner
+	weather = run.weather
 	trials = run.trials
 	combat_feedback = run.combat_feedback
 	combat_lighting = run.combat_lighting
@@ -46,6 +49,7 @@ func configure(actor: CharacterBody2D) -> void:
 	for card in boss.director.demon_loadout.stolen:
 		equipment_panel.ranks[card.id] = card.level
 	equipment_panel.crimson_active = equipment_panel.complete(EQUIPMENT_COMBOS.CRIMSON_MEMBERS)
+	equipment_panel.five_whips_active = equipment_panel.complete(EQUIPMENT_COMBOS.WHIP_MEMBERS)
 	equipment_panel.dragon_active = equipment_panel.complete(EQUIPMENT_COMBOS.DRAGON_MEMBERS)
 	equipment_panel.pocket_active = equipment_panel.complete(EQUIPMENT_COMBOS.POCKET_MEMBERS)
 	equipment_panel.dimension_active = equipment_panel.complete(EQUIPMENT_COMBOS.DIMENSION_MEMBERS)
@@ -94,6 +98,7 @@ func close() -> void:
 	if _closed: return
 	_closed = true
 	if is_instance_valid(summons): summons.clear_combat_effects()
+	if is_instance_valid(arcane_weapons): arcane_weapons.clear_combat_effects()
 	variety._running = false
 	if is_instance_valid(boss.player) and boss.player.mirror_status == target:
 		boss.player.mirror_status = null

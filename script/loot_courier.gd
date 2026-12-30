@@ -42,12 +42,16 @@ func _physics_process(delta: float) -> void :
 		return
 	_update_statuses(delta)
 	if _death_started: return
+	var rooted := whip_root_left > 0.0
 	if _tick_environment_control(delta): return
 	age += delta
 	if age >= LIFETIME:
 		queue_free()
 		return
 	_sync_caption()
+	if rooted:
+		_apply_move_juice(delta)
+		return
 
 
 	var away: = global_position - player_reference.global_position

@@ -1,22 +1,20 @@
 extends Node2D
 
-const FX_ATLAS := preload("res://script/combat_fx_atlas.gd")
-const BRIAR := preload("res://rogge_art/combat-fx/briar.png")
-const IDS := ["thorn_whip", "rune_bolt", "pulse_aura"]
+const RULES := preload("res://script/whip_rules.gd")
+const WHIPS := preload("res://script/five_whips.gd")
+const IDS := ["thorn_whip", "lightning_whip", "rune_bolt", "pulse_aura"]
 const MAX_LEVEL := 5
 const MAX_RUNES := 8
 const MAX_FLASHES := 12
-# Triangulate at full size. A fading world-space barb can round to a line.
-var _barb := PackedVector2Array([Vector2(0,3),Vector2(0,-3),Vector2(13,-6)])
+var whips := WHIPS.new()
 var forged_stats: Dictionary = {}
-var levels := {"thorn_whip":0,"rune_bolt":0,"pulse_aura":0}
-var cooldowns := {"thorn_whip":0.0,"rune_bolt":0.0,"pulse_aura":0.0}
+var levels := {"thorn_whip":0,"lightning_whip":0,"rune_bolt":0,"pulse_aura":0}
+var cooldowns := {"thorn_whip":0.0,"lightning_whip":0.0,"rune_bolt":0.0,"pulse_aura":0.0}
 var runes: Array[Dictionary] = []
 var flashes: Array[Dictionary] = []
 var _targets: Array[Node2D] = []
 var _flash_slot := 0
 var _generation := 0
-var _whip_sound := AudioStreamPlayer.new()
 var hits := 0
 var casts := 0
 @onready var game: Node = get_parent()
@@ -24,7 +22,13 @@ var casts := 0
 static func stats_for(id: String, rank: int) -> Dictionary:
 	var step := clampi(rank,1,5)-1
 	match id:
-		"thorn_whip": return {"damage":32.0+10.0*step,"range":110.0+14.0*step,"interval":1.18-0.11*step}
+		"thorn_whip", "lightning_whip":
+			var vine := id == "thorn_whip"
+			var data := RULES.stats("thorn" if vine else "bolt", rank)
+			data.range = float(data.reach)
+			data.erase("reach")
+			data.interval = 2.6 if vine else 1.8
+			return data
 		"rune_bolt": return {"damage":18.0+5.0*step,"count":1+(1 if step>=3 else 0),"range":180.0+15.0*step,"duration":3.0,"interval":3.2-0.2*step}
 		_: return {"damage":8.0+4.0*step,"radius":65.0+8.0*step,"interval":1.25-0.1*step}
 
@@ -33,16 +37,16 @@ func _ready() -> void:
 	for i in MAX_RUNES:
 		runes.append({"active":false,"at":Vector2.ZERO,"previous":Vector2.ZERO,"center":Vector2.ZERO,"direction":Vector2.RIGHT,"range":180.0,"age":0.0,"duration":3.0,"damage":0.0,"hit_times":{}})
 	for i in MAX_FLASHES:
-		flashes.append({"left":0.0,"at":Vector2.ZERO,"angle":0.0,"radius":0.0,"kind":""})
-	AudioManager.configure_sfx(_whip_sound)
-	_whip_sound.stream = preload("res://assest/sounds/melee/thorn_whip.wav")
-	_whip_sound.volume_db = -9.0
-	add_child(_whip_sound)
+		flashes.append({"left":0.0,"at":Vector2.ZERO,"radius":0.0,"kind":""})
+	whips.name = "FiveWhips"
+	add_child(whips)
+	whips.setup(game)
 	reset()
 
 func upgrade(id: String) -> void:
 	if not levels.has(id): return
-	levels[id] = mini(5,int(levels[id])+1)
+	levels[id] = mini(MAX_LEVEL,int(levels[id])+1)
+	if id == "lightning_whip": whips.sync_level()
 	cooldowns[id] = minf(float(cooldowns[id]),0.3)
 	set_physics_process(true)
 
@@ -50,9 +54,12 @@ func set_forged_stats(id: String, rank: int, stats: Dictionary) -> void:
 	if not levels.has(id): return
 	if levels[id] == 0: cooldowns[id] = 0.3
 	levels[id] = rank
-	if rank > 0: forged_stats[id] = stats
+	if rank > 0:
+		forged_stats[id] = stats
+		if id == "lightning_whip": whips.sync_level()
 	else:
 		forged_stats.erase(id)
+		if id in ["thorn_whip", "lightning_whip"]: whips.cancel_skill(id)
 		if id == "rune_bolt":
 			for rune in runes:
 				rune.active = false
@@ -65,6 +72,7 @@ func set_forged_stats(id: String, rank: int, stats: Dictionary) -> void:
 func reset() -> void:
 	forged_stats.clear()
 	clear_combat_effects()
+	whips.reset_counts()
 	for id in IDS: levels[id] = 0
 	hits = 0
 	casts = 0
@@ -78,26 +86,34 @@ func clear_combat_effects() -> void:
 	for flash in flashes: flash.left = 0.0
 	for id in IDS: cooldowns[id] = 0.3
 	_targets.clear()
-	_whip_sound.stop()
+	whips.clear()
 	set_process(false)
 	queue_redraw()
 
 func _live(actor: Node2D) -> bool:
 	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.has_method("apply_hit") and (not actor.has_method("vulnerable") or actor.vulnerable()) and (not "health" in actor or actor.health>0) and (not "boss_current_health" in actor or actor.boss_current_health>0)
 
-func _flash(kind: String, at: Vector2, radius: float, angle: float = 0.0) -> void:
+func _flash(kind: String, at: Vector2, radius: float) -> void:
 	var flash := flashes[_flash_slot]
 	_flash_slot = (_flash_slot+1)%MAX_FLASHES
 	flash.left = 0.26
 	flash.kind = kind
 	flash.at = at
 	flash.radius = radius
-	flash.angle = angle
 	set_process(true)
+
+# Both the player and the summoned fighter read the same card profile.
+func current_stats(id: String) -> Dictionary:
+	return forged_stats[id] if forged_stats.has(id) else stats_for(id,levels[id])
 
 func cast(id: String) -> bool:
 	if not levels.has(id) or levels[id]<=0 or not game.variety._battle_active(): return false
-	var stats: Dictionary = forged_stats[id] if forged_stats.has(id) else stats_for(id,levels[id])
+	var stats := current_stats(id)
+	if id == "thorn_whip" or id == "lightning_whip":
+		if not whips.cast(id, levels[id], stats): return false
+		cooldowns[id] = stats.interval
+		casts += 1
+		return true
 	var origin: Vector2 = game.player.global_position
 	_targets.clear()
 	var radius: float = stats.get("range",stats.get("radius",0.0))
@@ -133,31 +149,27 @@ func cast(id: String) -> bool:
 		if count==0: return false
 		set_process(true)
 	else:
-		_flash(id,origin,radius,direction.angle())
-		var damage: float = game.player.melee_damage(stats.damage) if id == "thorn_whip" else stats.damage
+		_flash(id,origin,radius)
 		for actor in _targets:
 			if not _live(actor): continue
 			var outward := origin.direction_to(actor.global_position)
-			if id == "thorn_whip":
-				# A body at the cone's apex has no angle. It still touches the lash.
-				if outward.is_zero_approx(): outward = direction
-				if outward.dot(direction) < cos(deg_to_rad(60.0)): continue
-			actor.apply_hit({"impact_sound":&"wood","damage":damage,"direction":outward,"source":self,"from_status":id=="pulse_aura","visual_effect":&"pulse_aura"})
+			actor.apply_hit({"impact_sound":&"wood","damage":stats.damage,"direction":outward,"source":self,"from_status":true,"visual_effect":&"pulse_aura"})
 			hits += 1
 			if generation!=_generation: return true
 	cooldowns[id] = stats.interval
 	casts += 1
-	if id == "thorn_whip":
-		_whip_sound.pitch_scale = 0.97 if casts % 2 == 0 else 1.04
-		_whip_sound.play()
-	else:
-		AudioManager.attacks.cast(id)
+	AudioManager.attacks.cast(id)
 	return true
 
 func _physics_process(delta: float) -> void:
+	if get_tree().paused: return
 	if not game.variety._battle_active():
 		clear_combat_effects()
 		return
+	var stamp := _generation
+	var ready: bool = levels.thorn_whip > 0 and levels.lightning_whip > 0 and game.light_thorn.level > 0
+	whips.advance(delta, ready)
+	if _generation != stamp: return
 	for id in IDS:
 		if levels[id]<=0: continue
 		cooldowns[id] -= delta
@@ -235,29 +247,8 @@ func _draw() -> void:
 		var progress: float = 1.0-float(flash.left)/0.26
 		var at: Vector2 = to_local(flash.at)
 		var color := Color(cyan,1.0-progress)
-		if flash.kind=="thorn_whip":
-			FX_ATLAS.sweep(self, BRIAR, at, flash.angle, flash.radius, progress)
-			_draw_barbs(at, flash.angle, flash.radius, progress)
-		else:
-			draw_arc(at,flash.radius*(0.5+0.5*progress),0,TAU,32,color,3)
-			if flash.kind=="pulse_aura":
-				for i in 8:
-					var direction := Vector2.RIGHT.rotated(TAU*i/8.0)
-					draw_line(at+direction*(flash.radius-8),at+direction*flash.radius,Color(1,1,1,1.0-progress),2)
-
-func _draw_barbs(at: Vector2, heading: float, reach: float, progress: float) -> void:
-	# Each ivory thorn follows the descending sweep, then breaks off tangentially.
-	for i in 7:
-		var along := i / 6.0
-		var t := (progress - along * 0.55) / 0.43
-		if t < 0.0 or t >= 1.0: continue
-		var angle := heading + lerpf(-0.95, 0.95, along)
-		var axis := Vector2.from_angle(angle)
-		var tangent := -axis.orthogonal()
-		var stem := at + axis * (reach * 0.85 + 11.0 * t) + tangent * (t * t * 17.0)
-		var fade := 1.0 - t
-		draw_set_transform(stem, angle, Vector2.ONE * fade)
-		draw_colored_polygon(_barb, Color(GamePalette.WEATHER_SUN, fade))
-		draw_set_transform(Vector2.ZERO)
-		var tip := stem + (axis * 13.0 + tangent * 6.0) * fade
-		draw_line(stem - tangent * (3.0 * fade), tip, Color(GamePalette.HIT_FLASH_WHITE, fade), 1.4)
+		draw_arc(at,flash.radius*(0.5+0.5*progress),0,TAU,32,color,3)
+		if flash.kind=="pulse_aura":
+			for i in 8:
+				var direction := Vector2.RIGHT.rotated(TAU*i/8.0)
+				draw_line(at+direction*(flash.radius-8),at+direction*flash.radius,Color(1,1,1,1.0-progress),2)

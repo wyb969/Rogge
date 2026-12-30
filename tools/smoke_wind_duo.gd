@@ -31,7 +31,7 @@ func _run() -> void :
 	var members: = _members()
 	_expect(members.size() == 2, "debug creates exactly two real wind bosses")
 	if members.size() != 2:
-		_finish()
+		await _finish()
 		return
 	var ranged: Node = members[0]
 	var melee: Node = members[1]
@@ -59,20 +59,21 @@ func _run() -> void :
 	ranged.begin_attack()
 	var hp: float = game.player.player_health
 	game.player.hurt_lock = 0
-	ranged._physics_process(0.5)
-	_expect(game.player.player_health == hp, "ranged windup is harmless")
-	ranged._physics_process(0.6)
+	_expect(is_equal_approx(ranged.state_left, 0.60), "initial fan gives a full 600 ms warning")
+	ranged._physics_process(0.59)
+	_expect(game.player.player_health == hp and ranged.state == ranged.State.WARN, "ranged windup is harmless")
+	ranged._physics_process(0.02)
 	_expect(game.player.player_health == hp, "ranged firing does not instantly damage the entire warning lane")
 	var shots: = get_nodes_in_group("enemy_projectile")
 	_expect(shots.size() == 3, "ranged shot launches three actual travelling wind blades")
 	var center_shot: Node = shots[1]
 	var origin: Vector2 = center_shot.global_position
 	center_shot._physics_process(0.1)
-	_expect(is_equal_approx(center_shot.global_position.distance_to(origin), 14.5), "wind blades travel at the readable 145 speed")
+	_expect(is_equal_approx(center_shot.global_position.distance_to(origin), 23.5), "wind blades travel at 235 px/s")
 	center_shot.global_position = game.player.global_position
 	game.player.hurt_lock = 0
 	center_shot._physics_process(0)
-	_expect(game.player.player_health == hp - 48, "wind blade collision deals the actual ranged damage")
+	_expect(game.player.player_health == hp - ranged._strike_power(48), "wind blade collision deals the actual ranged damage")
 	for shot in get_nodes_in_group("enemy_projectile"):
 		if not shot.is_queued_for_deletion():
 			shot.queue_free()
@@ -140,7 +141,7 @@ func _run() -> void :
 	_expect(_members().is_empty() and game.spawner._run_closed, "ending during the delayed banner cancels the late spawn")
 	await main._on_game_end_ui_retry_pressed()
 	_expect(_members().size() == 2 and main._test_mode == &"beast_5", "Retry recreates one active ranged/melee pair")
-	_finish()
+	await _finish()
 
 func _wait_dead(node: Node) -> void :
 	var deadline: = Time.get_ticks_msec() + 4000
@@ -148,6 +149,13 @@ func _wait_dead(node: Node) -> void :
 		await process_frame
 
 func _finish() -> void :
+	main.show_main_menu()
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for voice in root.find_children("*", "AudioStreamPlayer", true, false): voice.stop()
+	for i in 12:
+		OS.delay_msec(10)
+		await process_frame
 	if failures.is_empty():
 		print("WIND DUO OK: two moving/attacking roles, real travelling blades, independent HP/HUD, both kill orders, survivor AI, one final reward, next stage and duplicate-spawn races")
 	else:

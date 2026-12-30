@@ -11,6 +11,7 @@ extends CharacterBody2D
 @onready var hurt_area: Area2D = $Area2D
 
 signal player_died()
+var reversal: Node
 signal health_damaged(amount: float)
 signal dash_started(at: Vector2)
 signal dash_completed(at: Vector2)
@@ -113,6 +114,7 @@ var hurt_lock: float = 0.0
 var arsenal_shield_active := false
 var terrain_impulse := preload("res://script/terrain_impulse.gd").new()
 var electric_stun_left := 0.0
+var whip_root_left := 0.0
 var movement_locked := false
 var _movement_lock_position := Vector2.ZERO
 
@@ -481,6 +483,7 @@ func cancel_ghost_dash() -> void:
 func reset_dash() -> void :
 	clear_terrain_impulse()
 	electric_stun_left = 0
+	whip_root_left = 0.0
 	_cancel_dash()
 	can_dasing_timer.stop()
 	can_dash = true
@@ -559,31 +562,34 @@ func _physics_process(delta: float) -> void :
 		hurt_lock = maxf(0.0, hurt_lock - delta)
 	var electrically_stunned := electric_stun_left > 0
 	electric_stun_left = maxf(0,electric_stun_left-delta)
+	var rooted := whip_root_left > 0.0
+	if rooted: whip_root_left = maxf(0.0, whip_root_left - delta)
 	if movement_locked:
 		global_position = _movement_lock_position
 		velocity = Vector2.ZERO
 		_stop_locomotion()
-		MobileInput.clear_move()
-		MobileInput.clear_dash()
+		if reversal == null:
+			MobileInput.clear_move()
+			MobileInput.clear_dash()
 		return
 	if _atlas_held():
 		velocity = Vector2.ZERO
 		_stop_locomotion()
-		MobileInput.clear_dash()
+		if reversal == null: MobileInput.clear_dash()
 		return
 	if terrain_impulse.tick(self,delta):
 		_stop_locomotion()
-		MobileInput.clear_dash()
+		if reversal == null: MobileInput.clear_dash()
 		return
-	if electrically_stunned:
+	if electrically_stunned or rooted:
 		velocity = Vector2.ZERO
 		_stop_locomotion()
-		MobileInput.clear_dash()
+		if reversal == null: MobileInput.clear_dash()
 		return
-	var keys: = Input.get_vector("left", "right", "up", "down")
+	var keys: Vector2 = reversal.hero.steer(delta,reversal.pilot) if reversal != null else Input.get_vector("left", "right", "up", "down")
 	var input_direction: = keys
 
-	if MobileInput.controls_enabled and MobileInput.has_move_input():
+	if reversal == null and MobileInput.controls_enabled and MobileInput.has_move_input():
 		if not keys.is_zero_approx():
 			input_direction = (keys + MobileInput.move_vector).limit_length(1.0)
 		else:
@@ -593,8 +599,8 @@ func _physics_process(delta: float) -> void :
 		last_move_direction = input_direction.normalized()
 
 	var dash_input_direction: = input_direction
-	var want_dash: = Input.is_action_just_pressed("roll")
-	if MobileInput.controls_enabled and MobileInput.consume_dash():
+	var want_dash: bool = reversal.hero.dash if reversal != null else Input.is_action_just_pressed("roll")
+	if reversal == null and MobileInput.controls_enabled and MobileInput.consume_dash():
 		want_dash = true
 
 
@@ -667,6 +673,7 @@ func _emit_dash_ghosts(before: Vector2, after: Vector2) -> void:
 	_dash_ghost_distance = fposmod(_dash_ghost_distance + distance, DASH_GHOST_SPACING)
 
 func _start_dash(input_direction: Vector2) -> void :
+	if whip_root_left > 0.0: return
 	if movement_locked or electric_stun_left>0 or terrain_impulse.left>0 or not can_dash or player_health <= 0: return
 	can_dash = false
 	dashing = true
@@ -850,6 +857,7 @@ func play_hit_tween() -> void :
 	animated_sprite_2d.modulate = Color.WHITE
 
 func die() -> void :
+	whip_root_left = 0.0
 	player_died.emit()
 	if player_health <= 0:
 		# The end-of-run beat slows the world, but the four defeat poses fit its real duration.
@@ -870,6 +878,14 @@ func rest_defense_for(amount: float) -> float:
 
 func rest_cooldown_for(scale: float) -> float:
 	return clampf(cooldown_scale*scale,0.45,1.0)
+
+func apply_whip_root(seconds: float) -> bool:
+	if player_health <= 0 or movement_locked or seconds <= 0.0: return false
+	if is_dash_invulnerable() or arsenal_shield_active: return false
+	whip_root_left = maxf(whip_root_left, seconds)
+	_atlas_queued = false
+	velocity = Vector2.ZERO
+	return true
 
 func apply_electric_stun(seconds: float) -> void:
 	clear_terrain_impulse()

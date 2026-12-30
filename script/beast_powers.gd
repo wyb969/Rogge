@@ -5,6 +5,14 @@ const HUD_LAYOUT := preload("res://script/boss_hud_layout.gd")
 const IDS: = ["tide", "thunder", "gale", "aegis"]
 const TITLES: = ["潮汐复苏", "雷霆裁决", "苍风牵引", "玄岩壁垒"]
 const COLORS: = [GamePalette.SKILL_TIDE, GamePalette.SKILL_THUNDER, GamePalette.SKILL_GALE, GamePalette.SKILL_AEGIS]
+# The battlefield's elemental tint and the four HUD silhouettes are independent.
+const SIGIL_COLORS := [Color("62e2fa"), Color("ffdc64"), Color("69f2b1"), Color("ff9566")]
+const SIGILS := [
+	preload("res://rogge_art/icons/guardian/tide.tres"),
+	preload("res://rogge_art/icons/guardian/thunder.tres"),
+	preload("res://rogge_art/icons/guardian/gale.tres"),
+	preload("res://rogge_art/icons/guardian/aegis.tres"),
+]
 const COOLDOWNS: = [35.0, 45.0, 22.0, 40.0]
 const BLESSING_FX: = preload("res://script/blessing_effect.gd")
 const SKILL_ICON: = preload("res://script/beast_skill_icon.gd")
@@ -49,7 +57,7 @@ func unlock(index: int) -> void :
 	unlocked.sort()
 	selected = index
 	var button: = SKILL_ICON.new()
-	button.configure(load("res://rogge_art/icons/skills-equipment/A%03d.png" % (54 + index)), COLORS[index])
+	button.configure(SIGILS[index], SIGIL_COLORS[index])
 	button.tooltip_text = L10n.text(TITLES[index]) + "\n" + description_for(index) + L10n.text("\n点击直接释放 / E 释放当前 / Q 键切换")
 	button.pressed.connect(cast.bind(index))
 	_column.add_child(button)
@@ -266,7 +274,7 @@ func open_reward(stage: int, final: bool) -> void :
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel: = PanelContainer.new()
 	var i: = stage - 3
-	panel.add_theme_stylebox_override("panel", _style(COLORS[i], true))
+	panel.add_theme_stylebox_override("panel", _style(SIGIL_COLORS[i], true))
 	center.add_child(panel)
 	var box: = VBoxContainer.new()
 	_reward_box = box
@@ -286,8 +294,11 @@ func open_reward(stage: int, final: bool) -> void :
 		if text_value == L10n.text(TITLES[i]):
 			var icon: = TextureRect.new()
 			_reward_icon = icon
-			icon.texture = load("res://rogge_art/icons/skills-equipment/A%03d.png" % (54 + i))
+			icon.texture = SIGILS[i]
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			icon.self_modulate.a = 0.94
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.custom_minimum_size = Vector2(100, 100) * scale_ui
 			box.add_child(icon)

@@ -22,6 +22,27 @@ func _run() -> void :
 		game.get_node(name).process_mode = Node.PROCESS_MODE_DISABLED
 	for index in 4: powers.unlock(index)
 	_expect(powers._buttons.size() == 4, "four earned powers have exactly four compact buttons")
+	var masks := {}
+	var regions: Array[Rect2] = []
+	var seen_powers := 0
+	var codex: Script = load("res://script/codex_data.gd")
+	for entry in codex.entries():
+		if entry.id == "trial_wooden":
+			_expect(codex.texture_for(entry).resource_path.ends_with("/A057.png"), "wooden trial keeps its own badge")
+		if not entry.has("power"): continue
+		var i: int = entry.power
+		var skill: Button = powers._buttons[i]
+		var sigil := skill.icon as AtlasTexture
+		_expect(sigil != null and sigil == codex.texture_for(entry), "HUD and codex share the blessing")
+		if sigil == null: continue
+		_expect(sigil.resource_path.ends_with("/" + powers.IDS[i] + ".tres"), "correct species for the power")
+		_expect(sigil.atlas.get_size() == Vector2(512,512) and Rect2(Vector2.ZERO, sigil.atlas.get_size()).encloses(sigil.region), "atlas bounds at actual imported resolution")
+		for region in regions:
+			_expect(not sigil.region.intersects(region), "neighboring guardians never overlap")
+		regions.append(sigil.region)
+		masks[skill.material] = true
+		seen_powers += 1
+	_expect(seen_powers == 4 and masks.size() == 4, "four independently shaded guardian skills")
 	var buttons: = 0
 	for child in powers._canvas.get_children():
 		if child is Button: buttons += 1
@@ -37,6 +58,7 @@ func _run() -> void :
 	_expect(powers.barrier_left == 6 and powers.cooldowns[3] == 40 and powers.cooldowns[0] == 35, "a second icon casts independently without a selection step")
 	powers._process(17.5)
 	_expect(is_equal_approx(powers._buttons[0]._mask.fraction, 0.5) and powers._buttons[0].disabled, "half cooldown uncovers half of the icon without restoring availability early")
+	_expect(is_equal_approx(powers._buttons[0].material.get_shader_parameter("remaining"), 0.5) and is_equal_approx(powers._buttons[3]._mask.fraction, 0.5625), "cooldown fills are independent in the shared atlas")
 	paused = true
 	powers._process(20)
 	_expect(powers.cooldowns[0] == 17.5, "reward pauses freeze icon and power cooldown together")

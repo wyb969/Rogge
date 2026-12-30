@@ -142,6 +142,7 @@ func _populate() -> void:
 		if not _search.text.is_empty() and not title.to_lower().contains(_search.text.to_lower()): continue
 		var button := _button(entry.title,_select.bind(str(entry.id)))
 		button.icon = CodexData.texture_for(entry)
+		if entry.has("power"): button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -173,6 +174,8 @@ func _show_entry() -> void:
 			if entry.category==category: found=entry;selected_id=entry.id;break
 	if found.is_empty(): return
 	_icon.texture = CodexData.texture_for(found)
+	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if found.has("power") else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	_icon.self_modulate.a = 0.94 if found.has("power") else 1.0
 	_title.text = L10n.text(found.title)
 	_text.text = CodexData.description(found,game if is_instance_valid(game) else null)
 

@@ -1,5 +1,13 @@
 # ROGGE 开发交接
 
+## 20261230-191807 四神兽赐福图标
+
+本地开发分支 `feature/guardian-sigils-20261230` 基于 master `668c795aebc62416276a2d4a9cda54d02b4a6d1e`。本次改动只涉及赐福展示。元素克制仍在设计，未修改首领战、反转、技能数值或攻击预警。未更新远程 master 或 itch。
+
+- `rogge_art/icons/guardian/spirits.png` 保留选定的原始透明图。Godot 导入时限制为 512×512 并生成 mipmaps。四个 AtlasTexture 区域以导入尺寸为准。战斗栏、领奖页和词典统一读 `beast_powers.gd` 中的 SIGILS。木头人试炼继续用 A057。
+- 标准界面比例下，点击区 48×48，图标宽度上限 36，领奖图在 100×100 内等比居中。每个按钮拥有独立冷却材质。兽影从下向上回填，选中标记不随冷却变灰。
+- Godot 4.7.2 原生和 Web 导出 PCK 的无窗口测试均通过 smoke_skill_icons、smoke_beasts、smoke_codex_menu、smoke_blessing_feedback、smoke_equipment_badges、smoke_reversal_reward。本地化检查通过 1655 条。用原生 Compatibility 截图检查了战斗栏、冷却、四个奖励和词典。部分测试退出时有资源占用提示，详细复查显示 menu.ogg 和 victory.ogg 的音频资源。未做浏览器或实体手机实测。
+
 ## 20261230-155429 普通怪物和雷电表现
 
 基线为 `2816255fb2aa16d3a1f835fb329d2064cf085b21`。开发分支 `feature/monster-cast-20261230`。按 `docs/ITCH_PUBLISH.md` 核对发布回执后再快进 master。

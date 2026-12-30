@@ -360,26 +360,22 @@ const EXTRA = [
 	{
 		"id": "power_tide",
 		"category": 4,
-		"power": 0,
-		"icon": "res://rogge_art/icons/skills-equipment/A054.png"
+		"power": 0
 	},
 	{
 		"id": "power_thunder",
 		"category": 4,
-		"power": 1,
-		"icon": "res://rogge_art/icons/skills-equipment/A055.png"
+		"power": 1
 	},
 	{
 		"id": "power_gale",
 		"category": 4,
-		"power": 2,
-		"icon": "res://rogge_art/icons/skills-equipment/A056.png"
+		"power": 2
 	},
 	{
 		"id": "power_aegis",
 		"category": 4,
-		"power": 3,
-		"icon": "res://rogge_art/icons/skills-equipment/A057.png"
+		"power": 3
 	},
 	{
 		"id": "combo_five_whips",
@@ -462,11 +458,14 @@ static func entries() -> Array[Dictionary]:
 			var members := EQUIPMENT.COMBOS.members_for(source.id.trim_prefix("combo_"))
 			if not members.all(AVAILABILITY.is_active): continue
 		var entry: Dictionary = source.duplicate()
-		if entry.has("power"): entry.title = POWERS.TITLES[entry.power]
+		if entry.has("power"):
+			entry.title = POWERS.TITLES[entry.power]
+			entry.icon = POWERS.SIGILS[entry.power].resource_path
 		result.append(entry)
 	return result
 
 static func texture_for(entry: Dictionary) -> Texture2D:
+	if entry.has("power"): return POWERS.SIGILS[entry.power]
 	var path: String = entry.icon
 	if entry.id == "trial_demon": return load(path).get_frame_texture(&"cast_left",1)
 	if path.begins_with("resource:"): return load("res://resource/"+path.trim_prefix("resource:")+".tres").sprite

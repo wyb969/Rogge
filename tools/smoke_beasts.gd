@@ -103,6 +103,7 @@ func _run() -> void :
 		while powers._pending_reward < 0 and Time.get_ticks_msec() < deadline:
 			await process_frame
 		_expect(powers._pending_reward == stage_num and paused, "real defeat opens blessing reward")
+		_expect(powers._reward_icon.texture == powers.SIGILS[stage_num-3], "reward displays the earned guardian silhouette")
 		for reward_size in [Vector2i(390, 844), Vector2i(900, 500)]:
 			root.size = reward_size
 			await process_frame
@@ -112,6 +113,7 @@ func _run() -> void :
 			_expect(screen.encloses(powers.reward_claim.get_global_rect()), "blessing claim remains visible after reward-screen rotation")
 		powers.reward_claim.pressed.emit()
 		powers.reward_claim.pressed.emit()
+		_expect(powers._buttons[stage_num-3].icon == powers._reward_icon.texture, "earned HUD icon matches the reward")
 		_expect(powers.unlocked.size() == stage_num - 2 and powers.selected == stage_num - 3, "reward unlocks exactly one icon and selects its power")
 		await process_frame
 		if stage_num == 4 or (stage_num == 6 and game.SPEED_TRIAL_ENABLED):

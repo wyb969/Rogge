@@ -28,6 +28,28 @@ func check_terrain_atlas() -> void:
 		var shade := art.get_region(Rect2i(at, RELIEFS.CHIP_SIZE))
 		expect(Rect2i(Vector2i.ZERO, shade.get_size()).grow(-1).encloses(shade.get_used_rect()), "pebbles stay within contact patch %d" % i)
 		expect(shade.get_pixel(17, 8).a == 0 and shade.get_pixel(17, 10).a > 0, "stepped shadow %d has no square corner" % i)
+	var log_base := art.get_region(RELIEFS.TIMBER_PATCH)
+	expect(Rect2i(1,1,46,20).encloses(log_base.get_used_rect()), "contact strip does not bleed into adjacent stamps")
+	expect(log_base.get_pixel(15,15).a > 0.2 and log_base.get_pixel(34,4).a > 0.2 and log_base.get_pixel(15,4).a == 0, "contact strip follows the diagonal from cut end to tip")
+
+func check_decor_shadows(bg: Node) -> void:
+	var stamps: Node = bg._reliefs
+	var kinds := {}
+	var timber_sides := {}
+	for i in stamps._anchors.size():
+		var sprite: Sprite2D = bg._decor_sprites[i]
+		var variant: int = stamps._variants[i]
+		var coverage: Vector4 = stamps._footprints[i]
+		kinds[variant] = true
+		expect(sprite.texture.region == RELIEFS.REGIONS[variant] and (coverage.x < 0) == sprite.flip_h, "scenery art and cast share crop and facing")
+		expect(coverage.z > 0 and coverage.z <= 9, "low scenery cannot cast a person-length silhouette")
+		if variant == RELIEFS.TIMBER:
+			timber_sides[sprite.flip_h] = true
+			var anchor: Vector3 = stamps._anchors[i]
+			var origin := Vector2(anchor.x, anchor.y - coverage.w)
+			expect(origin == sprite.position and Vector2(absf(coverage.x),coverage.y) == sprite.texture.get_size() * sprite.scale, "lying log shadow translates from the trunk without rotating or stretching")
+			expect(is_equal_approx(coverage.z, 4.5), "the cut end of the log stays close to its contact shadow")
+	expect(kinds.size() == 6 and timber_sides.size() == 2, "real layout exercises both log orientations and all six scenery crops")
 func run() -> void:
 	check_terrain_atlas()
 	var main = load("res://scenes/main.tscn").instantiate()
@@ -65,6 +87,7 @@ func run() -> void:
 			reset += 1
 			expect(is_zero_approx(sprite.rotation),"recycled slots reset rotation for other art")
 	expect(upright>0 and reset>0,"fixture covers foliage and other decoration types")
+	check_decor_shadows(bg)
 	for crop in bg._decor_atlases:
 		expect(crop.filter_clip and crop.region != Rect2(0,32,32,32), "clip sampling to each complete silhouette and never use the bisected shrub")
 	# Revisit a stage after moving across negative coordinates. Terrain stamps

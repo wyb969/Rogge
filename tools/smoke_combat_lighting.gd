@@ -3,6 +3,82 @@ var failures: Array[String] = []
 func _init() -> void : call_deferred("_run")
 func _expect(ok: bool, message: String) -> void :
 	if not ok: failures.append(message)
+
+func _check_shadows(game: Node, enemy: Node) -> void:
+	var lights: Node = game.combat_lighting
+	var hero: AnimatedSprite2D = game.player.animated_sprite_2d
+	var layer := hero.visibility_layer
+	_expect(lights._player_casts() and lights.PLAYER_FOOT == game.player.player_ring.position and is_equal_approx(lights.PLAYER_GROUND_RATIO, 22.0/24.0), "hero projects from the ring and the authored foot row")
+	hero.visibility_layer = 0
+	_expect(not lights._player_casts(), "a mech pilot cannot cast a second human silhouette or reflection")
+	hero.visibility_layer = layer
+	lights._process(0.11)
+	var i: int = lights._shadows.find(enemy)
+	_expect(i >= 0 and is_equal_approx(lights._shadow_feet[i], 10.5 * enemy.global_scale.y) and lights._shadow_sizes[i] == Vector2.ZERO, "horde uses one ground stamp, with its cast registered to the 32 px sheet")
+	if i >= 0:
+		enemy.sprite_2d.hide()
+		_expect(lights._shadow_opacity(i) == 0, "no silhouette left by a hidden sprite between cache updates")
+		enemy.sprite_2d.show()
+		enemy.hide()
+		_expect(lights._shadow_opacity(i) == 0, "a hidden actor cannot leave a contact shadow")
+		enemy.show()
+		enemy.summon_grip = RefCounted.new()
+		_expect(lights._shadow_opacity(i) == 0, "airborne captive cannot drag a planted shadow across the floor")
+		enemy.summon_grip = null
+	var chest: Node = load("res://scenes/treasure_guardian.tscn").instantiate()
+	chest.configure_guardian(100, 20)
+	chest.set_player_ref(game.player)
+	chest.add_to_group("EnemyGroup")
+	game.add_child(chest)
+	chest.global_position = game.player.global_position
+	lights._process(0.11)
+	i = lights._shadows.find(chest)
+	_expect(i >= 0 and is_equal_approx(lights._shadow_feet[i], 18.5) and lights._shadow_sizes[i] != Vector2.ZERO, "treasure guardian uses its own scaled feet and a single contact shadow")
+	chest.free()
+	var budget: int = lights._shadow_budget
+	lights._shadow_budget = 1
+	for item in [["boss",1,65],["knight_boss",2,54],["beast_boss",3,57],["beast_boss",4,57],["wind_boss",5,45],["beast_boss",6,57]]:
+		var boss: Node = load("res://scenes/%s.tscn" % item[0]).instantiate()
+		boss.set_player(game.player)
+		boss.configure_stage(item[1])
+		boss.add_to_group("EnemyGroup")
+		game.add_child(boss)
+		boss.global_position = game.player.global_position
+		game.spawner._active_bosses.append(boss)
+		boss.sprite_2d.position.y -= 30
+		lights._process(0.001)
+		_expect(lights._shadow_count == 1 and lights._shadows[0] == boss and lights._shadow_feet[0] == item[2] and lights._shadow_ratios[0] == 45.0/48.0, "boss priority and fixed feet during lift, stage %d" % item[1])
+		boss.summon_grip = RefCounted.new()
+		_expect(lights._shadow_opacity(0) == 0, "grip removes the cached boss shadow")
+		boss.summon_grip = null
+		_expect(lights._shadow_opacity(0) > 0, "release restores the cached boss shadow immediately")
+		game.spawner._active_bosses.erase(boss)
+		boss.free()
+		lights._process(0.001)
+	lights._shadow_budget = budget
+	for kind in ["power","speed"]:
+		var trial: Node = load("res://scenes/trial_enemy.tscn").instantiate()
+		trial.set_player(game.player)
+		trial.configure_trial(kind, game.trials)
+		trial.add_to_group("EnemyGroup")
+		game.add_child(trial)
+		trial.global_position = game.player.global_position
+		lights._process(0.11)
+		i = lights._shadows.find(trial)
+		var foot := 53.37 if kind == "power" else 41.48
+		_expect(i >= 0 and absf(lights._shadow_feet[i] - foot) < 0.01 and lights._shadow_ratios[i] == 1.0, "standalone trial art keeps its own foot offset")
+		if i >= 0 and kind == "speed":
+			trial._step_speed()
+			_expect(is_equal_approx(lights._shadow_opacity(i), 0.22), "vanishing wizard fades its reflection and cast")
+		trial.free()
+	var weather: Node = game.weather
+	var before: float = weather._weights[1]
+	weather._weights[1] = 0.5
+	lights._process(0.11)
+	_expect(is_equal_approx(lights._shadow_alpha, lerpf(0.72, 0.88, weather.daylight) * 0.91), "cloud shadow strength crossfades continuously")
+	weather._weights[1] = before
+	lights._process(0.11)
+
 func _run() -> void :
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -33,6 +109,7 @@ func _run() -> void :
 	enemy.global_position = Vector2(120, 0)
 	enemy.health = 10000
 	enemy.set_physics_process(false)
+	_check_shadows(game, enemy)
 	var drone: Node = load("res://scenes/drone.tscn").instantiate()
 	game.effect_container.add_child(drone)
 	drone.setup(game.player, 8, 1, 10, 0)
@@ -121,7 +198,7 @@ func _run() -> void :
 	await main._launch_run(&"lighting")
 	_expect(main.game.gun_weapon.level == 3 and main.game.drone_controller.level == 3 and main.game._healing_actors.size() > 0, "real lighting Debug equips the intended attack and pickup examples")
 	main.show_main_menu()
-	if failures.is_empty(): print("COMBAT LIGHTING OK: fixed batches/shared texture/layers, real drone/gun behavior, stable beam points, bounded projectile/orb/muzzle storms, exact audible-pitch XP glow/no-op/gap/pause/progress, deletion/Debug/return")
+	if failures.is_empty(): print("COMBAT LIGHTING OK: planted feet, visibility, guardian priority, trial opacity, weather crossfade, fixed batches, drone/gun, light caps, XP glow, deletion/Debug/return")
 	else:
 		for message in failures: push_error(message)
 	paused = false

@@ -419,9 +419,6 @@ func _on_rush_timer_timeout() -> void :
 func _draw() -> void :
 	if is_dying:
 		return
-	draw_set_transform(Vector2(0, 44), 0, Vector2(1, 0.3))
-	draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.45))
-	draw_set_transform(Vector2.ZERO)
 	if phase == 2:
 		# Floating motes show the enraged state. Reserve complete rings for
 		# real damage boundaries, so the aura cannot read as a second AOE.

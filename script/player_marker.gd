@@ -24,10 +24,7 @@ func _draw() -> void:
 	var lift: float = impulse.height_ratio()
 	var size := Vector2(19,10)*lerpf(1,0.85,lift)
 	draw_texture_rect(_gradient,Rect2(-size,size*2),false)
-	# Contact shadow never travels upward with the sprite.
-	draw_set_transform(Vector2.ZERO,0,Vector2(1,0.38))
-	draw_circle(Vector2.ZERO,lerpf(10,6.5,lift),GamePalette.shadow(lerpf(0.40,0.20,lift)))
-	draw_set_transform(Vector2.ZERO)
+	# CombatLighting owns the single soft contact shadow beneath this marker.
 	var landing: float = impulse.landing_strength()
 	if landing>0:
 		draw_set_transform(Vector2.ZERO,0,Vector2(1,0.52))

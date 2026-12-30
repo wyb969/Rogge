@@ -112,7 +112,8 @@ void fragment() {
 	}
 	vec3 light = clamp(ambient_light, vec3(0.0), vec3(1.0));
 	if (sun_strength > 0.0) {
-		float coordinate = dot(v_world, sun_direction) * 0.028 + environment_time * 0.035;
+		// Sample across the rays, just like the shafts above the ground.
+		float coordinate = dot(v_world, vec2(-sun_direction.y, sun_direction.x)) * 0.028 + environment_time * 0.035;
 		float rays = smoothstep(0.72, 0.98, 0.5 + 0.5 * sin(coordinate));
 		light = clamp(light + vec3(0.9, 0.8, 0.55) * sun_strength * rays, vec3(0.0), vec3(1.0));
 	}

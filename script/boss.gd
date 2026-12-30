@@ -96,8 +96,12 @@ func get_touch_damage() -> float:
 
 const BossPose := preload("res://script/boss_pose.gd")
 var poses: BossPose
+# Local ground registration, independent of bobbing, impact stretch and lift.
+# Custom duels with their own ground marks leave this unset.
+var shadow_foot_y := 0.0
 
 func bind_poses(art: String, zoom: float, foot_y: float) -> void:
+	shadow_foot_y = base_sprite_position.y + foot_y
 	poses = BossPose.new()
 	poses.setup(self, sprite_2d, art, zoom, foot_y)
 	base_sprite_scale = sprite_2d.scale

@@ -29,6 +29,10 @@ func _run() -> void:
 	expect(fx.get_child_count() == 3 and fx.lamp is PointLight2D and not fx.lamp.shadow_enabled, "one fixed lamp and two batches without shadow maps")
 	expect(fx.lamp.texture == g.combat_lighting.glow_texture() and fx.lamp.texture.get_width() == 64, "reuse small light texture")
 	expect(fx.shafts.z_index < 0 and fx.scenery.z_index < -30 and fx.lamp.range_z_max == 0, "actors and UI remain above shafts, decor above its shadows")
+	var bg: Node = w._background
+	var z_art: int = bg.z_index + bg.decor_root.z_index + bg._decor_sprites[0].z_index
+	expect(bg.z_index + bg._reliefs.z_index < fx.scenery.z_index and fx.scenery.z_index < z_art, "actual inherited sprite Z puts the whole trunk above both stamps and casts")
+	expect(w.winter.z_index < z_art and w.surface.z_index < z_art and z_art < w._surface_field.z_index, "snow tracks and ice reflections stay below scenery, rain splashes above it")
 	var a: Vector3 = fx.projection_at(Vector2(-100,0))
 	var b: Vector3 = fx.projection_at(Vector2(100,0))
 	expect(a == b and Vector2(a.x,a.y).is_equal_approx(w.sun_direction), "sunlight gives all objects the same projection direction")
@@ -42,6 +46,16 @@ func _run() -> void:
 	expect(a.x > 0.99 and b.x < -0.99 and a.z > 0, "rain shadows point away from player on opposite sides")
 	expect(fx.projection_at(center + Vector2(400,0)).z == 0, "distant objects get no fake lantern cast shadow")
 	expect(fx.projection_at(center, false).z == 0, "player does not cast self-shadow away from its own lamp")
+	expect(fx.projection_at(center).z == 0 and fx.projection_at(center + Vector2.RIGHT).z < 0.02, "the lamp center never substitutes a full sunlight cast at night")
+	var opposite: Vector2 = center - w.sun_direction * 30
+	fx.sun_amount = 0.99
+	fx.rain_amount = 0.01
+	var first_drop: Vector3 = fx.projection_at(opposite)
+	expect(Vector2(first_drop.x, first_drop.y).dot(w.sun_direction) > 0.99 and first_drop.z > 0.97, "first raindrops cannot flip a daylight shadow")
+	fx.sun_amount = 0.5
+	fx.rain_amount = 0.5
+	expect(fx.projection_at(opposite).z < 0.001 and is_equal_approx(fx.projection_at(center, false).z, 0.5), "equal opposing light fades the cast without changing the player's sunlight")
+	w.set_preview(2, 0.5)
 	g.player.global_position += Vector2(80,30)
 	fx._process(0.001)
 	expect(fx.lamp.global_position.is_equal_approx(g.player.global_position+Vector2(0,4)), "lamp follows actual player every render frame")
@@ -51,6 +65,14 @@ func _run() -> void:
 	fx._process(0.001)
 	b = fx.projection_at(at)
 	expect(a.x > 0 and b.x < 0, "moving past object reverses its shadow, not tied to camera")
+	fx._process(0.2)
+	fx.sync()
+	expect(fx._shadow_left == 0, "a stationary lantern reuses the existing scenery batch")
+	var old_version: int = bg.decoration_rebuilds
+	bg._decor_dirty = true
+	bg._update_coverage()
+	fx._process(0.001)
+	expect(fx._decor_version > old_version and fx._shadow_left > 0, "layout rebuild refreshes shadows even with a stationary lamp")
 	paused = true
 	var clock: float = w.elapsed
 	await create_timer(0.06, true, false, true).timeout

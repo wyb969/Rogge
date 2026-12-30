@@ -8,6 +8,10 @@ const ORB_LIGHTS: = 8
 const MAX_SHADOWS: = 64
 const MAX_FLASHES: = 8
 const MAX_RINGS: = 6
+const PLAYER_FOOT := Vector2(0, 17)
+const PLAYER_GROUND_RATIO := 22.0 / 24.0
+const MOB_GROUND_RATIO := 30.0 / 32.0
+const POSE_GROUND_RATIO := 45.0 / 48.0
 const ENEMY: = preload("res://script/enemy_shell.gd")
 const INK: = Color(0.015, 0.025, 0.035)
 const CYAN: = Color(0.48, 0.87, 1)
@@ -22,15 +26,16 @@ var _shadows: Array[Node2D] = []
 var _shadow_sprites: Array[Node2D] = []
 var _shadow_sizes: = PackedVector2Array()
 var _shadow_feet: = PackedFloat32Array()
+var _shadow_ratios := PackedFloat32Array()
 var _flashes: Array[Dictionary] = []
 var _shadow_count: = 0
+var _boss_count := 0
 var _orb_count: = 0
 var _flash_slot: = 0
 var _refresh_left: = 0.0
 var _running: = false
 var _bounds: = Rect2()
 var _canvas: = Transform2D.IDENTITY
-var _sun: = Vector2(0.9, 0.35)
 var _shadow_alpha: = 0.24
 var _emission: = 1.0
 var light_quads_last: = 0
@@ -79,6 +84,7 @@ func _ready() -> void :
 	_shadow_sprites.resize(MAX_SHADOWS)
 	_shadow_sizes.resize(MAX_SHADOWS)
 	_shadow_feet.resize(MAX_SHADOWS)
+	_shadow_ratios.resize(MAX_SHADOWS)
 	for _i in MAX_FLASHES: _flashes.append({"at": Vector2.ZERO, "direction": Vector2.RIGHT, "anchor": null, "left": 0.0})
 	for kind in 3:
 		var field: = Field.new()
@@ -109,6 +115,7 @@ func reset() -> void :
 	rings_last = 0
 	shadows_last = 0
 	_shadow_count = 0
+	_boss_count = 0
 	_orb_count = 0
 	for i in MAX_SHADOWS:
 		_shadows[i] = null
@@ -140,9 +147,37 @@ func muzzle(at: Vector2, direction: Vector2, anchor: Node2D = null) -> void :
 	_flash_slot = (_flash_slot + 1) % MAX_FLASHES
 
 func _visible(actor) -> bool:
+	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and actor.is_visible_in_tree() and _bounds.has_point(_canvas * actor.global_position)
 
+func _cache_shadow(actor: Node2D, feet: float, ratio: float, radius: Vector2) -> void:
+	_shadow_sprites[_shadow_count] = actor.sprite_2d
+	_shadows[_shadow_count] = actor
+	_shadow_sizes[_shadow_count] = radius
+	_shadow_feet[_shadow_count] = feet
+	_shadow_ratios[_shadow_count] = ratio
+	_shadow_count += 1
 
-	return is_instance_valid(actor) and not actor.is_queued_for_deletion() and _bounds.has_point(_canvas * actor.global_position)
+func _cache_boss(actor: Node2D) -> void:
+	# Shuo and the mirror draw their own bodies and contact marks.
+	if actor.shadow_foot_y == 0.0 or actor.is_dying or not actor.is_in_group(&"EnemyGroup"): return
+	var size := Vector2(24, 7)
+	if actor.fight_stage == 1: size = Vector2(33, 9)
+	elif actor.fight_stage == 2: size = Vector2(32, 9)
+	var scale_y := absf(actor.global_scale.y)
+	_cache_shadow(actor, actor.shadow_foot_y * scale_y, POSE_GROUND_RATIO if actor.poses != null else 1.0, size * scale_y)
+
+func _player_casts() -> bool:
+	var sprite: AnimatedSprite2D = game.player.animated_sprite_2d
+	# Boarding keeps the sprite visible for stuns but excludes its render layer.
+	return sprite.visibility_layer != 0 and sprite.is_visible_in_tree() and not game.player._atlas_held()
+
+func _shadow_opacity(i: int) -> float:
+	var actor := _shadows[i]
+	if not _visible(actor) or actor.summon_grip != null: return 0.0
+	var sprite := _shadow_sprites[i]
+	if not is_instance_valid(sprite) or not sprite.visible or sprite.visibility_layer == 0: return 0.0
+	if actor is ENEMY and actor.archetype == EnemyData.Archetype.DASHER and (actor.is_dashing or actor.dash_windup > 0): return 0.0
+	return sprite.modulate.a
 
 func _refresh_sources() -> void :
 	_orb_count = 0
@@ -158,41 +193,42 @@ func _refresh_sources() -> void :
 		_orb_count += 1
 		if _orb_count == ORB_LIGHTS: break
 	_shadow_count = 0
+	# At most two active guardians. Reserve their places in the existing
+	# budget before filling it with the horde; the ice pass uses this order too.
+	var bosses: Array = game.spawner._active_bosses
+	_boss_count = bosses.size()
+	for boss in bosses:
+		if _visible(boss): _cache_boss(boss)
+		if _shadow_count == _shadow_budget: return
 	var examined: = 0
 	for entry in CombatTargets._entries:
 		examined += 1
 		if examined > 192: break
 		var actor: Node2D = entry.actor
 		if not CombatTargets._live(entry, &"EnemyGroup") or not game.is_ancestor_of(actor) or not _visible(actor): continue
-		var size: = Vector2(8, 3)
-		var foot: = 11.0
-		if actor.get_script() == ENEMY:
-			size *= clampf(absf(actor.global_scale.x), 0.5, 2)
-			foot *= clampf(absf(actor.global_scale.y), 0.5, 2)
-		elif actor.has_signal("boss_defeated") and actor.fight_stage <= 2:
-			size = Vector2(33, 9) if actor.fight_stage == 1 else Vector2(25, 7)
-			foot = 54 if actor.fight_stage == 1 else 35
-		elif actor.has_signal("boss_defeated"):
-			size = Vector2(24, 7)
-			foot = 22
-		else: continue
-		_shadow_sprites[_shadow_count] = actor.get_node_or_null("Sprite2D")
-		_shadows[_shadow_count] = actor
-		_shadow_sizes[_shadow_count] = size
-		_shadow_feet[_shadow_count] = foot
-		_shadow_count += 1
+		if actor is ENEMY:
+			var unit := absf(actor.global_scale.y)
+			if actor.has_method("configure_guardian"):
+				_cache_shadow(actor, 10.0 * unit, POSE_GROUND_RATIO, Vector2(14, 4) * unit)
+			else:
+				# EnemyShell already draws an authored contact stamp under each
+				# sprite, including airborne bodies. Only add the cast silhouette.
+				_cache_shadow(actor, 10.5 * unit, MOB_GROUND_RATIO, Vector2.ZERO)
+		elif "shadow_foot_y" in actor and not bosses.has(actor):
+			_cache_boss(actor)
 		if _shadow_count == _shadow_budget: break
 
 func _process(delta: float) -> void :
 	if not _running or get_tree().paused: return
 	_bounds = get_viewport().get_visible_rect().grow(90)
 	_canvas = get_viewport().get_canvas_transform()
-	var daylight: float = game.weather.daylight
-	_sun = game.weather.sun_direction
-	_shadow_alpha = lerpf(0.72, 0.88, daylight) * (0.82 if game.weather.current_weather == 1 else 1.0)
+	var weather: Node = game.weather
+	var daylight: float = weather.daylight if weather.running else 1.0
+	var cloud: float = weather._weights[1] if weather.running else 0.0
+	_shadow_alpha = lerpf(0.72, 0.88, daylight) * lerpf(1.0, 0.82, cloud)
 	_emission = lerpf(1.2, 0.85, daylight)
 	_refresh_left -= delta
-	if _refresh_left <= 0:
+	if _refresh_left <= 0 or _boss_count != game.spawner._active_bosses.size():
 		_refresh_left = 0.1
 		_refresh_sources()
 	for flash in _flashes:
@@ -208,24 +244,32 @@ func draw_field(canvas: Node2D, kind: int) -> void :
 	if not _running: return
 	if kind == 0:
 		shadows_last = 0
-		var offset := Vector2.ZERO
 		var weather_light: Node = game.weather.lighting
-		weather_light.project_sprite(canvas, game.player.animated_sprite_2d, game.player.global_position + Vector2(0, 17), false)
-		var player_lift: float = game.player.terrain_impulse.height_ratio()
-		_halo(canvas, game.player.global_position + Vector2(0, 17) + offset, Vector2(14, 5)*lerpf(1,0.65,player_lift), GamePalette.shadow(_shadow_alpha*lerpf(1,0.55,player_lift)))
-		shadows_last += 1
+		var casting: bool = weather_light.sun_amount > 0.001 or weather_light.rain_amount > 0.001
+		if _player_casts():
+			var player_feet: Vector2 = game.player.global_position + PLAYER_FOOT
+			if weather_light.sun_amount > 0.001:
+				weather_light.project_sprite(canvas, game.player.animated_sprite_2d, player_feet, false, 1.0, PLAYER_GROUND_RATIO)
+			var player_lift: float = game.player.terrain_impulse.height_ratio()
+			_halo(canvas, player_feet, Vector2(14, 5)*lerpf(1,0.65,player_lift), GamePalette.shadow(_shadow_alpha*lerpf(1,0.55,player_lift)))
+			shadows_last += 1
 		for i in _shadow_count:
-			if not _visible(_shadows[i]): continue
-			var actor: = _shadows[i]
-			if actor.get_script() == ENEMY and actor.archetype == EnemyData.Archetype.DASHER and (actor.is_dashing or actor.dash_windup > 0): continue
-			weather_light.project_sprite(canvas, _shadow_sprites[i], actor.global_position + Vector2(0, _shadow_feet[i]))
-			var lift: float = actor.terrain_impulse.height_ratio() if "terrain_impulse" in actor else 0.0
-			_halo(canvas, actor.global_position + Vector2(0, _shadow_feet[i]) + offset, _shadow_sizes[i]*lerpf(1,0.65,lift), GamePalette.shadow(_shadow_alpha*lerpf(1,0.55,lift)))
+			var contact := _shadow_sizes[i] != Vector2.ZERO
+			if not contact and not casting: continue
+			var opacity := _shadow_opacity(i)
+			if opacity <= 0: continue
+			var actor := _shadows[i]
+			var feet := actor.global_position + Vector2(0, _shadow_feet[i])
+			if casting:
+				weather_light.project_sprite(canvas, _shadow_sprites[i], feet, true, opacity, _shadow_ratios[i])
+			if contact:
+				var lift: float = actor.terrain_impulse.height_ratio()
+				_halo(canvas, feet, _shadow_sizes[i]*lerpf(1,0.65,lift), GamePalette.shadow(_shadow_alpha * opacity * lerpf(1,0.55,lift)))
 			shadows_last += 1
 		var flying: = 0
 		for drone in _drones:
 			if not _visible(drone): continue
-			_halo(canvas, drone.global_position + Vector2(0, 12) + offset, Vector2(8, 2.5), GamePalette.shadow(_shadow_alpha * 0.6 * drone.modulate.a))
+			_halo(canvas, drone.global_position + Vector2(0, 12), Vector2(8, 2.5), GamePalette.shadow(_shadow_alpha * 0.6 * drone.modulate.a))
 			shadows_last += 1
 			flying += 1
 			if flying == BEAM_LIGHTS: break

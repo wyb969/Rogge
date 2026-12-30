@@ -19,7 +19,7 @@ var _reliefs: Node2D
 var snow_cover := 0.0
 var _ice_cover := 0.0
 var _decor_sprites: Array[Sprite2D] = []
-var _decor_regions: Array[Rect2] = []
+const RELIEFS := preload("res://script/ground_reliefs.gd")
 var _decor_atlases: Array[AtlasTexture] = []
 var _decor_modulate: Color
 var stage_grade: float = 0.0
@@ -85,19 +85,11 @@ func _setup_decor_pool() -> void :
 	_snow_material = ShaderMaterial.new()
 	_snow_material.shader = preload("res://shaders/snow_decor.gdshader")
 	_snow_material.set_shader_parameter("snow_tint", GamePalette.SNOW_GROUND)
-	_reliefs = preload("res://script/ground_reliefs.gd").new()
+	_reliefs = RELIEFS.new()
 	_reliefs.z_index = -20 # -40 in world space, under tracks and projections.
 	add_child(_reliefs)
 	# Complete silhouettes only. The old (0,32) crop cut a shrub in half.
-	_decor_regions = [
-		Rect2(12, 0, 36, 32),
-		Rect2(72, 0, 44, 32),
-		Rect2(135, 8, 18, 16),
-		Rect2(168, 108, 18, 13),
-		Rect2(64, 64, 32, 32),
-		Rect2(0, 64, 32, 32),
-	]
-	for region in _decor_regions:
+	for region in RELIEFS.REGIONS:
 		var atlas: = AtlasTexture.new()
 		atlas.atlas = decoration_texture
 		atlas.region = region
@@ -109,7 +101,8 @@ func _setup_decor_pool() -> void :
 		spr.centered = true
 		spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		spr.visible = false
-		spr.z_index = -10
+		# DecorRoot already contributes -10 on top of the background's -20.
+		# Leave children at zero, above shadows, snow tracks and reflections.
 		decor_root.add_child(spr)
 		_decor_sprites.append(spr)
 

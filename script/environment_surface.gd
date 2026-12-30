@@ -64,8 +64,7 @@ func _update_ice_view(delta: float) -> void:
 	_ice_tilt = _ice_tilt.lerp(movement.limit_length(1),1.0-exp(-7.0*delta))
 	weather._background.set_ice_view(center,_ice_tilt,SettingsStore.weather_intensity)
 
-func _reflection(canvas: Node2D, sprite: Node2D, feet: Vector2, alpha: float) -> void:
-	if not is_instance_valid(sprite) or not sprite.is_visible_in_tree(): return
+func _reflection(canvas: Node2D, sprite: Node2D, feet: Vector2, alpha: float, ground_ratio: float) -> void:
 	var texture: Texture2D
 	var region: Rect2
 	var flip := false
@@ -83,15 +82,17 @@ func _reflection(canvas: Node2D, sprite: Node2D, feet: Vector2, alpha: float) ->
 	else: return
 	var size := region.size * sprite.global_scale.abs()
 	canvas.draw_set_transform_matrix(Transform2D(Vector2(-1 if flip else 1,0),Vector2(0,-0.45),feet))
-	canvas.draw_texture_rect_region(texture,Rect2(Vector2(-size.x*0.5,-size.y),size),region,Color(GamePalette.ICE_REFLECTION,alpha))
+	canvas.draw_texture_rect_region(texture,Rect2(Vector2(-size.x*0.5,-size.y*ground_ratio),size),region,Color(GamePalette.ICE_REFLECTION,alpha))
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw() -> void:
 	if not weather.running: return
 	if ice_visual > 0.001 and game.get("combat_lighting") != null:
-		_reflection(self,game.player.animated_sprite_2d,game.player.global_position+Vector2(0,17),0.28*ice_visual)
 		var lights: Node = game.combat_lighting
+		if lights._player_casts():
+			_reflection(self, game.player.animated_sprite_2d, game.player.global_position + lights.PLAYER_FOOT, 0.28 * ice_visual, lights.PLAYER_GROUND_RATIO)
 		for i in mini(REFLECTION_LIMIT,lights._shadow_count):
-			if not lights._visible(lights._shadows[i]): continue
+			var opacity: float = lights._shadow_opacity(i)
+			if opacity <= 0: continue
 			var actor: Node2D = lights._shadows[i]
-			_reflection(self,lights._shadow_sprites[i],actor.global_position+Vector2(0,lights._shadow_feet[i]),0.2*ice_visual)
+			_reflection(self, lights._shadow_sprites[i], actor.global_position + Vector2(0, lights._shadow_feet[i]), 0.2 * ice_visual * opacity, lights._shadow_ratios[i])

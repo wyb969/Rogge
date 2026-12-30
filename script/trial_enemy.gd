@@ -43,6 +43,10 @@ func _setup_body_art() -> void:
 	# Keep the original 128-unit artwork footprint and centred beam origin.
 	sprite_2d.scale = Vector2.ONE * (0.86 if kind == "power" else 0.7) * 128.0 / sprite_2d.texture.get_width()
 	base_sprite_scale = sprite_2d.scale
+	# The standalone octopus (66 px) and wizard (54 px) have one and two
+	# transparent rows below their feet. Keep the ground still while hovering.
+	var padding := 1.0 if kind == "power" else 2.0
+	shadow_foot_y = (sprite_2d.texture.get_height() * 0.5 - padding) * base_sprite_scale.y
 
 func _ready() -> void :
 	super._ready()
@@ -260,9 +264,6 @@ func _update_title() -> void :
 func _draw() -> void :
 	if is_dying:
 		return
-	draw_set_transform(Vector2(0, 42), 0, Vector2(1, 0.3))
-	draw_circle(Vector2.ZERO, 42, Color(0, 0, 0, 0.4))
-	draw_set_transform(Vector2.ZERO)
 	if kind == "power":
 		if trial_state == TrialState.TRACK:
 			var target: Vector2 = _prey_position() - global_position

@@ -95,8 +95,24 @@ const SIZE := Vector2i(21, 15)
 const CHIP_SIZE := Vector2i(48, 22)
 const CHIPS := 4
 const CONTACT := [4, 6, 7, 6, 4]
+# Keep the original variant order used by the world seed. A diagonal log is
+# already lying on the floor, so its long axis is independent of the light.
+const REGIONS: Array[Rect2] = [
+	Rect2(12, 0, 36, 32), Rect2(72, 0, 44, 32), Rect2(135, 8, 18, 16),
+	Rect2(168, 108, 18, 13), Rect2(64, 64, 32, 32), Rect2(0, 64, 32, 32),
+]
+const TIMBER := 1
+# Base Y and maximum reach in source pixels, vertical footprint, opacity.
+const SHAPES := [
+	Vector4(11, 9, 0.68, 0.25), Vector4(6, 6, 1.0, 0.31),
+	Vector4(5, 4, 0.78, 0.23), Vector4(4, 3, 0.88, 0.26),
+	Vector4(12, 9, 0.48, 0.22), Vector4(11, 7, 0.52, 0.20),
+]
+const TIMBER_PATCH := Rect2i(48, 15, 48, 22)
 static var _atlas: ImageTexture
 var _anchors := PackedVector3Array()
+var _variants := PackedByteArray()
+var _footprints := PackedVector4Array()
 var _stage := 0
 
 func _ready() -> void:
@@ -130,23 +146,38 @@ static func bake_atlas() -> Image:
 			image.fill_rect(Rect2i(chip, size), Color(0.60, 0.66, 0.58, 0.16))
 			if size.x > 1:
 				image.set_pixelv(chip + Vector2i.UP, Color(0.67, 0.79, 0.66, 0.22))
+	# One tapered, stepped contact strip, baked once in unused atlas space.
+	# The cut end sits lower and is wider than the far end of the trunk.
+	for x in range(-15, 15):
+		var falloff := clampf((15.0 - absf(x)) / 5.0, 0.0, 1.0)
+		var thickness := roundi(lerpf(5.0, 3.0, (x + 15.0) / 30.0) * falloff)
+		var y := roundi(-0.56 * clampi(x, -9, 11))
+		for dy in range(-thickness, thickness + 1):
+			var a := 0.32 if absi(dy) < thickness else 0.15
+			image.set_pixelv(TIMBER_PATCH.position + Vector2i(24 + x,10 + y + dy), GamePalette.shadow(a))
 	return image
-
-# The crop height sets both the contact shadow and projected shadow anchors.
-static func foot_offset(sprite: Sprite2D) -> Vector2:
-	return Vector2.DOWN * minf(13.0, sprite.texture.get_height() * 0.45) * sprite.scale
 
 func refresh(sprites: Array[Sprite2D], count: int, stage: int) -> void:
 	_stage = stage % LITTER.size()
 	_anchors.resize(count)
+	_variants.resize(count)
+	_footprints.resize(count)
 	for i in count:
 		var sprite := sprites[i]
-		var at := sprite.position + foot_offset(sprite)
+		var variant := REGIONS.find((sprite.texture as AtlasTexture).region)
+		_variants[i] = variant
+		var shape: Vector4 = SHAPES[variant]
+		var scale_y := sprite.scale.y
+		var at := sprite.position + Vector2(0, shape.x * scale_y)
+		var size := REGIONS[variant].size * sprite.scale
+		# Signed width mirrors the same stamp without rotating it or the light.
+		_footprints[i] = Vector4(-size.x if sprite.flip_h else size.x, size.y * shape.z, shape.y * scale_y, shape.x * scale_y * shape.z)
 		_anchors[i] = Vector3(at.x, at.y, absi(int(at.x) * 13 + int(at.y) * 19) % 31)
 	queue_redraw()
 
 func _draw() -> void:
-	for point in _anchors:
+	for i in _anchors.size():
+		var point := _anchors[i]
 		var at := Vector2(point.x, point.y).round()
 		var seed_i := int(point.z)
 		if seed_i < 7:
@@ -157,4 +188,8 @@ func _draw() -> void:
 			var offset := Vector2(side * (15 + (h >> 4) % 10) - 10, (h >> 9) % 19 - 20)
 			draw_texture_rect_region(_atlas, Rect2(at + offset, SIZE), source, Color(1, 1, 1, 0.45))
 		var chips := Rect2(0, SIZE.y + CHIP_SIZE.y * (seed_i % CHIPS), CHIP_SIZE.x, CHIP_SIZE.y)
-		draw_texture_rect_region(_atlas, Rect2(at - Vector2(24,10), Vector2(CHIP_SIZE)), chips)
+		var size := Vector2(CHIP_SIZE)
+		if _variants[i] == TIMBER:
+			chips = Rect2(TIMBER_PATCH)
+			if _footprints[i].x < 0: size.x = -size.x
+		draw_texture_rect_region(_atlas, Rect2(at - Vector2(24,10), size), chips)

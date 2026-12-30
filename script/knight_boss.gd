@@ -269,7 +269,6 @@ func _on_rush_timer_timeout() -> void :
 func _draw() -> void :
 	if is_dying:
 		return
-	draw_ellipse_shadow()
 	var progress := clampf(1.0 - state_left / maxf(state_duration, 0.001), 0, 1)
 	if _armored: _draw_guard()
 	if attack_state == AttackState.DASH_WINDUP:
@@ -299,11 +298,6 @@ func _draw_guard() -> void:
 	draw_polyline(guard,DANGER_ART.INK,6.0)
 	draw_polyline(guard,GamePalette.MARKER_GOLD,3.0)
 	draw_line(Vector2(0,-73),Vector2(0,-64),DANGER_ART.LIGHT,3.0)
-
-func draw_ellipse_shadow() -> void :
-	draw_set_transform(Vector2(0, 44), 0, Vector2(1.0, 0.35))
-	draw_circle(Vector2.ZERO, lerpf(42,30,terrain_impulse.height_ratio()), GamePalette.shadow(lerpf(0.82,0.5,terrain_impulse.height_ratio())))
-	draw_set_transform(Vector2.ZERO)
 
 func _build_boss_hud() -> void :
 

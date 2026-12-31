@@ -77,31 +77,25 @@ func _run() -> void :
 	game.clear_enemies()
 	await process_frame
 	game._on_upgrade_selected("echo_ember")
-	var target: Node = _enemy(game, Vector2(400, 0))
+	var target: Node = _enemy(game, game.player.global_position + Vector2(60, 0))
+	var fire: Node = variety.wildfire
+	fire.set_physics_process(false)
 	for i in 8:
-		var victim: Node = _enemy(game, Vector2(400, 0), 1)
+		var victim: Node = _enemy(game, target.global_position, 1)
 		victim.apply_hit({"damage": 5})
-		_expect(variety.echo_charge == ((i + 1) % 8), "actual weapon kills charge exactly once each")
-	_expect(variety._pending_echoes.size() == 1 and target.health == 1000, "eighth kill queues one pulse outside the collision callback")
+	_expect(fire._origins.is_empty() and target.health == 1000, "regular kills never charge or detonate the fuel can")
 	paused = true
-	variety._process(10)
-	_expect(variety._pending_echoes.size() == 1 and target.health == 1000, "earned echo is retained across card pauses without dealing damage")
+	fire._physics_process(10)
+	_expect(fire.ignitions == 0, "pause freezes the can")
 	paused = false
-	variety._process(0.01)
-	_expect(is_equal_approx(target.health, 968) and variety._pending_echoes.is_empty(), "resumed echo hits once through the actual mitigation pipeline")
-	target.health = 1
-	variety.echo_charge = 7
-	var victim: Node = _enemy(game, Vector2(400, 0), 1)
-	victim.apply_hit({"damage": 5})
-	variety._process(0.01)
-	_expect(target._death_started and variety.echo_charge == 0 and variety._pending_echoes.is_empty(), "echo kills still grant rewards but cannot recharge their own explosion")
-	variety.echo_charge = 7
-	victim = _enemy(game, Vector2(400, 0), 1)
-	victim.apply_hit({"damage": 5})
+	fire._physics_process(0.4)
+	_expect(target.burn_stacks == 2 and fire.ignitions == 1, "a lone can ignites a nearby target")
+	target._update_statuses(0.45)
+	_expect(is_equal_approx(target.health, 1000 - 2 * 3.0 * 0.45 * 1.5 * 0.8), "one tick includes bonus and defense once")
 	variety.clear_combat_effects()
-	_expect(variety._pending_echoes.is_empty(), "interludes cancel old queued impacts")
+	_expect(fire._fx.active_count() == 0 and fire._pending.is_empty(), "interludes clear pending bursts and flame art")
 	game._on_treasure_claimed("echo_ember", 3)
-	_expect(variety.echo_level == 4 and game.equipment_panel.get_level("echo_ember") == 4 and variety.echo_stats(4).kills == 5, "treasure multi-rank reward applies every real stack and bounded cadence")
+	_expect(variety.echo_level == 4 and game.equipment_panel.get_level("echo_ember") == 4 and is_equal_approx(fire.multiplier, 1.95), "treasure applies all ranks to the can")
 
 	seed(194)
 	var expected: = randi()
@@ -138,23 +132,14 @@ func _run() -> void :
 	await process_frame
 
 
-	variety.echo_level = 1
-	variety.echo_charge = 0
-	for _i in 7:
-		var charge_victim: Node = _enemy(game, Vector2(520, 30), 1)
-		charge_victim.apply_hit({"damage": 5})
 	paused = true
+	var before_upgrade: int = fire.ignitions
 	variety.upgrade("echo_ember")
-	_expect(variety.echo_charge == 0 and variety._pending_echoes.size() == 1 and variety._pending_echoes[0] == Vector2(520, 30), "threshold-lowering upgrades cash out earned charge once at the last kill position")
-	var before_upgrade_pulse: int = variety.pulses_cast
-	variety._process(1)
-	_expect(variety.pulses_cast == before_upgrade_pulse, "threshold-upgrade pulses wait through the choice pause")
+	fire._physics_process(5)
+	_expect(fire.ignitions == before_upgrade and is_equal_approx(fire.multiplier, 2.1), "upgrading does not ignite enemies on a paused page")
 	paused = false
-	variety._process(0.01)
-	_expect(variety.pulses_cast == before_upgrade_pulse + 1 and variety._pending_echoes.is_empty(), "upgrade-completed charge releases once on resume")
-	variety.echo_level = 4
+	fire.set_physics_process(false)
 	await process_frame
-
 	game.clear_run_objects()
 	await process_frame
 	var courier: Node = variety.spawn_courier()
@@ -232,7 +217,7 @@ func _run() -> void :
 	_expect(get_nodes_in_group("loot_courier").size() == 1 and variety._courier_left >= 48, "normal combat schedules a bounded optional pursuit with a long random gap")
 
 	for _i in 100: variety.on_dash_completed(Vector2(1000, 1000))
-	_expect(variety._pulses.size() == 8 and variety.get_child_count() == 1, "pulse storms reuse eight records and allocate no per-cast nodes")
+	_expect(variety._pulses.size() == 8 and variety.get_child_count() == 2, "pulse storms reuse eight records and allocate no per-cast nodes")
 	for id in game.equipment_panel.EQUIP_DEFS:
 		if game.equipment_panel.get_level(id) == 0: game.equipment_panel.apply_upgrade(id)
 	for size in [Vector2i(390, 844), Vector2i(1920, 1080), Vector2i(900, 500)]:
@@ -248,9 +233,9 @@ func _run() -> void :
 		paused = false
 	main.on_game_over({"victory": false})
 	await main._on_game_end_ui_retry_pressed()
-	_expect(main.game.variety.wind_level == 0 and main.game.variety.echo_level == 0 and main.game.pause_menu.rerolls == 2 and main.game.variety._pending_echoes.is_empty(), "Retry starts with new cards, pulse history and reroll state cleared")
+	_expect(main.game.variety.wind_level == 0 and main.game.variety.echo_level == 0 and main.game.pause_menu.rerolls == 2 and main.game.variety.wildfire._pending.is_empty() and main.game.variety.wildfire.multiplier == 1.0, "Retry starts with new cards, pulse history and reroll state cleared")
 	main.show_main_menu()
-	if failures.is_empty(): print("RUN VARIETY OK: real wind/echo cards, landing damage/grace/cancel, exact queued pause-safe nonrecursive echo, lottery stacks, diverse independent draws, reroll UI/tokens, harmless bounded courier/rewards/escape, full HUD layout and Retry")
+	if failures.is_empty(): print("RUN VARIETY OK: wind and fuel can cards, landing damage/grace/cancel, pause-safe ignition, lottery stacks, diverse independent draws, reroll UI/tokens, harmless bounded courier/rewards/escape, full HUD layout and Retry")
 	else:
 		for failure in failures: push_error(failure)
 	paused = false

@@ -22,6 +22,7 @@ var pocket_active := false
 var dimension_active := false
 var crimson_active := false
 var five_whips_active := false
+var wildfire_active := false
 var _arsenal_label: Label
 var _growth_label: Label
 const COMBOS := preload("res://script/equipment_combos.gd")
@@ -78,7 +79,7 @@ const EQUIP_DEFS: = {
 	"black_hole": {"title": "黑洞", "icon": "res://rogge_art/icons/skills-equipment/A035.png", "start_level": 0, "max_level": 5},
 	"poison_trail": {"title": "剧毒踪迹", "icon": "res://rogge_art/icons/skills-equipment/A036.png", "start_level": 0, "max_level": 5}, 
 	"wind_emblem": {"title": "踏风徽记", "icon": "res://rogge_art/icons/skills-equipment/A037.png", "start_level": 0}, 
-	"echo_ember": {"title": "回响火种", "icon": "res://rogge_art/icons/skills-equipment/A038.png", "start_level": 0}, 
+	"echo_ember": {"title": "汽油罐", "icon": "res://rogge_art/icons/skills-equipment/A038.png", "start_level": 0, "max_level": COMBOS.TANK_MAX_LEVEL},
 	"lightning_ring": {
 		"title": "闪电戒指", 
 		"icon": "res://rogge_art/icons/skills-equipment/A039.png", 
@@ -393,6 +394,7 @@ func reset_combo_effects() -> void:
 	dimension_active = false
 	crimson_active = false
 	five_whips_active = false
+	wildfire_active = false
 	for slot in _slots.values():
 		var border: Control = slot.get("combo_border")
 		if is_instance_valid(border): border.visible = false
@@ -407,6 +409,7 @@ func refresh_combo_borders() -> void:
 	dimension_active = COMBOS.owned_count(self, COMBOS.DIMENSION_MEMBERS) == COMBOS.DIMENSION_MEMBERS.size()
 	crimson_active = COMBOS.completes_crimson(self, "")
 	five_whips_active = COMBOS.owned_count(self, COMBOS.WHIP_MEMBERS) == COMBOS.WHIP_MEMBERS.size()
+	wildfire_active = COMBOS.owned_count(self, COMBOS.WILDFIRE_MEMBERS) == COMBOS.WILDFIRE_MEMBERS.size()
 	var growth := COMBOS.owned_count(self, COMBOS.GROWTH_MEMBERS) == COMBOS.GROWTH_MEMBERS.size()
 	var arsenal := COMBOS.owned_count(self, COMBOS.ARSENAL_MEMBERS) == COMBOS.ARSENAL_MEMBERS.size()
 	_active_combo_borders.clear()
@@ -423,6 +426,7 @@ func refresh_combo_borders() -> void:
 		if group == "pocket": active = pocket_active
 		if group == "dimension": active = dimension_active
 		if group == "five_whips": active = five_whips_active
+		if group == "wildfire": active = wildfire_active
 		var tint := GamePalette.icon_accent(id) if group == "fists" else COMBOS.color_for(group)
 		border.configure(group, tint, active)
 		if active: _active_combo_borders.append(border)

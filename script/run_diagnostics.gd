@@ -158,7 +158,7 @@ func _sample(frame_ms: float) -> void :
 	sample["poison"] = {"level": game.poison_trail.level, "clouds": game.poison_trail.active_clouds(), "exposed": game.poison_trail._exposed.size(), "damage_ticks": game.poison_trail.damage_ticks, "emitted": game.poison_trail.clouds_emitted}
 	sample["meteors"] = {"showers": game.meteors.showers_started, "active": game.meteors._count, "impacts": game.meteors.impacts, "kills": game.meteors.enemies_defeated, "drops": game.meteors.drops_spawned, "pending_drops": game.meteors._reward_left}
 	sample["camera_motion"] = {"drag": str(game.combat_feedback._camera_motion.drag)}
-	sample["variety"] = {"wind_level": game.variety.wind_level, "echo_level": game.variety.echo_level, "echo_charge": game.variety.echo_charge, "pulses": game.variety.pulses_cast, "couriers_defeated": game.variety.couriers_defeated, "rerolls": game.pause_menu.rerolls}
+	sample["variety"] = {"wind_level": game.variety.wind_level, "echo_level": game.variety.echo_level, "wildfire_bursts": game.variety.wildfire.detonations, "wildfire_hits": game.variety.wildfire.hits, "pulses": game.variety.pulses_cast, "couriers_defeated": game.variety.couriers_defeated, "rerolls": game.pause_menu.rerolls}
 	var weather: Node = game.get("weather")
 	if weather != null:
 		sample["weather"] = weather.describe()

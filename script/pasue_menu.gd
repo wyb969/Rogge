@@ -53,7 +53,7 @@ var upgrade_pool: = [
 	{"id": "black_hole", "title": "黑洞", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A035.png", "max_level": 5},
 	{"id": "poison_trail", "title": "剧毒踪迹", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A036.png", "max_level": 5},
 	{"id": "wind_emblem", "title": "踏风徽记", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A037.png"},
-	{"id": "echo_ember", "title": "回响火种", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A038.png"},
+	{"id": "echo_ember", "title": "汽油罐", "desc": "", "icon": "res://rogge_art/icons/skills-equipment/A038.png", "max_level": _DRAFT_SETS.TANK_MAX_LEVEL, "forge_max_level": _DRAFT_SETS.TANK_FORGE_MAX_LEVEL},
 	{
 		"id": "lightning_ring", 
 		"title": "闪电戒指",
@@ -405,7 +405,7 @@ func _build_card_data(data: Dictionary) -> Dictionary:
 			result.short_desc = L10n.text(game.forge.STATS.orange_text(id))
 		result.draft_line = game.forge.card_preview(id, tier, true)
 		result.desc = result.draft_line
-		if id in game.forge.STATS.MELEE or id == "dragon_amp" or id in _DRAFT_SETS.SUMMON_MEMBERS or id in _DRAFT_SETS.WHIP_MEMBERS:
+		if id in game.forge.STATS.MELEE or id == "dragon_amp" or id in _DRAFT_SETS.SUMMON_MEMBERS or id in _DRAFT_SETS.WHIP_MEMBERS or id in _DRAFT_SETS.WILDFIRE_MEMBERS:
 			result.desc = PREVIEW.build(game, id).desc
 			if id == "dragon_amp": result.desc += "\n" + L10n.text(game.forge.STATS.AMP_FORGE_TIP)
 			if result.get("awakening",false): result.desc += "\n" + result.short_desc

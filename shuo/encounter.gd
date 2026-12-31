@@ -453,6 +453,7 @@ func _posture_tick() -> void:
 var _was_drawn := false
 
 func _tick() -> void:
+	if _tick_burn(1.0 / 60.0): return
 	duel.tick()
 	# Duel clocks are fixed at 60 Hz, including the control-break timer.
 	if summon_grip != null:

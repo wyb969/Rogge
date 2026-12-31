@@ -277,6 +277,7 @@ func _capture_difficulty() -> void :
 	player.healing_multiplier = run_difficulty.healing_scale
 
 func clear_enemies() -> void :
+	if variety: variety.wildfire.clear_combat_effects()
 	if burn_spread: burn_spread.reset()
 	for enemy in get_tree().get_nodes_in_group("EnemyGroup"):
 		if is_instance_valid(enemy):
@@ -863,7 +864,7 @@ func prepare_variety_debug() -> void :
 	_on_upgrade_selected("echo_ember")
 	variety._courier_left = 999
 	variety.spawn_courier()
-	variety.notify(L10n.text("已装备踏风徽记 / 回响火种\n冲刺结束触发风压 · 击杀 8 个敌人触发回响"))
+	variety.notify(L10n.text("已装备踏风徽记和汽油罐"))
 
 func prepare_motion_vfx_debug() -> void:
 	var sandbox := preload("res://script/motion_vfx_debug.gd").new()
@@ -946,7 +947,7 @@ func prepare_fan_status_debug() -> void:
 		poison_trail._clouds[0].at = targets[0].global_position
 		poison_trail._clouds[0].left = poison_trail.CLOUD_LIFE
 		poison_trail._scan(0.0)
-	variety.notify(L10n.text("芭蕉扇5级 + 汽油瓶 / 剧毒\n已有异常额外一跳 · 同次吹风不重复、不传播"))
+	variety.notify(L10n.text("芭蕉扇5级 + 汽油瓶 / 剧毒\n异常追加一跳 · 顺风点燃最多3名敌人"))
 
 func prepare_control_debug(mode: StringName) -> void:
 	var rank := 5 if mode in [&"fan5", &"black_hole5", &"control_cards"] else 1
@@ -1039,6 +1040,24 @@ func prepare_ice_wave_debug() -> void:
 	equipment_panel.reset_equipment(false)
 	for i in 3: _on_upgrade_selected("ice_wave")
 	_spawn_control_targets()
+
+func prepare_wildfire_debug() -> void:
+	hand_weapon.start_unequipped()
+	circle_weapon.start_unequipped()
+	equipment_panel.reset_equipment(false)
+	for id in EQUIPMENT_COMBOS.WILDFIRE_MEMBERS:
+		for i in 3: _on_upgrade_selected(id)
+	# A burning front row, then two unlit rows. Only normal status damage
+	# can set off the chain. Leave time to see the first tick before the gust.
+	banana_fan._cooldown = 1.55
+	molotov_controller.throw_timer = 1.8
+	_spawn_control_targets([Vector2(89, 0), Vector2(95,-30), Vector2(95,30)], 18, 0.15)
+	for actor in CombatTargets.in_radius(player.global_position, 105.0 * 105.0, self):
+		if actor.has_method("apply_burn"):
+			actor.apply_burn({"burn_stacks": 4, "burn_dps": molotov_controller.get_burn_dps()})
+	_spawn_control_targets([Vector2(145,0),Vector2(148,-36),Vector2(148,36),
+		Vector2(199,-16),Vector2(199,24),Vector2(219,56),Vector2(220,-56)], 35, 0.18)
+	variety.notify(L10n.text("星火燎原 · 顺风传火，灼烧击杀引爆"))
 
 func prepare_five_whips_debug() -> void:
 	hand_weapon.start_unequipped()

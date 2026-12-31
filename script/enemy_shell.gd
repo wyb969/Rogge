@@ -95,6 +95,7 @@ var burn_stacks: int = 0
 var burn_dps: float = 2.0
 var burn_tick: float = 0.0
 const MAX_BURN_STACKS: = 10
+const FIRE := preload("res://script/wildfire.gd")
 const BURN_SPREAD_RADIUS: = 78.0
 
 
@@ -871,12 +872,12 @@ func _update_statuses(delta: float) -> void :
 		if sprite_2d and freeze_time <= 0.0 and not is_dashing and shot_windup <= 0.0 and slam_windup <= 0.0:
 			sprite_2d.modulate = Color(1.25, 0.55, 0.25, 1.0)
 		burn_tick += delta
-		if burn_tick >= 0.45:
+		if burn_tick >= FIRE.TICK:
 			burn_tick = 0.0
-			var tick_damage: = float(burn_stacks) * burn_dps * 0.45
-			_take_status_damage(tick_damage)
+			_take_status_damage(_burn_damage(), true)
 			_try_spread_burn()
-			burn_stacks = max(burn_stacks - 1, 0)
+			burn_stacks -= 1
+			if burn_stacks == 0: burn_dps = 2.0
 			if burn_stacks <= 0 and freeze_time <= 0.0 and sprite_2d and not is_dashing:
 				sprite_2d.modulate = Color.WHITE
 
@@ -888,11 +889,16 @@ func _mitigate(raw: float) -> float:
 		dealt = maxf(dealt, 1.0)
 	return dealt
 
+func _burn_damage() -> float:
+	var run := _game_owner()
+	var scale_factor: float = run.variety.wildfire.multiplier if run != null and run.get("variety") != null else 1.0
+	return burn_stacks * burn_dps * FIRE.TICK * scale_factor
+
 func get_status_echo_kind(poison_tick: float) -> int:
 	return (1 if burn_stacks > 0 else 0) | (2 if poison_tick > 0.0 else 0)
 
 func get_status_echo_damage(poison_tick: float) -> float:
-	var total := _mitigate(float(burn_stacks) * burn_dps * 0.45) if burn_stacks > 0 else 0.0
+	var total := _mitigate(_burn_damage()) if burn_stacks > 0 else 0.0
 	if poison_tick > 0.0:
 		var game := _game_owner()
 		if is_frozen() and game != null and game.get("freeze_controller") != null and game.freeze_controller.level > 0:
@@ -1036,11 +1042,16 @@ func _try_spread_burn() -> void :
 				"from_spread": true
 			})
 
-func _take_status_damage(amount: float) -> void :
-	if amount <= 0.0:
+func _take_status_damage(amount: float, periodic_burn := false) -> void :
+	if _death_started or amount <= 0.0:
 		return
 	var dealt: = _mitigate(amount)
 	show_damage_text(dealt, true)
+	# Snapshot the source before death signals can clear or replace the stage.
+	if periodic_burn and dealt >= health:
+		var run := _game_owner()
+		if run != null and run.get("variety") != null:
+			run.variety.wildfire.burned_down(global_position, burn_dps)
 	_apply_health_loss(dealt)
 
 func play_hit_tween(direction: Vector2):

@@ -80,7 +80,7 @@ func _exercise(g: Node) -> void:
 		for i in count: g._on_upgrade_selected(id)
 		ranks[id] = panel.get_level(id)
 	g._growth_xp_tenths = 7
-	g.variety.echo_charge = 2
+	g.variety.wildfire.ignite_left = 1.7
 	if g.forge.enabled: p.awakened_crits = 3
 	var baseline := _snapshot(g)
 	var seen := {}
@@ -121,7 +121,7 @@ func _snapshot(g: Node) -> Dictionary:
 	return {
 		"order": panel._slots.keys(), "nodes": panel.slot_list.get_children(),
 		"cards":f.cards, "economy":[f.wallet,f.materials,f._next_uid,f.stage_income,f.run_materials],
-		"progress":[g.current_level,g.spawner._offense_cards,g._growth_xp_tenths,p.awakened_crits,g.variety.echo_charge],
+		"progress":[g.current_level,g.spawner._offense_cards,g._growth_xp_tenths,p.awakened_crits,g.variety.wildfire.ignite_left,g.variety.wildfire.multiplier],
 		"speed":p.SPEED, "hero":[p.max_player_health,p.damage_reduction,p.pickup_range,p.pick_shape.shape.radius,p.melee_multiplier,p.growth_move_multiplier,p.growth_heal_multiplier],
 		"passives":[p.regen_level,p.shield_level,p.lifesteal_level,p.critical_glasses_level,p.monster_necklace_level,p.forged_passives,p.awakened,p.orange_weapons],
 		"combos":[panel.crimson_active,panel.pocket_active,panel.dragon_active,panel.dimension_active,g.growth_combo_active,g.arsenal_combo.unlocked],

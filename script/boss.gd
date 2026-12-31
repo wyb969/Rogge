@@ -39,6 +39,10 @@ const HITSTOP_COOLDOWN_MSEC: = 180
 var _difficulty_applied: = false
 var _last_particle_msec: = -10000
 var poison_slow: = 1.0
+const FIRE := preload("res://script/wildfire.gd")
+var burn_stacks := 0
+var burn_dps := 2.0
+var burn_tick := 0.0
 enum ChargeState{WAIT, WARN, CHARGE, RECOVER}
 const MAX_CHARGE_SECONDS: = 1.6
 const MIN_CHARGE_DISTANCE: = 80.0
@@ -228,6 +232,9 @@ func deals_own_contact() -> bool:
 	return true
 
 func suspend_feedback() -> void :
+	burn_stacks = 0
+	burn_dps = 2.0
+	burn_tick = 0.0
 	_reset_control_guard()
 	if is_instance_valid(line): line.hide()
 	if is_instance_valid(rush_feedback): rush_feedback.reset()
@@ -363,11 +370,37 @@ func _on_rush_timer_timeout() -> void :
 		return
 	start_charge_attack()
 
+func _burn_owner() -> Node:
+	var run := player.get_parent() if is_instance_valid(player) else null
+	return run if run != null and run.get("variety") != null else null
+
+func apply_burn(data: Dictionary) -> void:
+	if is_dying or (has_method("vulnerable") and not call("vulnerable")): return
+	burn_stacks = mini(10, burn_stacks + int(data.get("burn_stacks", 1)))
+	burn_dps = maxf(burn_dps, data.get("burn_dps", burn_dps))
+
+func _tick_burn(delta: float) -> bool:
+	if burn_stacks <= 0 or is_dying: return false
+	burn_tick += delta
+	if burn_tick < FIRE.TICK: return false
+	burn_tick = 0.0
+	var run := _burn_owner()
+	var raw := burn_dps
+	var amount := get_status_echo_damage(0.0)
+	burn_stacks -= 1
+	if burn_stacks == 0: burn_dps = 2.0
+	# Dispatch through the actual encounter so guards and vulnerability still apply.
+	apply_hit({"damage": amount, "effect": "burn_tick", "visual_effect": "burn", "from_status": true})
+	if is_dying and run != null: run.variety.wildfire.burned_down(global_position, raw)
+	return is_dying
+
 func get_status_echo_kind(poison_tick: float) -> int:
-	return 2 if poison_tick > 0.0 else 0
+	return (1 if burn_stacks > 0 else 0) | (2 if poison_tick > 0.0 else 0)
 
 func get_status_echo_damage(poison_tick: float) -> float:
-	return poison_tick
+	var run := _burn_owner()
+	var amp: float = run.variety.wildfire.multiplier if run != null else 1.0
+	return poison_tick + burn_stacks * burn_dps * FIRE.TICK * amp
 
 func _guard_damage(amount: float) -> float:
 	return amount
@@ -399,6 +432,14 @@ func apply_hit(hit_data: Dictionary) -> void :
 	if damage_value > 0 and not hit_data.get("from_status", false):
 		AudioManager.play_enemy_hurt(hit_data.get("impact_sound", &"body"))
 	boss_current_health = max(0.0, boss_current_health - damage_value)
+	if boss_current_health > 0.0:
+		if hit_data.get("effect", "") == "burn": apply_burn(hit_data)
+		if not damage_is_final and not hit_data.get("from_status", false):
+			var run := _burn_owner()
+			if run != null:
+				var bottle: Node = run.molotov_controller
+				if bottle.level > 0 and randf() < bottle.get_on_hit_chance():
+					apply_burn({"burn_stacks": bottle.get_on_hit_stacks(), "burn_dps": bottle.get_burn_dps() * 0.65})
 	if reversal != null and damage_value > 0: reversal.body_hurt(self,damage_value)
 	if damage_value > 0 and (status_damage or critical):
 		_show_damage_number(damage_value, status_damage, critical, StringName(hit_data.get("visual_effect", hit_data.get("effect", ""))))
@@ -658,7 +699,7 @@ func _reset_control_guard() -> void:
 	clear_terrain_impulse()
 
 func _tick_environment_control(delta: float) -> bool:
-	if get_tree().paused: return true
+	if get_tree().paused or _tick_burn(delta): return true
 	var step := maxf(0,delta)
 	if is_control_immune():
 		control_immunity_left=maxf(0,control_immunity_left-step)

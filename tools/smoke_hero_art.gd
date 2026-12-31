@@ -115,9 +115,11 @@ func _run() -> void:
 			var crimson: bool = machine.COMBOS.CRIMSON_MEMBERS.all(func(id): return id in items)
 			var atlas: bool = machine.COMBOS.SUMMON_MEMBERS.all(func(id): return id in items)
 			var whips: bool = machine.COMBOS.WHIP_MEMBERS.all(func(id): return id in items)
-			check((bucket < 30) == (growth or arsenal or crimson or atlas or whips), "actual full set at the 30/70 boundary")
-			check(machine.WEAPONS.any(func(id): return id in items), "every opening can attack")
-			if growth or arsenal or crimson or atlas or whips: jackpots += 1
+			var wildfire: bool = machine.COMBOS.WILDFIRE_MEMBERS.all(func(id): return id in items)
+			var full_set := growth or arsenal or crimson or atlas or whips or wildfire
+			check((bucket < 30) == full_set, "actual full set at the 30/70 boundary")
+			check(items.any(machine.has_auto_attack), "every opening can attack automatically")
+			if full_set: jackpots += 1
 		check(jackpots == 30, "exactly 30 jackpot buckets")
 	var picker: Node = main.hero_picker
 	await _check_picker(main)
@@ -223,7 +225,7 @@ func _run() -> void:
 		poses._physics_process(0.2)
 		check(poses.current == &"idle", "no motion returns to idle")
 		actor.free()
-	if errors.is_empty(): print("HERO ART OK: four heroes, 30/70 roll boundary, three rerolls, final-only equipment, five live sets, rank zero weapons, retry, icons, directional actions, eight boss walk/idle skins")
+	if errors.is_empty(): print("HERO ART OK: four heroes, 30/70 roll boundary, three rerolls, final-only equipment, six live sets, rank zero weapons, retry, icons, directional actions, eight boss walk/idle skins")
 	else:
 		for error in errors: push_error(error)
 	quit(0 if errors.is_empty() else 1)

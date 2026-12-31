@@ -80,6 +80,7 @@ func _physics_process(delta: float) -> void :
 	if summon_grip != null or ghost_bound or is_control_immune():
 		if _tick_environment_control(delta): return
 	else:
+		if _tick_burn(delta): return
 		control_time = 0.0
 	left -= delta
 	if kind == "power":

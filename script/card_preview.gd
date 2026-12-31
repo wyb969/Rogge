@@ -117,7 +117,11 @@ static func build(game: Node, id: String) -> Dictionary:
 			_row(rows,"存活时间",drone.get_lifetime(rank) if rank > 0 else 0,drone.get_lifetime(next),"s")
 		"molotov_up":
 			var fire: Node = game.molotov_controller
-			_row(rows,"每层秒伤",fire.get_burn_dps(rank) if rank > 0 else 0,fire.get_burn_dps(next))
+			var scale: float = game.variety.wildfire.multiplier
+			var next_dps: float = fire.get_burn_dps(next)
+			if game.forge.enabled:
+				next_dps = game.forge.STATS.profile(game,id,next,game.forge.power_for(next),1.0).dps
+			_row(rows,"每层秒伤",fire.get_burn_dps() * scale if rank > 0 else 0,next_dps * scale)
 			_row(rows,"燃烧层数",fire.get_burn_stacks(rank) if rank > 0 else 0,fire.get_burn_stacks(next),"",false)
 			_row(rows,"投掷间隔",fire.get_throw_interval(rank) if rank > 0 else 0,fire.get_throw_interval(next),"s")
 			_row(rows,"爆炸半径",fire.get_explode_radius(rank) if rank > 0 else 0,fire.get_explode_radius(next))
@@ -239,21 +243,28 @@ static func build(game: Node, id: String) -> Dictionary:
 			_row(rows,"作用距离",before.range if rank else 0,after.range)
 			_row(rows,"作用半径",before.radius if rank else 0,after.radius)
 			hint = L10n.text("后续直接攻击碎冰，追加冰刃基础伤害的60%。")
-		"bomb", "banana_fan", "light_thorn", "draw_slash", "black_hole", "poison_trail", "lightning_ring", "wind_emblem", "echo_ember":
+		"echo_ember":
+			var after := VARIETY.echo_stats(next)
+			if game.forge.enabled:
+				after = game.forge.STATS.profile(game,id,next,game.forge.power_for(next),1.0)
+			_row(rows,"灼烧增伤",(game.variety.wildfire.multiplier - 1.0) * 100.0,after.bonus * 100.0,"%",false)
+			_row(rows,"燃烧层数",after.stacks if rank else 0,after.stacks,"",false)
+			_row(rows,"触发间隔",after.interval if rank else 0,after.interval,"s")
+		"bomb", "banana_fan", "light_thorn", "draw_slash", "black_hole", "poison_trail", "lightning_ring", "wind_emblem":
 			var source: Script = {"bomb":BOMB,"light_thorn":LIGHT_THORN,"draw_slash":DRAW_SLASH,"banana_fan":FAN,"black_hole":HOLE,"poison_trail":POISON,"lightning_ring":RING}.get(id,VARIETY)
-			var before: Dictionary = source.wind_stats(maxi(rank,1)) if id == "wind_emblem" else (source.echo_stats(maxi(rank,1)) if id == "echo_ember" else source.stats_for(maxi(rank,1)))
-			var after: Dictionary = source.wind_stats(next) if id == "wind_emblem" else (source.echo_stats(next) if id == "echo_ember" else source.stats_for(next))
-			if id == "light_thorn" and game.forge.enabled:
-				before = game.light_thorn._stats
+			var before: Dictionary = source.wind_stats(maxi(rank,1)) if id == "wind_emblem" else source.stats_for(maxi(rank,1))
+			var after: Dictionary = source.wind_stats(next) if id == "wind_emblem" else source.stats_for(next)
+			if id in ["light_thorn", "banana_fan"] and game.forge.enabled:
+				before = game.light_thorn._stats if id == "light_thorn" else game.banana_fan._stats
 				after = game.forge.STATS.profile(game, id, next, game.forge.power_for(next), 1.0)
 			if id == "draw_slash":
 				before = COMBOS.combat_stats(id,game.draw_slash._stats,game.equipment_panel.crimson_active)
 				after = COMBOS.combat_stats(id,after,crimson_after)
-			for key in ["damage","dps","radius","range","swing_time","interval","bolts","kills"]:
+			for key in ["damage","dps","radius","range","swing_time","interval","bolts"]:
 				if not after.has(key): continue
-				var label: String = {"damage":"基础伤害","dps":"每秒伤害","radius":"作用半径","range":"作用距离","swing_time":"挥击用时","interval":"触发间隔","bolts":"闪电目标","kills":"所需击杀"}[key]
-				_row(rows,label,float(before[key]) if rank > 0 else 0,float(after[key]),"s" if key in ["interval","swing_time"] else "",key not in ["bolts","kills"])
-			hint = {"draw_slash":L10n.text("拔剑一闪，斩中周身敌人。"),"light_thorn":L10n.text("鞭身触敌造成伤害，每次挥击对同一敌人生效一次。"),"bomb":L10n.text("爆炸击飞 · 最高5级"),"banana_fan":L10n.text("气流击退 · 最高5级\n已有灼烧/中毒追加一跳，不传播"),"black_hole":L10n.text("牵引聚怪 · 持续3秒 · 最高5级"),"poison_trail":L10n.text("移动留雾 · 持续4 秒\n最高5级减速25% · 重叠不叠伤"),"lightning_ring":L10n.text("同时击中不同目标"),"wind_emblem":L10n.text("冲刺结束释放风压"),"echo_ember":L10n.text("最后击杀处引爆回响")}[id]
+				var label: String = {"damage":"基础伤害","dps":"每秒伤害","radius":"作用半径","range":"作用距离","swing_time":"挥击用时","interval":"触发间隔","bolts":"闪电目标"}[key]
+				_row(rows,label,float(before[key]) if rank > 0 else 0,float(after[key]),"s" if key in ["interval","swing_time"] else "",key != "bolts")
+			hint = {"draw_slash":L10n.text("拔剑一闪，斩中周身敌人。"),"light_thorn":L10n.text("鞭身触敌造成伤害，每次挥击对同一敌人生效一次。"),"bomb":L10n.text("爆炸击飞 · 最高5级"),"banana_fan":L10n.text("灼烧和中毒各追加一跳，顺风最多点燃3名敌人。"),"black_hole":L10n.text("牵引聚怪 · 持续3秒 · 最高5级"),"poison_trail":L10n.text("移动留雾 · 持续4 秒\n最高5级减速25% · 重叠不叠伤"),"lightning_ring":L10n.text("同时击中不同目标"),"wind_emblem":L10n.text("冲刺结束释放风压")}[id]
 	var combo: String = COMBOS.hint_for(id)
 	if not combo.is_empty(): hint += ("\n" if not hint.is_empty() else "") + combo
 	var suffix := ("\n" + hint) if not hint.is_empty() else ""

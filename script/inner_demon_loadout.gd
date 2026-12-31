@@ -13,7 +13,7 @@ var _speed := 0.0
 var _pickup := 0.0
 var _growth_remainder := 0
 var _crit_progress := 0
-var _echo_progress := 0
+var _ignition_left := 0.0
 
 func _draw(ids: Array) -> Array:
 	# Dash counters work without weapons, so even the only gun is eligible.
@@ -38,7 +38,7 @@ func split(game: Node) -> void:
 	_pickup = game.player.pickup_range
 	_growth_remainder = game._growth_xp_tenths
 	_crit_progress = game.player.awakened_crits
-	_echo_progress = game.variety.echo_charge
+	_ignition_left = game.variety.wildfire.ignite_left
 	for id in _last:
 		stolen.append({"id":id,"level":gear.get_level(id)})
 	if game.forge.enabled:
@@ -73,7 +73,7 @@ func restore(game: Node) -> void:
 	game.player.pickup_range = _pickup
 	game.player.pick_shape.shape.radius = _pickup
 	game.player.awakened_crits = _crit_progress
-	game.variety.echo_charge = _echo_progress
+	game.variety.wildfire.ignite_left = _ignition_left
 	_refresh(game)
 	game._growth_xp_tenths = _growth_remainder
 	stolen = []

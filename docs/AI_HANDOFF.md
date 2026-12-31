@@ -1,5 +1,13 @@
 # ROGGE 开发交接
 
+## 20261231-101450 星火燎原
+
+基于 b2588f6ff6f5f7104b3ad3d3a5a74467bc81576e。Debug 首页「星火燎原」、原生 `-- --zh --practice-wildfire` 或 Web `?zh&practice=wildfire` 直接进入三级套装。正常局开局整套合计仍为 30%，六套各 5%。
+
+- 保留 echo_ember ID 和 A038 槽，替换回响充能为汽油罐。最近 310 范围单目标弱点火，首发 0.32s，随后间隔 2.4s，2 层，每层原始秒伤 3。灼烧一级 +50%，常规每级增加 15 个百分点，锻造按每点额外 power 增加 10 个百分点，上限 +200%。传播数据只存原始强度，增伤仅在伤害结算时乘一次。普通怪、首领、试炼和心魔各自走原有受伤接口。芭蕉扇保留原异常追伤，每道气流给原本燃烧的目标加一层，向下风最多三名新目标各传两层。
+- 仅周期灼烧致死入队。wildfire.gd 在自然传火后一次查询整个爆区，按格找实际覆盖的最强源，半径 78。每目标 0.1s 最多一次四层跳伤及两层灼烧，每物理步最多 48 个目标，直接击杀不再引爆。爆点与点火共用 8 个图集绘制槽，声音间隔至少 0.12s。burn_spread.gd 对层数和强度都饱和的对象提前停止检测。
+- Godot 4.7.2 无窗口 smoke_wildfire 421 项通过，192 名同批烧死，192 名存活者，另有远处强爆点，爆炸仅一次目标列表查询，四个物理步结算完毕。额外验证 80 个重叠爆点在增伤上限下只命中一次。smoke_molotov_spread、fan_status、fan_feedback、run_variety、mirror_gear、inner_loadout、debug_menu、active_cards、codex_menu、palette_cards、localization、combat_lighting、web_hitches 通过。中英 1661 条审计及像素字体检查通过。部分独立进程退出时仍打印资源占用，性能数据不等同于真机帧率。发布状态以 Actions 通道回执为准。
+
 ## 20261230-193605 横木贴地阴影与光照校正
 
 本地开发分支 `feature/ground-lighting-20261230` 基于 `f95895c9fe8c52e021b9a32332c490663a78640d`，保留四神兽图标。未改攻击判定、怪物属性、天气概率或 UI。未推送 GitHub 或发布 itch。

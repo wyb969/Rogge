@@ -60,7 +60,7 @@ const CARDS = {
 	},
 	"molotov_up": {
 		"summary": "投掷火瓶，在敌群中附加灼烧。",
-		"detail": "汽油瓶爆炸并施加灼烧，持续伤害按时间结算。升级提高灼烧强度、层数、爆炸范围并缩短投掷间隔；芭蕉扇可让已有灼烧追加一跳，不重复传播。"
+		"detail": "自动投掷汽油瓶，炸开后点燃周围敌人。其他攻击也有几率点火。灼烧最多叠10层，达到2层后有机会传给附近敌人。升级提高每层伤害、层数和爆炸范围，并缩短投掷间隔。"
 	},
 	"freeze_up": {
 		"summary": "命中有几率冰冻敌人，减缓威胁。",
@@ -91,8 +91,8 @@ const CARDS = {
 		"detail": "每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。"
 	},
 	"banana_fan": {
-		"summary": "吹退前方敌人，并追加一跳已有异常。",
-		"detail": "沿移动方向吹出伤害气流，击退扇形范围内敌人。升级扩大距离、提高伤害并缩短冷却。已有灼烧或中毒可追加一跳，同次吹风不重复触发，也不会递归传播。"
+		"summary": "吹退敌人，顺风传火。",
+		"detail": "沿移动方向吹退敌人，灼烧和中毒各追加一跳。燃烧中的目标再加1层灼烧。每道风最多点燃后方3名敌人，各加2层。同一阵风不会让新点燃的敌人继续传火。"
 	},
 	"black_hole": {
 		"summary": "周期生成黑洞，把敌人聚拢并持续伤害。",
@@ -111,8 +111,8 @@ const CARDS = {
 		"detail": "冲刺结束时向周围释放风压并造成伤害。升级强化风压表现对应的实际伤害和作用范围。适合用冲刺主动切入或脱离敌群。"
 	},
 	"echo_ember": {
-		"summary": "积累击杀，在最后击杀处引爆回响。",
-		"detail": "击杀为回响火种充能，达到阈值后在最后击杀的位置引爆。升级改善伤害、范围与所需击杀数，适合持续清理密集怪群。"
+		"summary": "自动点火，强化灼烧。",
+		"detail": "每2.4秒给最近的敌人附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。"
 	},
 	"silver_knife": {
 		"summary": "自动瞄准附近敌人，飞刀穿透目标。",
@@ -378,6 +378,14 @@ const EXTRA = [
 		"power": 3
 	},
 	{
+		"id": "combo_wildfire",
+		"category": 4,
+		"title": EQUIPMENT.COMBOS.WILDFIRE_TITLE,
+		"icon": "equipment:echo_ember",
+		"detail": "集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。",
+		"frames": 1
+	},
+	{
 		"id": "combo_five_whips",
 		"category": 4,
 		"title": EQUIPMENT.COMBOS.WHIP_TITLE,
@@ -493,9 +501,10 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 				return body + ("\n\n" + combo if not combo.is_empty() else "")
 			if entry.id == "dragon_amp" and PREVIEW.rank_for(game,entry.id) >= FORGE.AMP_MAX_LEVEL:
 				return body + "\n" + L10n.text("战曲间隔已缩至12秒。")
-			if entry.id in FORGE.SUMMONS.IDS and PREVIEW.rank_for(game,entry.id) >= cap:
+			var forge_cap: int = inventory.rank_cap(entry.id)
+			if forge_cap > 0 and PREVIEW.rank_for(game,entry.id) >= forge_cap:
 				return body + "\n" + L10n.text("已达到最高等级") + "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
-			if entry.id in FORGE.MELEE or entry.id == "dragon_amp" or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS:
+			if entry.id in FORGE.MELEE or entry.id == "dragon_amp" or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS or entry.id in EQUIPMENT.COMBOS.WILDFIRE_MEMBERS:
 				body += "\n\n" + L10n.text("当前构筑 · 下一次升级") + "\n" + str(PREVIEW.build(game,entry.id).desc)
 			else:
 				var combo := EQUIPMENT.COMBOS.hint_for(entry.id)
@@ -505,12 +514,12 @@ static func description(entry: Dictionary, game: Node = null) -> String:
 		body += "\n\n" + (L10n.text("最高等级：%d") % cap if cap>0 else L10n.text("可继续升级，具体数值随当前构筑变化。"))
 		if cap>0 and PREVIEW.rank_for(game,entry.id)>=cap:
 			body += "\n"+L10n.text("已达到最高等级")
-			if entry.id in FORGE.FISTS or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
+			if entry.id in FORGE.FISTS or entry.id in FORGE.SUMMONS.IDS or entry.id in EQUIPMENT.COMBOS.WHIP_MEMBERS or entry.id in EQUIPMENT.COMBOS.WILDFIRE_MEMBERS: body += "\n" + EQUIPMENT.COMBOS.hint_for(entry.id)
 		else: body += "\n\n"+L10n.text("当前构筑 · 下一次升级")+"\n"+str(PREVIEW.build(game,entry.id).desc)
 	return body
 
 static func quality_summary(id: String) -> String:
-	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") else summary(id)
+	var info := L10n.text(CARDS[id].detail) if EQUIPMENT.EQUIP_DEFS[id].has("tip") or id in EQUIPMENT.COMBOS.WILDFIRE_MEMBERS else summary(id)
 	if id == "critical_glasses": info = L10n.text("3级直接攻击必暴，之后提高暴击伤害。9级后增幅逐渐降低。持续伤害不暴击。")
 	if id == "drone_up": info += "\n" + L10n.text("4级两架，6级三架。每束激光命中朔只加1点破防值。")
 	if id == "ghost_dash": info += "\n" + L10n.text("穿过朔时留下的鬼印按近战结算，伤害翻倍。")
@@ -538,7 +547,7 @@ const DRAFT_LINES = {
 	"twin_fangs":"挥斩 %s伤",
 	"star_maul":"重砸 %s伤",
 	"cloud_pike":"突刺 %s伤",
-	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "回响 %s伤", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "禁锢 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
+	"big_light":"弹珠 %s伤","air_cannon":"气炮 %s伤","small_light":"缩光 %s伤","kamehameha":"气功 %s伤","kienzan":"气盘 %s伤","solar_flare":"闪光 %s伤","portal_gun":"传送 %s伤", "errand_box":"助手 %s伤", "micro_cell":"电弧 %s伤", "axe_up": "穿透 %s伤", "circle_up": "环绕 %s伤", "gun_up": "射击≥%s伤", "pickup_up": "拾取 %s", "speed_up": "移速 %s", "drone_up": "激光 %s伤", "molotov_up": "灼烧 %s/秒", "freeze_up": "冰冻 %s%%", "regen_up": "回复 %s生命", "lifesteal_up": "吸血 %s%%", "shield_up": "击杀+%s盾", "monster_necklace": "拾取回%s血", "lightning_ring": "雷击 %s伤", "critical_glasses": "暴击 %s%%", "banana_fan": "击退 %s伤", "black_hole": "聚怪 %s/秒", "poison_trail": "中毒 %s/秒", "bomb": "爆炸 %s伤", "wind_emblem": "风压 %s伤", "echo_ember": "灼烧 +%s%%", "silver_knife": "飞刀 %s伤", "cross_blade": "回旋 %s伤", "holy_water": "净化 %s/秒", "thorn_whip": "禁锢 %s伤", "ice_wave": "冰刃 %s伤", "draw_slash": "拔刀 %s伤", "blood_vortex": "血涡 %s伤", "ghost_dash": "鬼印 %s伤", "light_thorn": "鞭击 %s伤", "rune_bolt": "反弹 %s伤", "pulse_aura": "脉冲 %s伤"}
 
 static func draft_line(id: String, rows: Array) -> String:
 	if rows.is_empty(): return ""

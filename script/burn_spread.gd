@@ -20,6 +20,7 @@ var _buckets: Array[Array] = []
 var _cells: = {}
 var _overflow: Array[int] = []
 var _used: = 0
+var _max_potency := 0.0
 var batches: = 0
 var examined: = 0
 var distance_checks: = 0
@@ -63,10 +64,10 @@ func flush() -> void :
 	_clear_index()
 	var origin: = Vector2(_requests[0].x, _requests[0].y)
 	var bounds: = Rect2(origin, Vector2.ZERO)
-	var max_potency: = 0.0
+	_max_potency = 0.0
 	for i in _count:
 		bounds = bounds.expand(Vector2(_requests[i].x, _requests[i].y))
-		max_potency = maxf(max_potency, _potencies[i])
+		_max_potency = maxf(_max_potency, _potencies[i])
 	CombatTargets.fill_in_bounds(bounds.grow(RADIUS + 0.001), game, _targets)
 	examined += CombatTargets._entries.size()
 	_stacks.resize(_targets.size())
@@ -83,9 +84,9 @@ func flush() -> void :
 		if not actor.has_method("apply_burn"): continue
 		_positions[i] = actor.global_position
 		_ids[i] = actor.get_instance_id()
-		_capacity[i] = maxi(0, actor.MAX_BURN_STACKS - actor.burn_stacks) if actor is ENEMY else MAX_REQUESTS
+		_capacity[i] = maxi(0, ENEMY.MAX_BURN_STACKS - actor.burn_stacks) if actor is ENEMY or "boss_current_health" in actor and "burn_stacks" in actor else MAX_REQUESTS
 		_dps[i] = actor.burn_dps if "burn_dps" in actor else 0.0
-		if _capacity[i] == 0 and _dps[i] >= max_potency: continue
+		if _capacity[i] == 0 and _dps[i] >= _max_potency: continue
 		var cell: = Vector2i((actor.global_position / CELL).floor())
 		if not _cells.has(cell):
 			if _used == MAX_BUCKETS:
@@ -118,8 +119,10 @@ func flush() -> void :
 	set_physics_process(false)
 
 func _accumulate_bucket(bucket: Array, at: Vector2, source: int, potency: float) -> void :
-	for index in bucket:
-
+	# Retire saturated receivers in O(1). They cannot gain either more
+	# stacks or more raw potency from any remaining request in this batch.
+	for i in range(bucket.size() - 1, -1, -1):
+		var index: int = bucket[i]
 		if _stacks[index] >= _capacity[index] and _dps[index] >= potency: continue
 		if _ids[index] == source: continue
 		distance_checks += 1
@@ -127,3 +130,6 @@ func _accumulate_bucket(bucket: Array, at: Vector2, source: int, potency: float)
 		_stacks[index] = mini(_capacity[index], _stacks[index] + 1)
 		_dps[index] = maxf(_dps[index], potency)
 		_dirty[index] = 1
+		if _stacks[index] == _capacity[index] and _dps[index] >= _max_potency:
+			bucket[i] = bucket.back()
+			bucket.pop_back()

@@ -139,6 +139,7 @@ func _ready() -> void :
 			"--practice-blood-vortex": await _launch_run(&"blood_vortex")
 			"--practice-mines": await _launch_run(&"minefield")
 			"--practice-spikes": await _launch_run(&"ice_scene")
+			"--practice-wildfire": await _launch_run(&"wildfire")
 			"--practice-five-whips": await _launch_run(&"five_whips")
 			"--practice-grid": await _launch_run(&"electric_grid")
 			"--practice-jade": await _launch_run(&"jade")
@@ -540,6 +541,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_draw_slash_debug()
 		&"ice_wave":
 			game.prepare_ice_wave_debug()
+		&"wildfire":
+			game.prepare_wildfire_debug()
 		&"five_whips":
 			game.prepare_five_whips_debug()
 		&"light_thorn":

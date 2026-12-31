@@ -75,11 +75,15 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 		stats = controller.stats_for(mini(count,12))
 		first = controller.stats_for(1)
 		second = controller.stats_for(2)
-	elif id == "wind_emblem" or id == "echo_ember":
-		var query := Callable(g.variety, "wind_stats" if id == "wind_emblem" else "echo_stats")
-		stats = query.call(count)
-		first = query.call(1)
-		second = query.call(2)
+	elif id == "echo_ember":
+		stats = g.variety.echo_stats(count)
+		# Forge milestones add two power steps. Preserve rank 9 awakening.
+		stats.bonus = minf(g.variety.WILDFIRE.MAX_BONUS, weighted(0.50, 0.10, power, peak))
+		return stats
+	elif id == "wind_emblem":
+		stats = g.variety.wind_stats(count)
+		first = g.variety.wind_stats(1)
+		second = g.variety.wind_stats(2)
 	if not stats.is_empty():
 		var key := "dps" if stats.has("dps") else "damage"
 		stats[key] = weighted(first[key], second[key] - first[key], power, peak)
@@ -216,9 +220,12 @@ static func apply(g: Node, id: String, old_count: int, count: int, old_power: fl
 		"wind_emblem", "echo_ember":
 			g.variety.set_forged_stats(id, count, data)
 
-static func describe(g: Node, id: String, count: int, power: float, peak := -1.0, crimson := false) -> String:
+static func describe(g: Node, id: String, count: int, power: float, peak := -1.0, crimson := false, tank_kept := true) -> String:
 	if count <= 0: return "—"
 	var data := preload("res://script/equipment_combos.gd").combat_stats(id,profile(g,id,count,power,peak),crimson)
+	if id == "echo_ember":
+		return L10n.text("灼烧 +%s%%") % CardNumbers.number(data.bonus * 100)
+	if id == "molotov_up" and tank_kept: data.dps *= g.variety.wildfire.multiplier
 	if id == "dragon_amp":
 		return L10n.text("近战 +%s%%") % CardNumbers.number(data.bonus * 100) + " · %ss" % CardNumbers.number(data.interval)
 	if id == "summon_bastion":

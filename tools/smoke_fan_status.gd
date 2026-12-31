@@ -73,8 +73,8 @@ func _run() -> void:
 	_expect(fan.hits == 21 and fan.status_echoes == 20, "twenty overlapping burning/poisoned targets each produce exactly one combined status hit")
 	for actor in crowd:
 		_expect(is_equal_approx(actor.health, 977.6), "each crowd target receives 12 wind + 5.4 burn + 5 poison, without neighbor multiplication")
-		_expect(actor.burn_stacks == 3 and actor.burn_tick == 0.17 and is_equal_approx(game.poison_trail._exposed[actor.get_instance_id()].dose, 0.31), "extra ticks preserve stacks and both natural damage clocks")
-	_expect(cold.health == 988 and cold.burn_stacks == 0 and behind.health == 1000 and game.burn_spread._count == 0, "extra ticks neither ignite clean targets nor enqueue a spread/explosion")
+		_expect(actor.burn_stacks == 4 and actor.burn_tick == 0.17 and is_equal_approx(game.poison_trail._exposed[actor.get_instance_id()].dose, 0.31), "each burning body gains one layer without changing either natural clock")
+	_expect(cold.health == 988 and cold.burn_stacks == 0 and behind.health == 1000 and game.burn_spread._count == 0, "upwind targets stay clean and fan echoes do not enqueue a natural spread")
 	_expect(randi() == expected_random, "status replay consumes no global proc/spread randomness")
 	for _i in 8: fan._scan_gust()
 	_expect(fan.status_echoes == 20 and is_equal_approx(crowd[0].health, 977.6), "repeated range scans cannot hit the center enemy again")
@@ -89,7 +89,7 @@ func _run() -> void:
 	game.player.player_health = 300
 	game.molotov_controller.level = 8
 	var amount: float = target.get_status_echo_damage(5.0)
-	_expect(is_equal_approx(amount, 8.925), "replay retains burn mitigation and frozen poison damage without the melee bonus")
+	_expect(is_equal_approx(amount, 10.275), "replay retains four-layer burn mitigation and frozen poison damage without the melee bonus")
 	var hp: float = target.health
 	var crit_state: int = game.player._critical_rng.state
 	BUDGET._frame = -1
@@ -97,8 +97,8 @@ func _run() -> void:
 	BUDGET._stamp = Time.get_ticks_msec()
 	target.apply_hit({"damage": amount, "effect": "fan_status_bonus", "from_status": true, "damage_is_final": true})
 	var popup: Node = game.effect_container.get_children().back()
-	_expect(is_equal_approx(hp - target.health, 8.925) and game.player.player_health == 300 and game.player._critical_rng.state == crit_state, "combined replay does not double-mitigate, crit or lifesteal")
-	_expect(popup._status and not popup._critical and target.burn_stacks == 3 and target.freeze_time == 1.0, "replay is one status popup and cannot reapply burn/freeze")
+	_expect(is_equal_approx(hp - target.health, 10.275) and game.player.player_health == 300 and game.player._critical_rng.state == crit_state, "combined replay does not double-mitigate, crit or lifesteal")
+	_expect(popup._status and not popup._critical and target.burn_stacks == 4 and target.freeze_time == 1.0, "replay is one status popup and cannot reapply burn/freeze")
 	game.player.melee_multiplier = 1.0
 	game.player.reset_critical_glasses()
 	game.player.lifesteal_level = 0
@@ -111,11 +111,43 @@ func _run() -> void:
 			seed(value)
 			break
 	target._update_statuses(0.29)
-	_expect(target.burn_stacks == 2 and game.burn_spread._count == 1, "the original timed burn still consumes a layer and can spread normally")
+	_expect(target.burn_stacks == 3 and game.burn_spread._count == 1, "the original timed burn still consumes a layer and can spread normally")
 	game.variety.clear_combat_effects()
 	game.clear_enemies()
 	await process_frame
 	game.player.global_position = Vector2.ZERO
+	for heading in [Vector2.RIGHT, Vector2.LEFT, Vector2(-1, -1).normalized()]:
+		game.player.last_move_direction = heading
+		game.variety.wildfire.equip(0.5)
+		var rear: Array[Node] = []
+		# Add receivers first to make sure registry order doesn't chain fire.
+		for i in 12:
+			rear.append(_enemy(heading * (65.0 + 6.0 * i)))
+		var upstream := _enemy(heading * 25.0)
+		var off_axis := _enemy(heading * 67.0 + heading.orthogonal() * 39.0)
+		var source := _enemy(heading * 48.0)
+		var second := _enemy(heading * 52.0)
+		source.apply_burn({"burn_stacks": 2, "burn_dps": 4.5})
+		second.apply_burn({"burn_stacks": 10, "burn_dps": 3.5})
+		var query_start: int = root.get_node("CombatTargets").queries
+		_expect(fan.cast(), "downwind spark test launches a travelling gust")
+		var scans := 1 if heading == Vector2.RIGHT else 11
+		for _i in scans: fan._physics_process(0.53 / scans)
+		_expect(root.get_node("CombatTargets").queries - query_start <= scans + 1, "sparks reuse the gust scan without any extra crowd queries")
+		_expect(source.burn_stacks == 3 and second.burn_stacks == 10, "existing flames gain one stack up to the ordinary cap")
+		_expect(upstream.burn_stacks == 0 and off_axis.burn_stacks == 0, "fire does not travel against or across the wind")
+		for i in rear.size():
+			_expect(rear[i].burn_stacks == (2 if i < 3 else 0) and rear[i].health == 988.0, "only the nearest three downwind bodies receive fire and no recursive echo")
+			if i < 3:
+				_expect(rear[i].burn_dps == 4.5 and is_equal_approx(rear[i].get_status_echo_damage(0.0), 2.0 * 4.5 * 0.45 * 1.5), "sparks carry raw DPS and apply the can bonus only once at damage time")
+		for _i in 4: fan._scan_gust()
+		_expect(fan._sparks_sent == 3 and rear[0].burn_stacks == 2 and game.burn_spread._count == 0, "all contacts share a single three-spark budget across repeated scans")
+		game.variety.wildfire.reset()
+		game.variety.clear_combat_effects()
+		_expect(fan._sparks_sent == 0 and fan._fire_targets.is_empty() and fan._fire_power == 0.0, "transition clears sparks and the wind's stored fire source")
+		game.clear_enemies()
+		await process_frame
+	game.player.last_move_direction = Vector2.RIGHT
 	var fresh: Node = _enemy(Vector2(95, 0))
 	game.molotov_controller.level = 8
 	for value in 100:
@@ -173,6 +205,11 @@ func _run() -> void:
 	fan.cast()
 	fan._physics_process(0.52)
 	_expect(boss.boss_current_health == hp - 33, "Boss poison gets one extra tick alongside rank-five wind damage")
+	boss.apply_burn({"burn_stacks":2, "burn_dps":4.0})
+	hp = boss.boss_current_health
+	fan.cast()
+	fan._physics_process(0.52)
+	_expect(is_equal_approx(hp - boss.boss_current_health, 33.0 + 2.0 * 4.0 * 0.45) and boss.burn_stacks == 3, "boss gains a layer after a single pre-hit burn and poison replay")
 	game.variety.clear_combat_effects()
 	game.clear_enemies()
 	await process_frame
@@ -206,8 +243,35 @@ func _run() -> void:
 	main.show_main_menu()
 	await main._launch_run(&"")
 	_expect(main.game.banana_fan.level == 0 and main.game.poison_trail.level == 0, "normal runs do not inherit the status test")
+	var trial: Node = main.game.trials
+	var hero: Node = main.game.player
+	trial.begin("demon")
+	var original: Array[Dictionary] = trial.demon_loadout.stolen
+	var stolen: Array[Dictionary] = [{"id":"banana_fan", "level":1}]
+	trial.demon_loadout.stolen = stolen
+	trial.start_attempt()
+	trial.demon_loadout.stolen = original
+	boss = trial.enemy
+	boss.set_physics_process(false)
+	boss.global_position = hero.global_position - Vector2.RIGHT * 64
+	var rig: Node = boss.arsenal
+	rig.player.sync()
+	rig.target.apply_burn({"burn_stacks":2, "burn_dps":3.5})
+	hero.hurt_lock = 0.2
+	_expect(rig.banana_fan.cast(), "a mirror gust starts during grace")
+	rig.banana_fan._physics_process(0.52)
+	hero.hurt_lock = 0.0
+	rig.banana_fan._scan_gust()
+	_expect(rig.target.burn_stacks == 2 and rig.banana_fan.status_echoes == 0, "rejected mirror contact cannot boost fire even after grace ends")
+	_expect(rig.banana_fan.cast(), "a new mirror gust can hit after grace")
+	rig.banana_fan._physics_process(0.52)
+	_expect(rig.target.burn_stacks == 3 and rig.banana_fan.status_echoes == 1 and rig.banana_fan._sparks_sent == 0, "accepted mirror contact feeds only the player's existing fire once")
+	trial.reset()
 	main.show_main_menu()
-	if failures.is_empty(): print("FAN STATUS OK: exact crowd deduplication, snapshot-only burn/poison replay, unchanged clocks/natural spread, one popup, no recursive procs/crit/lifesteal, rewards, five real cooldowns, Boss and Debug lifecycle")
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for _i in 8: await process_frame
+	if failures.is_empty(): print("FAN STATUS OK: one boost per burning body, three downwind sparks per gust, mirror grace, snapshot-only burn/poison replay, unchanged clocks/natural spread, one popup, no recursive procs/crit/lifesteal, rewards, five real cooldowns, Boss and Debug lifecycle")
 	else:
 		for failure in failures: push_error(failure)
 	quit(0 if failures.is_empty() else 1)

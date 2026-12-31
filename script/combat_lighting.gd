@@ -324,7 +324,7 @@ func _draw_rings(canvas: Node2D) -> void :
 	rings_last = 0
 	for pulse in game.variety._pulses:
 		if pulse.left <= 0 or not _bounds.has_point(_canvas * pulse.at): continue
-		_ring_glow(canvas, pulse.at, pulse.radius, CYAN if pulse.wind else GOLD, pulse.left / 0.32)
+		_ring_glow(canvas, pulse.at, pulse.radius, CYAN, pulse.left / 0.32)
 		rings_last += 1
 		if rings_last == MAX_RINGS: return
 	for ring in game.combat_feedback.rings:

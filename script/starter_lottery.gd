@@ -4,7 +4,7 @@ signal loadout_claimed(loadout: Dictionary)
 
 const MAX_REROLLS := 3
 const JACKPOT_CHANCE := 30.0
-const JACKPOTS := ["growth", "arsenal", "crimson", "five_whips", "sky_atlas"]
+const JACKPOTS := ["growth", "arsenal", "crimson", "wildfire", "five_whips", "sky_atlas"]
 const EQUIPMENT := preload("res://script/equipment_panel.gd").EQUIP_DEFS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const FOIL := preload("res://shaders/starter_foil.gdshader")
@@ -30,7 +30,7 @@ static func draw_loadout(perk: String, percentile := -1.0) -> Dictionary:
 	return _make_loadout(perk, group)
 
 static func has_auto_attack(id: String) -> bool:
-	return (id in WEAPONS and id != "ghost_dash") or id in ["molotov_up", "black_hole", "poison_trail"]
+	return (id in WEAPONS and id != "ghost_dash") or id in ["molotov_up", "echo_ember", "black_hole", "poison_trail"]
 
 static func _make_loadout(perk: String, group: String) -> Dictionary:
 	var cards: Array[String] = []
@@ -127,7 +127,7 @@ func _reveal() -> void:
 	if not _set_id.is_empty():
 		foil.set_shader_parameter("crimson", _set_id == "crimson")
 		foil.set_shader_parameter("dimension", _set_id == "dimension")
-		foil.set_shader_parameter("toon", _set_id in ["dragon", "pocket", "sky_atlas", "five_whips"])
+		foil.set_shader_parameter("toon", _set_id in ["dragon", "pocket", "sky_atlas", "five_whips", "wildfire"])
 		foil.set_shader_parameter("toon_tint", COMBOS.color_for(_set_id))
 		_panel.material = foil
 	_reroll.show()

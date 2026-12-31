@@ -1,5 +1,11 @@
 extends RefCounted
 
+const WILDFIRE_MEMBERS: Array[String] = ["molotov_up", "echo_ember", "banana_fan"]
+const WILDFIRE_COLOR := GamePalette.ENEMY_ORANGE
+const WILDFIRE_TITLE := "星火燎原"
+const WILDFIRE_HINT := "星火燎原 · 汽油瓶、汽油罐、芭蕉扇。灼烧致死时引爆，给周围敌人附加2层灼烧。"
+const TANK_MAX_LEVEL := 11
+const TANK_FORGE_MAX_LEVEL := 10
 const WHIP_MEMBERS: Array[String] = ["light_thorn", "thorn_whip", "lightning_whip"]
 const WHIP_COLOR := Color("#65e6ff")
 const WHIP_TITLE := "松果弹抖五连鞭"
@@ -54,7 +60,8 @@ static func owned_count(panel: Node, members: Array[String]) -> int:
 const SETS := {
 	"dragon": DRAGON_MEMBERS, "pocket": POCKET_MEMBERS, "dimension": DIMENSION_MEMBERS,
 	"crimson": CRIMSON_MEMBERS, "growth": GROWTH_MEMBERS, "arsenal": ARSENAL_MEMBERS,
-	"fists": FIST_MEMBERS, "sky_atlas": SUMMON_MEMBERS, "five_whips": WHIP_MEMBERS
+	"fists": FIST_MEMBERS, "sky_atlas": SUMMON_MEMBERS, "five_whips": WHIP_MEMBERS,
+	"wildfire": WILDFIRE_MEMBERS
 }
 const PAIRS := {
 	"prism": {
@@ -90,6 +97,7 @@ static func completes_set(panel: Node, added: String) -> String:
 
 static func color_for(group: String) -> Color:
 	if PAIRS.has(group): return PAIRS[group].color
+	if group == "wildfire": return WILDFIRE_COLOR
 	if group == "five_whips": return WHIP_COLOR
 	if group == "sky_atlas": return SUMMON_COLOR
 	if group == "fists": return GamePalette.SKILL_THUNDER
@@ -103,6 +111,7 @@ static func hint_for(id: String) -> String:
 	var group := group_for(id)
 	if PAIRS.has(group): return L10n.text(PAIRS[group].hint)
 	match group:
+		"wildfire": return L10n.text(WILDFIRE_HINT)
 		"five_whips": return L10n.text(WHIP_HINT)
 		"sky_atlas": return L10n.text(SUMMON_HINT)
 		"fists": return L10n.text(FIST_HINT)

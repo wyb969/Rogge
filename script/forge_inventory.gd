@@ -5,7 +5,7 @@ const STYLE := preload("res://script/card_quality_style.gd")
 const COLORS = STYLE.COLORS
 const COMBOS := preload("res://script/equipment_combos.gd")
 const STARTER := preload("res://script/starter_lottery.gd")
-const OTHER_ATTACKS := ["molotov_up", "black_hole", "poison_trail", "banana_fan", "wind_emblem"]
+const OTHER_ATTACKS := ["molotov_up", "echo_ember", "black_hole", "poison_trail", "banana_fan", "wind_emblem"]
 const PRACTICE_GOLD := 600
 const PRACTICE_CARDS := ["pickup_up","speed_up","gun_up","regen_up","axe_up","shield_up"]
 const PROFILE := "user://rogge_forge.cfg"
@@ -94,10 +94,16 @@ func _apply(id: String, old: Dictionary) -> void:
 	game.equipment_panel.set_card_count(id,now.n)
 	STATS.apply(game,id,old.n,now.n,old.power,now.power,now.peak)
 
+static func rank_cap(id: String) -> int:
+	if id == "echo_ember": return COMBOS.TANK_FORGE_MAX_LEVEL
+	if id in COMBOS.SUMMON_MEMBERS: return STATS.SUMMONS.MAX_RANK
+	return 0
+
 func add_card(id: String, _tier := -1) -> int:
 	if not enabled or not game.equipment_panel.EQUIP_DEFS.has(id): return -1
 	var old := _summary(id,cards)
-	if id in COMBOS.SUMMON_MEMBERS and old.n >= STATS.SUMMONS.MAX_RANK: return -1
+	var cap := rank_cap(id)
+	if cap > 0 and old.n >= cap: return -1
 	var entry: Dictionary = {}
 	for card in cards:
 		if card.id == id:
@@ -122,7 +128,8 @@ func refill_practice() -> void:
 
 func card_preview(id: String, _tier := -1, compact := false) -> String:
 	var level: int = _summary(id,cards).n
-	if id in COMBOS.SUMMON_MEMBERS and level >= STATS.SUMMONS.MAX_RANK: return L10n.text("已达到最高等级")
+	var cap := rank_cap(id)
+	if cap > 0 and level >= cap: return L10n.text("已达到最高等级")
 	var after := STATS.describe(game,id,level+1,power_for(level+1),1,COMBOS.completes_crimson(game.equipment_panel,id))
 	return ("+%d → +%d\n%s" if compact else "Lv.%d → Lv.%d   %s") % [level,level+1,after]
 
@@ -168,15 +175,16 @@ func preview(uid: int, subs: Array) -> Dictionary:
 	var has_attack := kept.any(func(c): return c.id in STARTER.WEAPONS or c.id in OTHER_ATTACKS)
 	var total: int = main.level + inherited
 	out.levels = {"up":total+1, "stay":total, "down":maxi(1,total-1)}
-	if main.id in COMBOS.SUMMON_MEMBERS:
-		if main.level >= STATS.SUMMONS.MAX_RANK:
+	var cap := rank_cap(main.id)
+	if cap > 0:
+		if main.level >= cap:
 			out.reason = L10n.text("已达到最高等级")
 			return out
-		if total > STATS.SUMMONS.MAX_RANK:
-			out.reason = L10n.text("召唤卡最多12级，请减少副卡等级。")
+		if total > cap:
+			out.reason = L10n.text("汽油罐最多%d级，请减少副卡等级。") % cap if main.id == "echo_ember" else L10n.text("召唤卡最多12级，请减少副卡等级。")
 			return out
 		# A bonus level at the cap is equivalent to full inheritance.
-		out.levels.up = mini(out.levels.up, STATS.SUMMONS.MAX_RANK)
+		out.levels.up = mini(out.levels.up, cap)
 	var price_factor: float = [1.5,1.0,0.65][subs.size()]
 	out.cost = maxi(1,roundi(_standard_cost * price_factor))
 	var gain := 1.0 - 1.0 / (1.0 + 0.12*(furnace_level-1))
@@ -188,6 +196,7 @@ func preview(uid: int, subs: Array) -> Dictionary:
 	var awakens := false
 	var crimson_before: bool = game.equipment_panel.crimson_active
 	var crimson_after := _set_active(kept,COMBOS.CRIMSON_MEMBERS)
+	var tank_kept := kept.any(func(card): return card.id == "echo_ember")
 	if game.equipment_panel.dragon_active and not _set_active(kept,COMBOS.DRAGON_MEMBERS):
 		out.warnings.append(L10n.text("龟仙流反击将失效"))
 	if game.equipment_panel.pocket_active and not _set_active(kept,COMBOS.POCKET_MEMBERS):
@@ -198,6 +207,8 @@ func preview(uid: int, subs: Array) -> Dictionary:
 		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.SUMMON_TITLE))
 	if _set_active(cards, COMBOS.WHIP_MEMBERS) and not _set_active(kept, COMBOS.WHIP_MEMBERS):
 		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.WHIP_TITLE))
+	if _set_active(cards, COMBOS.WILDFIRE_MEMBERS) and not _set_active(kept, COMBOS.WILDFIRE_MEMBERS):
+		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.WILDFIRE_TITLE))
 	if _set_active(cards,COMBOS.FIST_MEMBERS) and not _set_active(kept,COMBOS.FIST_MEMBERS):
 		out.warnings.append(L10n.text("%s 将失效") % L10n.text(COMBOS.FIST_TITLE))
 	if main.id == "dragon_amp" and main.level >= STATS.AMP_MAX_LEVEL:
@@ -216,7 +227,7 @@ func preview(uid: int, subs: Array) -> Dictionary:
 			for outcome in ["up","stay","down"]:
 				if out[outcome] <= 0: continue
 				var level: int = out.levels[outcome]
-				var after := STATS.describe(game,id,level,power_for(level),1,crimson_after)
+				var after := STATS.describe(game,id,level,power_for(level),1,crimson_after,tank_kept)
 				lines.append("%s  Lv.%d  %s" % [outcome_label(outcome, inherited > 0),level,after])
 				if id != "dragon_amp" and before.n < 9 and level >= 9: awakens = true
 		elif net.n == 0:

@@ -84,6 +84,7 @@ func _run() -> void:
 	var page: Control = main.debug_page
 	_expect(page.visible and not main.menu_page.visible and paused, "Debug opens a separate paused page")
 	_expect(page.entries.size() == page.RECENT_ORDER.size(), "every recent test has an entry")
+	_expect(page.entries[0].name == &"DebugWildfireButton", "Wildfire practice leads the debug list")
 	var leading: Array = page.entries.slice(0, 4).map(func(button): return button.name)
 	_expect(&"DebugFiveWhipsButton" in leading, "five whips practice is on page one")
 	_expect(&"DebugDrawSlashButton" in leading, "sword practice is on page one")

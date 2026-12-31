@@ -82,7 +82,7 @@ func open_lottery(pool: Array, equipment: Control, forged_run := false, practice
 	_set_id = ""
 	if bonus_levels == 3:
 		var ids := outcomes.map(func(card): return card.id)
-		for group in ["growth", "arsenal", "sky_atlas", "five_whips"]:
+		for group in ["growth", "arsenal", "sky_atlas", "five_whips", "wildfire"]:
 			if GROUPS.members_for(group).all(func(id): return id in ids):
 				_set_id = group
 				break
@@ -152,6 +152,7 @@ func refresh_language() -> void:
 	if not revealed: return
 	var names := {"growth": "生机套装！", "arsenal": "军械套装！", "sky_atlas": GROUPS.SUMMON_TITLE,
 		"five_whips": GROUPS.WHIP_TITLE,
+		"wildfire": GROUPS.WILDFIRE_TITLE,
 		"crimson": GROUPS.CRIMSON_TITLE, "dragon": GROUPS.DRAGON_TITLE,
 		"pocket": GROUPS.POCKET_TITLE, "dimension": GROUPS.DIMENSION_TITLE}
 	_title.text = L10n.text(names[_set_id]) if names.has(_set_id) else ""

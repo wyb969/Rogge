@@ -56,7 +56,7 @@ func check_starter() -> void:
 			for id in loadout.cards:
 				check(id in active, "retired starter card " + id)
 				seen[id] = true
-		check(groups == {"":280, "growth":24, "arsenal":24, "crimson":24, "five_whips":24, "sky_atlas":24}, "70% mixed and 6% per active set for " + perk)
+		check(groups == {"":280, "growth":20, "arsenal":20, "crimson":20, "wildfire":20, "five_whips":20, "sky_atlas":20}, "70% mixed and 5% per active set for " + perk)
 	check(seen == active, "all live starter cards reachable")
 	var starter := STARTER.new()
 	root.add_child(starter)
@@ -66,6 +66,11 @@ func check_starter() -> void:
 	check(starter.loadout.group == "five_whips" and starter.loadout.cards == ["light_thorn", "thorn_whip", "lightning_whip"], "whip set on three reels")
 	check(starter._title.text == L10n.text(STARTER.COMBOS.WHIP_TITLE), "whip set title")
 	check(starter.foil.get_shader_parameter("toon_tint") == STARTER.COMBOS.WHIP_COLOR, "whip set foil")
+	starter.open_for(HEROES.START_CARDS[0], 15)
+	check_spin(starter)
+	check(starter.loadout.group == "wildfire" and starter.loadout.cards == ["molotov_up", "echo_ember", "banana_fan"], "Wildfire on three reels")
+	check(starter._title.text == L10n.text(STARTER.COMBOS.WILDFIRE_TITLE), "Wildfire title")
+	check(starter.foil.get_shader_parameter("toon_tint") == STARTER.COMBOS.WILDFIRE_COLOR, "Wildfire foil")
 	starter.open_for(HEROES.START_CARDS[0])
 	check_spin(starter)
 	for i in starter.MAX_REROLLS:
@@ -138,6 +143,15 @@ func check_draft(game: Node, forged: bool) -> void:
 		chest.open_lottery(members, panel, false, 99)
 		check_spin(chest)
 		check(chest._set_id == "five_whips" and chest._title.text == L10n.text(STARTER.COMBOS.WHIP_TITLE), "three whip prizes reveal the set")
+		var fire_pool: Array = []
+		for card in eligible:
+			if card.id in STARTER.COMBOS.WILDFIRE_MEMBERS:
+				var last: Dictionary = card.duplicate()
+				last.max_level = panel.get_level(card.id) + 1
+				fire_pool.append(last)
+		chest.open_lottery(fire_pool, panel, false, 99)
+		check_spin(chest)
+		check(chest._set_id == "wildfire" and chest._title.text == L10n.text(STARTER.COMBOS.WILDFIRE_TITLE), "three fire prizes reveal the set")
 		panel.reset_equipment(false)
 	chest.queue_free()
 	paused = false
@@ -170,5 +184,5 @@ func _run() -> void:
 		await process_frame
 	for issue in failures: push_error(issue)
 	if failures.is_empty():
-		print("ACTIVE CARDS OK: %d active, %d starts, %d drafts, 129 chests, rerolls, forge and codex" % [active.size(), 400 * HEROES.START_CARDS.size(), DRAWS * 2])
+		print("ACTIVE CARDS OK: %d active, %d starts, %d drafts, 130 chests, rerolls, forge and codex" % [active.size(), 400 * HEROES.START_CARDS.size(), DRAWS * 2])
 	quit(0 if failures.is_empty() else 1)

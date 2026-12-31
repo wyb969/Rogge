@@ -100,6 +100,7 @@ func setup(data: Dictionary):
 			if group == "fists": title = COMBOS.FIST_TITLE
 			if group == "sky_atlas": title = COMBOS.SUMMON_TITLE
 			if group == "five_whips": title = COMBOS.WHIP_TITLE
+			if group == "wildfire": title = COMBOS.WILDFIRE_TITLE
 			combo_label.text = "+ " + L10n.text(title)
 	rarity_label.visible = tier >= 0
 	if tier >= 0:

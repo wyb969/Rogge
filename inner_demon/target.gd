@@ -138,10 +138,12 @@ func _physics_process(delta: float) -> void:
 			# Start each interval from the actual impact, just as enemy_shell
 			# does. Carrying the remainder can land inside the last hurt lock.
 			burn_tick = 0.0
-			if vulnerable(): victim.receive_attack(burn_stacks * burn_dps * BURN_INTERVAL, host.boss)
+			if vulnerable(): victim.receive_attack(burn_stacks * burn_dps * BURN_INTERVAL * host.variety.wildfire.multiplier, host.boss)
 			if _closed: return # A lethal tick ends the trial synchronously.
 			burn_stacks -= 1
-			if burn_stacks == 0: _update_tint()
+			if burn_stacks == 0:
+				burn_dps = 2.0
+				_update_tint()
 	if blade_ice != null:
 		blade_ice.tick(self, delta)
 		return
@@ -332,7 +334,7 @@ func get_status_echo_kind(poison_tick: float) -> int:
 
 func get_status_echo_damage(poison_tick: float) -> float:
 	# Player.receive_attack applies defense and shield to the combined hit.
-	return burn_stacks * burn_dps * BURN_INTERVAL + poison_tick * _frozen_multiplier()
+	return burn_stacks * burn_dps * BURN_INTERVAL * host.variety.wildfire.multiplier + poison_tick * _frozen_multiplier()
 
 func apply_airflow(push: Vector2, seconds: float) -> void:
 	if vulnerable(): _airflow.start(push.limit_length(500.0), clampf(seconds, 0.0, 0.45))

@@ -91,7 +91,10 @@ func observed(id: String) -> Dictionary:
 		"circle_up": return {"每本伤害":game.circle_weapon.get_child(0).weapon_demage,"书本数量":game.circle_weapon.num_weapons,"环绕速度":game.circle_weapon.rotation_speed}
 		"gun_up": return {"单弹下限":game.gun_weapon.damage+5,"单弹上限":game.gun_weapon.damage+15,"射击间隔":game.gun_weapon.fire_interval,"穿透":game.gun_weapon.pierce}
 		"drone_up": return {"激光伤害":game.drone_controller.get_damage(),"射击间隔":game.drone_controller.get_fire_cd(),"无人机数":game.drone_controller.get_drone_count(),"存活时间":game.drone_controller.get_lifetime()}
-		"molotov_up": return {"每层秒伤":game.molotov_controller.get_burn_dps(),"燃烧层数":game.molotov_controller.get_burn_stacks(),"投掷间隔":game.molotov_controller.get_throw_interval(),"爆炸半径":game.molotov_controller.get_explode_radius()}
+		"molotov_up": return {"每层秒伤":game.molotov_controller.get_burn_dps() * game.variety.wildfire.multiplier,"燃烧层数":game.molotov_controller.get_burn_stacks(),"投掷间隔":game.molotov_controller.get_throw_interval(),"爆炸半径":game.molotov_controller.get_explode_radius()}
+		"echo_ember":
+			var fire: Node = game.variety.wildfire
+			return {"灼烧增伤":(fire.multiplier - 1.0) * 100.0, "燃烧层数":fire.IGNITE_STACKS, "触发间隔":fire.IGNITE_INTERVAL}
 		"freeze_up": return {"冰冻几率":game.freeze_controller.get_on_hit_chance()*100,"持续时间":game.freeze_controller.get_freeze_duration(),"减速幅度":(1-game.freeze_controller.get_slow_factor())*100,"冻伤增伤":game.freeze_controller.get_frozen_bonus()*100}
 		"regen_up": return {"每次回复":p.effective_heal_amount(p.regen_amount()),"回复间隔":p.regen_interval()}
 		"monster_necklace": return {"每球回复":p.effective_heal_amount(p.monster_necklace_heal_for(level))}
@@ -107,16 +110,62 @@ func observed(id: String) -> Dictionary:
 		_:
 			var stats: Dictionary
 			if id == "wind_emblem": stats = game.variety.wind_stats(game.variety.wind_level)
-			elif id == "echo_ember": stats = game.variety.echo_stats(game.variety.echo_level)
 			else:
 				var actor: Node = {"bomb":game.bomb_controller,"banana_fan":game.banana_fan,"black_hole":game.black_hole,"light_thorn":game.light_thorn,"ice_wave":game.ice_wave,"ghost_dash":game.ghost_dash,"draw_slash":game.draw_slash,"poison_trail":game.poison_trail,"lightning_ring":game.lightning_ring}[id]
 				stats = actor._stats if id != "lightning_ring" else actor.stats_for(actor.level)
 			var result := {}
 			if id == "ice_wave": result["冰冻几率"] = stats.freeze_chance * 100
 			for key in stats:
-				var label: String = {"damage":"基础伤害","dps":"每秒伤害","radius":"作用半径","range":"作用距离","swing_time":"挥击用时","interval":"触发间隔","bolts":"闪电目标","kills":"所需击杀"}.get(key,"")
+				var label: String = {"damage":"基础伤害","dps":"每秒伤害","radius":"作用半径","range":"作用距离","swing_time":"挥击用时","interval":"触发间隔","bolts":"闪电目标"}.get(key,"")
 				if not label.is_empty(): result[label] = stats[key]
 			return result
+
+func check_wildfire_forge() -> void:
+	var combo := preload("res://script/equipment_combos.gd")
+	await main._launch_run(&"", {"cards":combo.WILDFIRE_MEMBERS})
+	game = main.game
+	paused = true
+	var panel: Node = game.equipment_panel
+	var forge: RefCounted = game.forge
+	var menu: Node = game.pause_menu
+	var ids := {}
+	for card in forge.cards: ids[card.id] = card.uid
+	expect(forge.enabled and panel.wildfire_active and game.variety.wildfire.complete(), "Wildfire is active on a real starter roll")
+	expect(panel._active_combo_borders.size() == 3, "exactly three Wildfire borders")
+	for border in panel._active_combo_borders:
+		expect(border.visible and border.tint == combo.WILDFIRE_COLOR, "orange set tint")
+	# Sacrificing the can into the bottle must preview the unboosted bottle.
+	var split: Dictionary = forge.preview(ids.molotov_up, [ids.echo_ember])
+	var kept: Dictionary = forge.preview(ids.molotov_up, [ids.banana_fan])
+	var raw: float = game.molotov_controller.get_burn_dps(2)
+	expect(split.changes.contains(L10n.text("每秒伤害") + " " + CardNumbers.number(raw)), "sacrifice preview removes the burn bonus")
+	expect(kept.changes.contains(L10n.text("每秒伤害") + " " + CardNumbers.number(raw * 1.5)), "keeping the tank retains the burn bonus")
+	for level in range(2, 11):
+		for id in combo.WILDFIRE_MEMBERS:
+			var before := observed(id)
+			var preview: Dictionary = PREVIEW.build(game, id)
+			game._on_upgrade_selected(id)
+			var after := observed(id)
+			expect(panel.get_level(id) == level and preview.desc.contains(L10n.text(combo.WILDFIRE_HINT)), "Wildfire rank and hint " + id)
+			for row in preview.rows:
+				expect(is_equal_approx(before[row.label], row.before) and is_equal_approx(after[row.label], row.after),
+					"forged %s %s at rank %d" % [id, row.label, level])
+	expect(is_equal_approx(game.variety.wildfire.multiplier,3.0) and game.player.orange_weapons.has("echo_ember"), "tank ceiling retains rank 9 awakening")
+	expect(not menu.available_upgrades().any(func(card): return card.id == "echo_ember"), "no tank above rank 10")
+	forge.seal_stage()
+	forge.wallet = 10000
+	var primary: int = ids[main.HEROES.START_CARDS[main.hero_index]]
+	expect(not forge.preview(ids.echo_ember, []).valid and forge.add_card("echo_ember") == -1, "forge and rewards respect the cap")
+	for id in combo.WILDFIRE_MEMBERS:
+		var plan: Dictionary = forge.preview(primary,[ids[id]])
+		expect(L10n.text("%s 将失效") % L10n.text(combo.WILDFIRE_TITLE) in plan.warnings, "Wildfire loss warned for " + id)
+		expect(forge.attempt(primary,[ids[id]]).ok, "sacrifice " + id)
+		expect(not panel.wildfire_active and not game.variety.wildfire.complete() and panel._active_combo_borders.is_empty(), "Wildfire removed " + id)
+		var card: Dictionary = menu.upgrade_pool.filter(func(item):return item.id == id)[0]
+		expect(menu._discovery_weight(panel,id) == 5 and menu._build_card_data(card).combo == "wildfire", "last fire piece is favored and advertised")
+		game._on_upgrade_selected(id)
+		expect(panel.wildfire_active and game.variety.wildfire.complete() and menu._build_card_data(card).combo == "", "redraw activates Wildfire once")
+	paused = false
 
 func check_whip_forge() -> void:
 	var combo := preload("res://script/equipment_combos.gd")
@@ -177,6 +226,7 @@ func _run() -> void:
 	current_scene = main
 	await settle()
 	PREVIEW = load("res://script/card_preview.gd")
+	await check_wildfire_forge()
 	await check_whip_forge()
 	var ids: Array = main.game.equipment_panel.EQUIP_DEFS.keys()
 	for id in ids:
@@ -184,6 +234,7 @@ func _run() -> void:
 		# Real character progression must be included in axe/book previews.
 		game.current_level = 7
 		var ranks := 12 if id in ["summon_bastion", "summon_lance", "summon_halo"] else 3
+		if id == "echo_ember": ranks = 11
 		if id in ["light_thorn", "thorn_whip", "lightning_whip"]: ranks = 5
 		for _step in ranks:
 			var before_speed: float = game.player.SPEED

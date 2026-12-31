@@ -235,7 +235,6 @@ No time limit. Your cards and guardian powers remain available.","目标：击�
 成功冲刺躲斩后，才有 1.5 秒反击窗口。
 屏障关闭时攻击无效，耐心等下一轮。
 本关不限总时间，卡片与神兽技能均可使用。"
-Detonates an echo at the last kill,Detonates an echo at the last kill,最后击杀处引爆回响
 Diagnostics exported. Save the JSON file.,Diagnostics exported. Save the JSON file.,诊断报告已导出，请保存 JSON 文件
 Difficulty,Difficulty,难度
 Direct hits need at least 8 damage · No lifesteal from damage over time,Direct hits need at least 8 damage · No lifesteal from damage over time,直接命中伤害至少8 · 持续伤害不吸血
@@ -249,8 +248,7 @@ Duration,Duration,存活时间
 Dusk,Dusk,黄昏
 Each player level: max health +%d and heal %d,Each player level: max health +%d and heal %d,人物每升一级：生命上限 +%d，同时补充 %d
 Easy,Easy,简单
-Echo Ember,Echo Ember,回响火种
-Echo Ember  %d / %d,Echo Ember  %d / %d,回响火种  %d / %d
+Gas Can,Gas Can,汽油罐
 Effect Radius,Effect Radius,作用半径
 Effect Range,Effect Range,作用距离
 Electric Grid,Electric Grid,电网
@@ -353,7 +351,6 @@ Ink cooldown,Ink cooldown,彩墨冷却
 Invincible %.1fs,Invincible %.1fs,无敌护盾 %.1fs
 Jackpot,Jackpot,幸运大奖
 Jade Amulet,Jade Amulet,玉佩
-Kills Required,Kills Required,所需击杀
 Kills drop healing orbs,Kills drop healing orbs,击杀掉落回血球 · 拾取时生效
 Kills: %d,Kills: %d,击杀：%d
 Kill：1000,Kill：1000,击杀：1000
@@ -466,9 +463,9 @@ Overlapping zones do not stack damage; no crits or status spread","敌人脚下�
 Rain,Rain,雨天
 Rampaging Lizard / %s%s,Rampaging Lizard / %s%s,狂奔巨蜥 / %s%s
 "Rank 5 Banana Fan + Molotov / Poison
-One extra status tick per gust, with no repeated hits or spread","Rank 5 Banana Fan + Molotov / Poison
-One extra status tick per gust, with no repeated hits or spread","芭蕉扇5级 + 汽油瓶 / 剧毒
-已有异常额外一跳 · 同次吹风不重复、不传播"
+One extra tick · Ignite up to 3 enemies downwind","Rank 5 Banana Fan + Molotov / Poison
+One extra tick · Ignite up to 3 enemies downwind","芭蕉扇5级 + 汽油瓶 / 剧毒
+异常追加一跳 · 顺风点燃最多3名敌人"
 Recent tests · Use the page buttons below,Recent tests · Use the page buttons below,近期测试 · 下方按钮翻页
 Recovering · Attack now,Recovering · Attack now,冷却 · 趁机输出
 Recovering · Counterattack,Recovering · Counterattack,硬直 · 反击机会
@@ -636,14 +633,8 @@ Weather Effects,Weather Effects,天气特效
 Weather Lighting · Sun / Rain,Weather Lighting · Sun / Rain,天气光影 · 阳光 / 雨灯
 Wind,Wind,刮风
 Wind Emblem,Wind Emblem,踏风徽记
-"Wind Emblem / Echo Ember equipped
-Dash releases wind pressure. Every 8 kills triggers an echo.","Wind Emblem / Echo Ember equipped
-Dash releases wind pressure. Every 8 kills triggers an echo.","已装备踏风徽记 / 回响火种
-冲刺结束触发风压 · 击杀 8 个敌人触发回响"
-"Wind knocks enemies back · Max rank 5
-Adds one burn / poison tick to affected targets; no spread","Wind knocks enemies back · Max rank 5
-Adds one burn / poison tick to affected targets; no spread","气流击退 · 最高5级
-已有灼烧/中毒追加一跳，不传播"
+Wind Emblem and Gas Can equipped,Wind Emblem and Gas Can equipped,已装备踏风徽记和汽油罐
+Adds a tick of burn and poison. Ignites up to 3 enemies downwind.,Adds a tick of burn and poison. Ignites up to 3 enemies downwind.,灼烧和中毒各追加一跳，顺风最多点燃3名敌人。
 Wind · Trails / Drift,Wind · Trails / Drift,阵风场景 · 风向 / 偏移
 Windblade,Windblade,风刃
 Windblade Fan,Windblade Fan,风刃扇击
@@ -774,8 +765,7 @@ FPS %d · 节点 %d · 书本 %d · 特效 %d · 拾取 %d"
 按钮走真实伤害流程；左侧精英 / 右侧普通怪","Enemy hit: white flash + brief hitstop. Player hurt: red flash + stronger hitstop.
 Buttons apply real damage. Elite on the left / minion on the right.","命中：白闪 + 短顿帧 · 受伤：淡红 + 较强顿帧
 按钮走真实伤害流程；左侧精英 / 右侧普通怪"
-回响火种,Echo Ember,回响火种
-回响火种  %d / %d,Echo Ember  %d / %d,回响火种  %d / %d
+汽油罐,Gas Can,汽油罐
 回复,Regeneration,回复
 回复  Regen,Regeneration,回复
 "回复 %s%% 最大生命
@@ -822,10 +812,7 @@ Up to 12 books; further upgrades increase damage","增加书本并提高伤害
 屏障关闭 · 等待冲刺时机,Barrier active · Prepare to dash,屏障关闭 · 等待冲刺时机
 左拳,Left Fist,左拳
 巫刃术士 / ,Blade Mage / ,巫刃术士 / 
-"已装备踏风徽记 / 回响火种
-冲刺结束触发风压 · 击杀 8 个敌人触发回响","Wind Emblem / Echo Ember equipped
-Dash releases wind pressure. Every 8 kills triggers an echo.","已装备踏风徽记 / 回响火种
-冲刺结束触发风压 · 击杀 8 个敌人触发回响"
+已装备踏风徽记和汽油罐,Wind Emblem and Gas Can equipped,已装备踏风徽记和汽油罐
 已选  /  ,Selected / ,已选  /  
 已预选，可继续改选；确认后领取,Selected. Change your choice or confirm to claim.,已预选，可继续改选；确认后领取
 幸运大奖,Jackpot,幸运大奖
@@ -869,7 +856,6 @@ Finish your run or continue to Free Trials.","成功抵挡 60 秒怪潮！
 战利品  /  TREASURE,TREASURE,战利品
 截获宝囊！经验 + 重抽 1 次,Courier caught! XP + 1 reroll,截获宝囊！经验 + 重抽 1 次
 截获宝囊！重抽已满，转为额外经验,Courier caught! Rerolls full: bonus XP instead,截获宝囊！重抽已满，转为额外经验
-所需击杀,Kills Required,所需击杀
 打包时间 · 北京时间 UTC+8,Build time · Beijing UTC+8,打包时间 · 北京时间 UTC+8
 投掷间隔,Throw Interval,投掷间隔
 报告保存失败,Could not save report,报告保存失败
@@ -953,7 +939,6 @@ Large golden damage numbers and ! mark critical hits","暴击眼镜 %d 级 · �
 大号金色伤害字与 ! 表示暴击"
 暴击眼镜 · 1级,Critical Glasses · Rank 1,暴击眼镜 · 1级
 暴击眼镜 · 5级,Critical Glasses · Rank 5,暴击眼镜 · 5级
-最后击杀处引爆回响,Detonates an echo at the last kill,最后击杀处引爆回响
 最多12本 · 达上限后继续增伤,Up to 12 books; later upgrades increase damage,最多12本 · 达上限后继续增伤
 最大生命,Max Health,最大生命
 "最高5级 · 直接攻击生效
@@ -981,10 +966,7 @@ Move / dash locked · Powers available","木头人 · %.1f 秒 · 第%d/3波
 每秒 5 点伤害 · 5 级解锁减速,5 damage per second · Slow unlocks at rank 5,每秒 5 点伤害 · 5 级解锁减速
 每秒伤害,Damage / s,每秒伤害
 每秒衰减,Min. Decay per Second,每秒最低衰减
-"气流击退 · 最高5级
-已有灼烧/中毒追加一跳，不传播","Wind knocks enemies back · Max rank 5
-Adds one burn / poison tick to affected targets; no spread","气流击退 · 最高5级
-已有灼烧/中毒追加一跳，不传播"
+灼烧和中毒各追加一跳，顺风最多点燃3名敌人。,Adds a tick of burn and poison. Ignites up to 3 enemies downwind.,灼烧和中毒各追加一跳，顺风最多点燃3名敌人。
 水泡落点,Bubble Impact,水泡落点
 江湖行,Wandering Hero,江湖行
 汽油瓶,Molotov,汽油瓶
@@ -1147,9 +1129,9 @@ Enemy bombs on the left / player bombs on the right (no damage).","纵向移动�
 芭蕉扇 · 5级,Banana Fan · Rank 5,芭蕉扇 · 5级
 芭蕉扇 · 异常追加,Banana Fan · Status Tick,芭蕉扇 · 异常追加
 "芭蕉扇5级 + 汽油瓶 / 剧毒
-已有异常额外一跳 · 同次吹风不重复、不传播","Rank 5 Banana Fan + Molotov / Poison
-One extra status tick per gust, with no repeated hits or spread","芭蕉扇5级 + 汽油瓶 / 剧毒
-已有异常额外一跳 · 同次吹风不重复、不传播"
+异常追加一跳 · 顺风点燃最多3名敌人","Rank 5 Banana Fan + Molotov / Poison
+One extra tick · Ignite up to 3 enemies downwind","芭蕉扇5级 + 汽油瓶 / 剧毒
+异常追加一跳 · 顺风点燃最多3名敌人"
 苍穹灵隼 / GALE,Sky Falcon / GALE,苍穹灵隼 / GALE
 苍风术隼 · 远程,Gale Mage · Ranged,苍风术隼 · 远程
 苍风牵引,Gale Gathering,苍风牵引
@@ -1312,8 +1294,8 @@ Drones support you with automatic lasers.,Drones support you with automatic lase
 "Drones attack nearby enemies automatically. Upgrades improve laser damage, firing interval, count and lifetime. Combine with Gun and Bomb for the Arsenal shield.","Drones attack nearby enemies automatically. Upgrades improve laser damage, firing interval, count and lifetime. Combine with Gun and Bomb for the Arsenal shield.",无人机自动攻击附近敌人。升级改善激光伤害、射击间隔、数量与存活时间。与枪支、炸弹组成军械护盾组合。
 投掷火瓶，在敌群中附加灼烧。,Thrown fire bottles ignite groups of enemies.,投掷火瓶，在敌群中附加灼烧。
 Thrown fire bottles ignite groups of enemies.,Thrown fire bottles ignite groups of enemies.,投掷火瓶，在敌群中附加灼烧。
-汽油瓶爆炸并施加灼烧，持续伤害按时间结算。升级提高灼烧强度、层数、爆炸范围并缩短投掷间隔；芭蕉扇可让已有灼烧追加一跳，不重复传播。,"Molotov blasts apply burning damage over time. Upgrades improve burn strength, stacks and blast radius while reducing throw intervals. Banana Fan adds one tick to existing burns without recursively spreading them.",汽油瓶爆炸并施加灼烧，持续伤害按时间结算。升级提高灼烧强度、层数、爆炸范围并缩短投掷间隔；芭蕉扇可让已有灼烧追加一跳，不重复传播。
-"Molotov blasts apply burning damage over time. Upgrades improve burn strength, stacks and blast radius while reducing throw intervals. Banana Fan adds one tick to existing burns without recursively spreading them.","Molotov blasts apply burning damage over time. Upgrades improve burn strength, stacks and blast radius while reducing throw intervals. Banana Fan adds one tick to existing burns without recursively spreading them.",汽油瓶爆炸并施加灼烧，持续伤害按时间结算。升级提高灼烧强度、层数、爆炸范围并缩短投掷间隔；芭蕉扇可让已有灼烧追加一跳，不重复传播。
+自动投掷汽油瓶，炸开后点燃周围敌人。其他攻击也有几率点火。灼烧最多叠10层，达到2层后有机会传给附近敌人。升级提高每层伤害、层数和爆炸范围，并缩短投掷间隔。,"Throws a Molotov that ignites nearby enemies on impact. Other attacks gain a chance to ignite. Burns stack up to 10 times and can spread at 2 or more stacks. Upgrades increase damage per stack, stack count and blast radius, and reduce the throw interval.",自动投掷汽油瓶，炸开后点燃周围敌人。其他攻击也有几率点火。灼烧最多叠10层，达到2层后有机会传给附近敌人。升级提高每层伤害、层数和爆炸范围，并缩短投掷间隔。
+"Throws a Molotov that ignites nearby enemies on impact. Other attacks gain a chance to ignite. Burns stack up to 10 times and can spread at 2 or more stacks. Upgrades increase damage per stack, stack count and blast radius, and reduce the throw interval.","Throws a Molotov that ignites nearby enemies on impact. Other attacks gain a chance to ignite. Burns stack up to 10 times and can spread at 2 or more stacks. Upgrades increase damage per stack, stack count and blast radius, and reduce the throw interval.",自动投掷汽油瓶，炸开后点燃周围敌人。其他攻击也有几率点火。灼烧最多叠10层，达到2层后有机会传给附近敌人。升级提高每层伤害、层数和爆炸范围，并缩短投掷间隔。
 命中有几率冰冻敌人，减缓威胁。,Hits can freeze enemies and slow their attacks.,命中有几率冰冻敌人，减缓威胁。
 Hits can freeze enemies and slow their attacks.,Hits can freeze enemies and slow their attacks.,命中有几率冰冻敌人，减缓威胁。
 直接命中有几率触发冰冻。升级影响触发几率、持续时间、减速与冻伤增伤。它是一张命中增益卡，不会单独发射武器。,"Direct hits can trigger freezing. Upgrades affect chance, duration, slow and the frozen-target damage bonus. This card modifies hits; it does not fire a separate weapon.",直接命中有几率触发冰冻。升级影响触发几率、持续时间、减速与冻伤增伤。它是一张命中增益卡，不会单独发射武器。
@@ -1342,10 +1324,10 @@ Lightning strikes several nearby enemies.,Lightning strikes several nearby enemi
 Upgrade for stronger critical hits on direct attacks.,Upgrade for stronger critical hits on direct attacks.,直接攻击可暴击，升级提高暴击收益。
 每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。,"Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.",每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。
 "Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.","Each rank adds 20% critical chance, up to rank 5. Crits deal 150% damage at ranks 1–4 and 200% at rank 5. Damage over time cannot crit. Critical hits use larger damage numbers.",每级增加百分之二十暴击率，最高五级。一级至四级暴击为百分之一百五十伤害，五级为百分之二百。持续伤害不暴击，暴击使用更大的伤害数字。
-吹退前方敌人，并追加一跳已有异常。,Gusts push enemies back and tick existing burn or poison.,吹退前方敌人，并追加一跳已有异常。
-Gusts push enemies back and tick existing burn or poison.,Gusts push enemies back and tick existing burn or poison.,吹退前方敌人，并追加一跳已有异常。
-沿移动方向吹出伤害气流，击退扇形范围内敌人。升级扩大距离、提高伤害并缩短冷却。已有灼烧或中毒可追加一跳，同次吹风不重复触发，也不会递归传播。,"Blows a damaging gust along movement direction and pushes enemies back. Upgrades improve reach and damage and reduce cooldown. Existing burn or poison gets one extra tick per gust, without repeat hits or recursive spread.",沿移动方向吹出伤害气流，击退扇形范围内敌人。升级扩大距离、提高伤害并缩短冷却。已有灼烧或中毒可追加一跳，同次吹风不重复触发，也不会递归传播。
-"Blows a damaging gust along movement direction and pushes enemies back. Upgrades improve reach and damage and reduce cooldown. Existing burn or poison gets one extra tick per gust, without repeat hits or recursive spread.","Blows a damaging gust along movement direction and pushes enemies back. Upgrades improve reach and damage and reduce cooldown. Existing burn or poison gets one extra tick per gust, without repeat hits or recursive spread.",沿移动方向吹出伤害气流，击退扇形范围内敌人。升级扩大距离、提高伤害并缩短冷却。已有灼烧或中毒可追加一跳，同次吹风不重复触发，也不会递归传播。
+吹退敌人，顺风传火。,Push foes back and spread fire.,吹退敌人，顺风传火。
+Push foes back and spread fire.,Push foes back and spread fire.,吹退敌人，顺风传火。
+沿移动方向吹退敌人，灼烧和中毒各追加一跳。燃烧中的目标再加1层灼烧。每道风最多点燃后方3名敌人，各加2层。同一阵风不会让新点燃的敌人继续传火。,Each gust pushes enemies in your movement direction and adds one tick of burn and poison. Burning enemies gain 1 stack. Up to 3 enemies downwind each catch 2 stacks. New fires cannot spread again on the same gust.,沿移动方向吹退敌人，灼烧和中毒各追加一跳。燃烧中的目标再加1层灼烧。每道风最多点燃后方3名敌人，各加2层。同一阵风不会让新点燃的敌人继续传火。
+Each gust pushes enemies in your movement direction and adds one tick of burn and poison. Burning enemies gain 1 stack. Up to 3 enemies downwind each catch 2 stacks. New fires cannot spread again on the same gust.,Each gust pushes enemies in your movement direction and adds one tick of burn and poison. Burning enemies gain 1 stack. Up to 3 enemies downwind each catch 2 stacks. New fires cannot spread again on the same gust.,沿移动方向吹退敌人，灼烧和中毒各追加一跳。燃烧中的目标再加1层灼烧。每道风最多点燃后方3名敌人，各加2层。同一阵风不会让新点燃的敌人继续传火。
 周期生成黑洞，把敌人聚拢并持续伤害。,Black holes gather enemies and damage them over time.,周期生成黑洞，把敌人聚拢并持续伤害。
 Black holes gather enemies and damage them over time.,Black holes gather enemies and damage them over time.,周期生成黑洞，把敌人聚拢并持续伤害。
 自动生成持续三秒的小黑洞，牵引范围内敌人并按时间造成伤害。升级提高范围和伤害并缩短冷却，最高五级；适合配合范围攻击。,"Automatically creates a small black hole lasting 3 seconds. It pulls enemies together and deals damage over time. Upgrades improve radius and damage and reduce cooldown, up to rank 5. Pairs well with area attacks.",自动生成持续三秒的小黑洞，牵引范围内敌人并按时间造成伤害。升级提高范围和伤害并缩短冷却，最高五级；适合配合范围攻击。
@@ -1362,10 +1344,10 @@ Automatic bombs explode and launch enemies.,Automatic bombs explode and launch e
 Dash endings release a wave of wind pressure.,Dash endings release a wave of wind pressure.,冲刺结束释放风压，推开附近敌人。
 冲刺结束时向周围释放风压并造成伤害。升级强化风压表现对应的实际伤害和作用范围。适合用冲刺主动切入或脱离敌群。,Releases damaging wind pressure around you when a dash ends. Upgrades improve damage and range. Use it to dash into a group or escape one.,冲刺结束时向周围释放风压并造成伤害。升级强化风压表现对应的实际伤害和作用范围。适合用冲刺主动切入或脱离敌群。
 Releases damaging wind pressure around you when a dash ends. Upgrades improve damage and range. Use it to dash into a group or escape one.,Releases damaging wind pressure around you when a dash ends. Upgrades improve damage and range. Use it to dash into a group or escape one.,冲刺结束时向周围释放风压并造成伤害。升级强化风压表现对应的实际伤害和作用范围。适合用冲刺主动切入或脱离敌群。
-积累击杀，在最后击杀处引爆回响。,Build kills to detonate an echo at the last kill.,积累击杀，在最后击杀处引爆回响。
-Build kills to detonate an echo at the last kill.,Build kills to detonate an echo at the last kill.,积累击杀，在最后击杀处引爆回响。
-击杀为回响火种充能，达到阈值后在最后击杀的位置引爆。升级改善伤害、范围与所需击杀数，适合持续清理密集怪群。,"Kills charge Echo Ember. At the threshold it detonates at the last kill location. Upgrades improve damage, radius and the required kill count, rewarding continuous crowd clearing.",击杀为回响火种充能，达到阈值后在最后击杀的位置引爆。升级改善伤害、范围与所需击杀数，适合持续清理密集怪群。
-"Kills charge Echo Ember. At the threshold it detonates at the last kill location. Upgrades improve damage, radius and the required kill count, rewarding continuous crowd clearing.","Kills charge Echo Ember. At the threshold it detonates at the last kill location. Upgrades improve damage, radius and the required kill count, rewarding continuous crowd clearing.",击杀为回响火种充能，达到阈值后在最后击杀的位置引爆。升级改善伤害、范围与所需击杀数，适合持续清理密集怪群。
+自动点火，强化灼烧。,Ignite foes and boost burn damage.,自动点火，强化灼烧。
+Ignite foes and boost burn damage.,Ignite foes and boost burn damage.,自动点火，强化灼烧。
+每2.4秒给最近的敌人附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。,Applies 2 burn stacks to the nearest enemy every 2.4 seconds. Starts at +50% burn damage and upgrades to +200%. Spreading fire applies this bonus only once.,每2.4秒给最近的敌人附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。
+Applies 2 burn stacks to the nearest enemy every 2.4 seconds. Starts at +50% burn damage and upgrades to +200%. Spreading fire applies this bonus only once.,Applies 2 burn stacks to the nearest enemy every 2.4 seconds. Starts at +50% burn damage and upgrades to +200%. Spreading fire applies this bonus only once.,每2.4秒给最近的敌人附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。
 自动瞄准附近敌人，飞刀穿透目标。,Auto-aimed knives pierce nearby enemies.,自动瞄准附近敌人，飞刀穿透目标。
 Auto-aimed knives pierce nearby enemies.,Auto-aimed knives pierce nearby enemies.,自动瞄准附近敌人，飞刀穿透目标。
 飞刀自动瞄准附近敌人，不要求玩家朝向敌人。每把飞刀对同一目标命中一次。升级提高伤害、数量、飞行距离并改善攻击间隔，最高五级。,"Knives auto-aim at nearby enemies regardless of player facing. Each knife hits each target once. Upgrades improve damage, count, flight range and attack interval, up to rank 5.",飞刀自动瞄准附近敌人，不要求玩家朝向敌人。每把飞刀对同一目标命中一次。升级提高伤害、数量、飞行距离并改善攻击间隔，最高五级。
@@ -1554,8 +1536,8 @@ Heal %s/orb,Heal %s/orb,拾取回%s血
 %s blast dmg,%s blast dmg,爆炸 %s伤
 风压 %s伤,%s gust,风压 %s伤
 %s gust dmg,%s gust dmg,风压 %s伤
-回响 %s伤,%s echo,回响 %s伤
-%s echo dmg,%s echo dmg,回响 %s伤
+灼烧 +%s%%,Burn +%s%%,灼烧 +%s%%
+Burn +%s%%,Burn +%s%%,灼烧 +%s%%
 飞刀 %s伤,%s knife,飞刀 %s伤
 %s knife dmg,%s knife dmg,飞刀 %s伤
 回旋 %s伤,%s cross,回旋 %s伤
@@ -2245,3 +2227,15 @@ WASD 移动 · 按住 Q / E 出招,WASD to move · Hold Q / E,WASD 移动 · 按
 化身首领，击败对手后选一张卡升一级。,Beat the hero to upgrade one card.,化身首领，击败对手后选一张卡升一级。
 你 · 霸体,YOU · GUARD,你 · 霸体
 E · 解控,E · Break free,E · 解控
+星火燎原,Wildfire,星火燎原
+Wildfire,Wildfire,星火燎原
+星火燎原 · 顺风传火，灼烧击杀引爆,Wildfire · Fan the flames. Burn kills trigger blasts.,星火燎原 · 顺风传火，灼烧击杀引爆
+Wildfire · Fan the flames. Burn kills trigger blasts.,Wildfire · Fan the flames. Burn kills trigger blasts.,星火燎原 · 顺风传火，灼烧击杀引爆
+灼烧增伤,Burn bonus,灼烧增伤
+Burn bonus,Burn bonus,灼烧增伤
+汽油罐最多%d级，请减少副卡等级。,Gas Can caps at rank %d. Use fewer material ranks.,汽油罐最多%d级，请减少副卡等级。
+Gas Can caps at rank %d. Use fewer material ranks.,Gas Can caps at rank %d. Use fewer material ranks.,汽油罐最多%d级，请减少副卡等级。
+星火燎原 · 汽油瓶、汽油罐、芭蕉扇。灼烧致死时引爆，给周围敌人附加2层灼烧。,"Wildfire · Molotov, Gas Can and Banana Fan. Burn kills cause a blast that applies 2 burn stacks to nearby enemies.",星火燎原 · 汽油瓶、汽油罐、芭蕉扇。灼烧致死时引爆，给周围敌人附加2层灼烧。
+"Wildfire · Molotov, Gas Can and Banana Fan. Burn kills cause a blast that applies 2 burn stacks to nearby enemies.","Wildfire · Molotov, Gas Can and Banana Fan. Burn kills cause a blast that applies 2 burn stacks to nearby enemies.",星火燎原 · 汽油瓶、汽油罐、芭蕉扇。灼烧致死时引爆，给周围敌人附加2层灼烧。
+集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。,"Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.",集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。
+"Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.","Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.",集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。

@@ -7,6 +7,9 @@ const HIGH := Color("#fff1ab")
 const RED := Color("#b92f3e")
 
 static func diamond(c: CanvasItem, p: Vector2, r: float, ink: Color) -> void:
+	# The reward burst shrinks to zero. Skip subpixel tips before the
+	# vertices become indistinguishable to the canvas triangulator.
+	if r <= 0.2: return
 	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 1.28), p + Vector2(r, 0),
 		p + Vector2(0, r * 1.28), p - Vector2(r, 0)]), ink)
 

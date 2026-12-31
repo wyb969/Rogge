@@ -74,7 +74,15 @@ func _spin(wheel: Node, deck: Array, rule: int, n: int) -> void:
 	var toolbar: float = wheel._center.y * 2 - bounds.size.y
 	var face := Rect2(-121, -152, 242, 304)
 	for frame in 23:
-		wheel._process(1.0 / 60)
+		var next_age: float = wheel._age + 1.0 / 60
+		var last_spark := WHEEL.CONTACT + 0.42 - 0.001
+		if rule in RULE.REWARDS and wheel._age < last_spark and next_age >= last_spark:
+			# Render the last burst frame without skipping any of the layout checks.
+			wheel._process(last_spark - wheel._age)
+			wheel.suspended = true
+			await process_frame
+			wheel.suspended = false
+		wheel._process(next_age - wheel._age)
 		var projected := card.transform * face
 		_check(bounds.encloses(projected) and projected.position.y >= toolbar - 1, label + "card clears toolbar and screen edges")
 	wheel._process(WHEEL.READY - 0.01 - wheel._age)

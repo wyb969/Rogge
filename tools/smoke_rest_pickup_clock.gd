@@ -104,7 +104,17 @@ func _run() -> void :
 	spawner._process(0.49)
 	_expect( not spawner._boss_fight_active and spawner.minute == 3 and spawner.second == 29, "03:29.99 does not trigger the boss")
 	_expect(spawner.get_node("UI/HBoxContainer/Mintue").text == "03" and spawner.get_node("UI/HBoxContainer/Second").text == "29", "HUD displays the actual total combat time")
+	# This clock fixture needs a real guardian. The luck skip and the
+	# extra forge prompt have separate campaign coverage.
+	var deck: Array = game.reversal.choices(spawner.stage)
+	var trial := RandomNumberGenerator.new()
+	for n in 256:
+		trial.seed = n
+		if deck[trial.randi_range(0, deck.size() - 1)] == game.reversal.RULE.DRAGON:
+			game.reversal.rng.seed = n
+			break
 	spawner._process(0.02)
+	_expect(game.reversal.current_rule == game.reversal.RULE.DRAGON and not game.reversal.practice, "campaign wheel rolled a combat reward")
 	_expect(spawner._boss_fight_active and spawner.stage == 3 and spawner.minute == 3 and spawner.second == 30, "03:30 starts the final warning without entering stage four")
 
 	var opening_timeout := create_timer(9.0, true, false, true)

@@ -216,6 +216,11 @@ static func _pulse(c: Node2D, p: RefCounted, hostile: bool) -> void:
 			if last: _ring(c,at,r*(1.0-fade*fade),Color(1.0,0.92,0.59,fade*0.64))
 		&"heal":
 			c.draw_arc(at,maxf(1,r*u),0,TAU,54,Color(col,0.54*fade),1.8)
+		&"siphon":
+			var spark := at.lerp(p.end,1.0-fade*fade)
+			c.draw_line(at,p.end,Color(col,fade*0.38),3)
+			_sprite(c,GLOW,spark,Vector2.ONE*20,Color(col,fade))
+			_sprite(c,PLUS,spark,Vector2.ONE*r*3,col)
 		&"plus":
 			_sprite(c,PLUS,at-Vector2(0,28*u),Vector2.ONE*2*r,Color(col,minf(1,fade*2)))
 		&"spawn":

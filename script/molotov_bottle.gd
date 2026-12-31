@@ -43,6 +43,7 @@ func _explode() -> void :
 			continue
 		if enemy.has_method("apply_hit"):
 			enemy.apply_hit({
+				"attack": &"molotov",
 				"damage": burn_dps * 1.5, 
 				"direction": (enemy.global_position - global_position).normalized(), 
 				"effect": "burn", 

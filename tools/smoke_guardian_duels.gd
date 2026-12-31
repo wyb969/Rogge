@@ -26,6 +26,9 @@ func _layout() -> void:
 				if child is TextureRect: check(child.texture != null and child.size.x > 0,"portrait is available")
 
 func _combo(b: Node, g: Node, stage: int) -> void:
+	# This fixture tests the baseline interrupt / recovery timing. The
+	# independent matchup rules have dedicated live-encounter checks.
+	b.counter_kind = -1
 	var hero: Node = g.player
 	hero.global_position = Vector2(120,0)
 	hero.velocity = Vector2.DOWN * 100

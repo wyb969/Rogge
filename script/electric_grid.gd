@@ -238,7 +238,8 @@ func _zap(actor: Node2D, allow_visual := true) -> void:
 	if actor is ENEMY:
 		if actor._death_started: return
 	elif actor is BOSS:
-		if actor.is_dying or actor.is_control_immune(): return
+		# Let the guardian observe each live pulse before it refuses stun.
+		if actor.is_dying: return
 	elif actor != game.player: return
 	actor.apply_electric_stun(STUN_SECONDS)
 	if actor.electric_stun_left <= 0: return

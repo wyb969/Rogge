@@ -220,7 +220,7 @@ func _sweep(rune: Dictionary, from: Vector2, to: Vector2) -> void:
 		if float(rune.hit_times.get(id,-10.0))+0.35>rune.age: continue
 		if Geometry2D.get_closest_point_to_segment(actor.global_position,from,to).distance_squared_to(actor.global_position)>26*26: continue
 		rune.hit_times[id] = rune.age
-		actor.apply_hit({"impact_sound":&"arcane","damage":rune.damage,"direction":rune.direction,"source":self})
+		actor.apply_hit({"attack":&"rune_bolt", "impact_sound":&"arcane","damage":rune.damage,"direction":rune.direction,"source":self})
 		hits += 1
 		if generation!=_generation: return
 

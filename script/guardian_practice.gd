@@ -5,16 +5,21 @@ signal back
 
 const SKIN := preload("res://script/summit_menu.gd")
 const LAYOUT := preload("res://script/boss_hud_layout.gd")
-const TITLES := ["潮汐巨象","雷鬃狮王","苍风双隼","熔岩玄龟"]
+const COUNTER := preload("res://script/guardian_counter_ui.gd")
+const KITS := ["五连鞭","天穹机甲","星火燎原"]
+const TITLES := COUNTER.TITLES
 const TIPS := ["回潮时换道","落雷前变向","留意侧翼俯冲","内外圈交替"]
 const ART := [["tide"],["thunder"],["wind-ranged","wind-melee"],["aegis"]]
 const HUES := [Color("#65d0e9"),Color("#f7cd64"),Color("#aec6ff"),Color("#ff9560")]
 var reverse_mode := false
+var selected_kit := 0
 const SKILLS := preload("res://script/reversal_controls.gd").SKILLS
 var portraits := ART
 var cards: Array[Button] = []
+var _counters: Array = []
+var _immunity := 0
 var headline: Label
-var loadout: Label
+var loadout: Control
 var tip: Label
 var exit_button := Button.new()
 
@@ -47,17 +52,23 @@ func _ready() -> void:
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	headline = _label(self,"神兽对决",Color("#fff1c3"))
-	loadout = _label(self,"15级 · 五连鞭套装 · 自选对手",Color("#bdd9ed"))
 	tip = _label(self,"半血后免控，蓝盾破碎时增伤25%。",Color("#d6edf8"))
 	var hues := HUES
 	var titles := TITLES
 	if reverse_mode:
 		headline.text = L10n.text("首领反转")
-		loadout.text = L10n.text("练习必出反面 · 正式冒险正反各半")
+		loadout = _label(self,"练习必出反面 · 正式冒险正反各半",Color("#bdd9ed"))
 		tip.text = L10n.text("化身首领，击败对手后选一张卡升一级。")
 		portraits = [["lizard"],["knight"]] + ART
 		titles = ["狂奔巨蜥","钢铁骑士"] + TITLES
 		hues = [Color("#adeb9b"),Color("#f4c287")] + HUES
+	else:
+		var switcher := Button.new()
+		switcher.name = "ChangeKit"
+		_style(switcher,GamePalette.PLAYER_CYAN)
+		switcher.pressed.connect(_switch_kit.bind(1))
+		switcher.gui_input.connect(_kit_keys)
+		loadout = switcher
 	for i in portraits.size():
 		var card := Button.new()
 		card.name = ("Reverse%d" % (i+1)) if reverse_mode else ("Guardian%d" % (i+3))
@@ -76,13 +87,57 @@ func _ready() -> void:
 			portrait.mouse_filter = MOUSE_FILTER_IGNORE
 			card.add_child(portrait)
 		card.pressed.connect(_pick.bind(i))
+		if not reverse_mode:
+			_label(card,"",COUNTER.RESIST)
+			_label(card,"")
 	_style(exit_button,Color("#81a8bd"))
 	exit_button.text = L10n.text("返回主菜单")
 	exit_button.pressed.connect(func(): hide(); back.emit())
 	resized.connect(_layout)
+	if not reverse_mode:
+		SettingsStore.language_changed.connect(_refresh_counters)
+		_refresh_counters()
+	_layout()
+
+func _switch_kit(step: int) -> void:
+	selected_kit = posmod(selected_kit + step,KITS.size())
+	loadout.text = L10n.text("15级 · %s · 切换装备") % L10n.text(KITS[selected_kit])
+
+func _kit_keys(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		_switch_kit(-1 if event.is_action_pressed("ui_left") else 1)
+		loadout.accept_event()
+
+func set_counters(kinds: Array, immunity: int) -> void:
+	if reverse_mode or kinds.size() != 4: return
+	_counters = kinds.duplicate()
+	_immunity = immunity
+	_refresh_counters()
+
+func _refresh_counters(_language := "") -> void:
+	if cards.size() != 4: return
+	tip.text = L10n.text("半血后免控，蓝盾破碎时增伤25%。")
+	_switch_kit(0)
+	for i in cards.size():
+		var card := cards[i]
+		card.get_child(0).text = L10n.text(TITLES[i])
+		var resist: Label = card.get_child(-2)
+		var effect: Label = card.get_child(-1)
+		resist.visible = not _counters.is_empty()
+		effect.visible = resist.visible
+		if not resist.visible: continue
+		var kind: int = _counters[i]
+		var pair := COUNTER.rule(kind,_immunity)
+		card.tooltip_text = L10n.text(TIPS[i])
+		card.get_child(1).text = L10n.text(COUNTER.NAMES[kind])
+		card.get_child(1).modulate = GamePalette.WEATHER_SUN
+		resist.text = pair[0]
+		effect.text = pair[1]
+		effect.modulate = COUNTER.effect_color(kind)
 	_layout()
 
 func open(selected := 0) -> void:
+	if not reverse_mode: _switch_kit(0)
 	show()
 	_layout()
 	cards[selected].grab_focus()
@@ -109,18 +164,35 @@ func _layout() -> void:
 	var start := (size.x-w)*0.5
 	var text_scale := minf(ui,h/(423.0 if reverse_mode else 292.0))
 	var gap := 10*text_scale
-	var card_size := Vector2((w-(cols-1)*gap)/cols,(h-156*text_scale-(rows-1)*gap)/rows)
+	var header := (72 if reverse_mode else 90)*text_scale
+	var card_size := Vector2((w-(cols-1)*gap)/cols,(h-header-84*text_scale-(rows-1)*gap)/rows)
 	_place(headline,Vector2(0,top),Vector2(size.x,36*text_scale),24*text_scale,true)
-	_place(loadout,Vector2(0,top+36*text_scale),Vector2(size.x,24*text_scale),14*text_scale)
+	if reverse_mode:
+		_place(loadout,Vector2(0,top+36*text_scale),Vector2(size.x,24*text_scale),14*text_scale)
+	else:
+		UiFonts.apply_to_button(loadout,roundi(14*text_scale),true)
+		loadout.size = Vector2(minf(w,316*ui),40*text_scale).round()
+		loadout.position = Vector2((size.x-loadout.size.x)*0.5,top+38*text_scale).round()
 	for i in cards.size():
 		var card := cards[i]
 		card.size = card_size.round()
-		card.position = Vector2(start+(i%cols)*(card_size.x+gap),top+72*text_scale+(i/cols)*(card_size.y+gap)).round()
+		card.position = Vector2(start+(i%cols)*(card_size.x+gap),top+header+(i/cols)*(card_size.y+gap)).round()
 		var font := minf(text_scale,card_size.x/147.0)
 		if reverse_mode: font = minf(font,card_size.y/112.0)
 		var footer := 61.0*font
-		_place(card.get_child(0),Vector2(0,card_size.y-footer),Vector2(card_size.x,27*font),17*font,true)
-		_place(card.get_child(1),Vector2(0,card_size.y-33*font),Vector2(card_size.x,23*font),12*font)
+		if _counters.is_empty():
+			_place(card.get_child(0),Vector2(0,card_size.y-footer),Vector2(card_size.x,27*font),17*font,true)
+			_place(card.get_child(1),Vector2(0,card_size.y-33*font),Vector2(card_size.x,23*font),12*font)
+		else:
+			font = minf(font,card_size.y/126.0)
+			footer = 94*font
+			var box := Rect2(5*font,card_size.y-footer,card_size.x-10*font,26*font)
+			COUNTER.fit_text(card.get_child(0),box,17*font,true)
+			box.position.y += box.size.y
+			box.size.y = 19*font
+			for line in [1,-2,-1]:
+				COUNTER.fit_text(card.get_child(line),box,12*font,line == 1)
+				box.position.y += box.size.y
 		var twin: bool = portraits[i].size()==2
 		var side := minf(card_size.x*(0.60 if twin else 0.90),(card_size.y-footer-4*font)/(1.14 if twin else 1.0))
 		for n in portraits[i].size():
@@ -128,7 +200,7 @@ func _layout() -> void:
 			sprite.size = Vector2.ONE*side
 			sprite.position = (Vector2(card_size.x,card_size.y-footer)-sprite.size)*0.5
 			if twin: sprite.position += Vector2(side*0.29,side*0.07)*(2*n-1)
-	_place(tip,Vector2(0,top+h-78*text_scale),Vector2(size.x,25*text_scale),13*text_scale)
+	COUNTER.fit_text(tip,Rect2(8*ui,top+h-78*text_scale,size.x-16*ui,25*text_scale),13*text_scale)
 	UiFonts.apply_to_button(exit_button,roundi(14*text_scale),true)
 	exit_button.size = Vector2(140,42)*text_scale
 	exit_button.position = Vector2((size.x-exit_button.size.x)*0.5,top+h-exit_button.size.y-2*text_scale)

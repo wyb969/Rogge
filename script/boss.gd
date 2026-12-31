@@ -406,6 +406,9 @@ func _guard_damage(amount: float) -> float:
 	return amount
 
 func apply_hit(hit_data: Dictionary) -> void :
+	_resolve_hit(hit_data, 1.0)
+
+func _resolve_hit(hit_data: Dictionary, counter_factor: float) -> void:
 	if is_dying:
 		return
 
@@ -420,12 +423,20 @@ func apply_hit(hit_data: Dictionary) -> void :
 	if not damage_is_final and critical_player != null and critical_player.has_method("roll_critical_multiplier"):
 		crit_multiplier = critical_player.roll_critical_multiplier(hit_data)
 	damage_value *= crit_multiplier
-	if blade_ice != null: damage_value += blade_ice.break_damage(self, hit_data)
+	var shatter := 0.0
+	if blade_ice != null: shatter = blade_ice.break_damage(self, hit_data)
+	var factor := counter_factor
+	if shatter > 0.0:
+		factor = (damage_value * counter_factor + shatter) / (damage_value + shatter)
+		damage_value += shatter
 	if not damage_is_final:
 		# Bosses have burst guards, not enemy_shell's flat defense field.
 		# Apply vulnerability before the encounter guard, never to final hits.
 		if summon_shred > 0 and _drawn_to_bastion(): damage_value *= 1.0 + summon_shred
-		damage_value = _guard_damage(damage_value)
+		# Feed the same raw burst into the adaptive guard regardless of the
+		# counter. Apply the exact matchup bonus only to the triggering attack,
+		# leaving the ice break as its own elemental component.
+		damage_value = _guard_damage(damage_value) * factor
 		if reversal != null and reversal.braced(self): damage_value *= 0.5
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)

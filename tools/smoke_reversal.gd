@@ -229,6 +229,9 @@ func _practice() -> void:
 			_exchange(g)
 			check(r.stage==stage and not paused and not g.beast_powers._canvas.visible,"pilot HUD")
 			if skill == 1:
+				# The breakout drill requires a body that can be stunned.
+				if stage >= 3:
+					for beast in g.spawner._active_bosses: beast.counter_kind = -1
 				var controlled: Node = r._wing_for(1)
 				controlled.apply_electric_stun(0.95)
 				check(controlled.electric_stun_left>0,"stunned before E")

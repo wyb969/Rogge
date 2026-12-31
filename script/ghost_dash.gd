@@ -106,7 +106,7 @@ func _deal_damage(actor: Node2D, amount: float) -> void:
 		if not actor.has_method("vulnerable") or actor.vulnerable():
 			_fx.sever(actor.global_position)
 			AudioManager.attacks.cast("ghost_dash")
-			actor.apply_hit({"damage": amount, "from_status": true, "source": self})
+			actor.apply_hit({"attack":&"ghost_dash", "damage": amount, "from_status": true, "source": self})
 
 func _release(mark: Dictionary) -> void:
 	if mark.controlled and is_instance_valid(mark.actor): mark.actor.ghost_bound = false

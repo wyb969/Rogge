@@ -102,8 +102,8 @@ func swept(a: Vector2, b: Vector2, radius: float) -> Array[Node2D]:
 		if point.distance_squared_to(actor.global_position) <= radius*radius: result.append(actor)
 	return result
 
-func hit(actor, damage: float, direction: Vector2) -> void:
-	if live(actor): actor.apply_hit({"hitstop": false, "budget_impact": true, "damage":damage,"direction":direction,"source":self})
+func hit(actor, damage: float, direction: Vector2, attack: StringName = &"projectile") -> void:
+	if live(actor): actor.apply_hit({"attack":attack, "hitstop": false, "budget_impact": true, "damage":damage,"direction":direction,"source":self})
 
 func play_cue(stream: AudioStream, pitch := 1.0) -> void:
 	cue.stream = stream

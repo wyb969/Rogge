@@ -157,7 +157,9 @@ func _capture(inside: Dictionary) -> void:
 		# striking it, but do not recapture it on the next 80 ms scan.
 		if _held.has(id) and actor.blood_vortex_source == null: continue
 		if actor.has_method("catch_blood_vortex") and actor.blood_vortex_source != self:
-			if actor.catch_blood_vortex(self):
+			# A resisted capture also consumes this entry. Damage beats
+			# continue, but a scan of the same funnel is not a fresh pull.
+			if actor.catch_blood_vortex(self) or (actor.has_method("counters_control") and actor.counters_control()):
 				_held[id] = actor
 				# Take control immediately, but spread a new crowd's first body sweeps over four ticks.
 				if inside.size() >= 24: _retry_at[id] = _age + float(posmod(hash(id), 4)) / 60.0
@@ -194,7 +196,7 @@ func _strike(inside: Dictionary, final: bool) -> void:
 		# Sample overlapping cosmetic feedback, never damage, procs or launch.
 		var quiet := count > 6 and (index + offset) % count >= CROWD_FEEDBACK
 		index += 1
-		actor.apply_hit({"hitstop": false, "quiet_crowd_feedback": quiet, "damage": _damage * (FINISH_MULTIPLIER if final else 1.0),
+		actor.apply_hit({"attack":&"blood_vortex", "hitstop": false, "quiet_crowd_feedback": quiet, "damage": _damage * (FINISH_MULTIPLIER if final else 1.0),
 			"direction": direction, "from_status": not final, "source": self})
 		if generation != _generation: return
 		if final and is_instance_valid(actor) and CombatTargets.accepts(actor, game) and not actor.is_in_group("trial_enemy") and actor.has_method("apply_terrain_impulse"):

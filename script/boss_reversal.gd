@@ -87,6 +87,7 @@ func _landed() -> void:
 	if _result and _encounter_live():
 		# Keep the spawn gate and the world pause held through the entire cut.
 		mode = Mode.SWAP
+		game.counter_ui.clear()
 		exchange = EXCHANGE.new()
 		add_child(exchange)
 		exchange.finished.connect(_swapped.bind(exchange), CONNECT_ONE_SHOT)

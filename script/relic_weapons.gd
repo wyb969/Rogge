@@ -216,7 +216,7 @@ func _sweep(shot: Dictionary, from: Vector2, to: Vector2) -> void:
 		var nearest := Geometry2D.get_closest_point_to_segment(actor.global_position,from,to)
 		if nearest.distance_squared_to(actor.global_position) > 26.0*26.0: continue
 		shot.hit_ids[id] = true
-		actor.apply_hit({"impact_sound":&"steel","damage":shot.damage,"direction":shot.direction * (-1 if shot.returning else 1),"source":self})
+		actor.apply_hit({"attack":shot.kind, "impact_sound":&"steel","damage":shot.damage,"direction":shot.direction * (-1 if shot.returning else 1),"source":self})
 		hits += 1
 		if generation != _generation: return
 

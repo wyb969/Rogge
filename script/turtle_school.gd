@@ -67,7 +67,7 @@ func cast(id: String) -> bool:
 				if not live(actor): continue
 				if actor.has_method("solar_blind") and actor.solar_blind(s.duration):
 					blind_actors[actor.get_instance_id()] = weakref(actor)
-				hit(actor,s.damage,_direction(at,actor.global_position))
+				hit(actor,s.damage,_direction(at,actor.global_position),&"solar_flare")
 				if epoch != generation: break
 		"kienzan": _disc(at,_direction(at,target.global_position),s,0)
 		"kamehameha":

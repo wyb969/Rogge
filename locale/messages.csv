@@ -2239,3 +2239,39 @@ Gas Can caps at rank %d. Use fewer material ranks.,Gas Can caps at rank %d. Use 
 "Wildfire · Molotov, Gas Can and Banana Fan. Burn kills cause a blast that applies 2 burn stacks to nearby enemies.","Wildfire · Molotov, Gas Can and Banana Fan. Burn kills cause a blast that applies 2 burn stacks to nearby enemies.",星火燎原 · 汽油瓶、汽油罐、芭蕉扇。灼烧致死时引爆，给周围敌人附加2层灼烧。
 集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。,"Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.",集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。
 "Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.","Equip Molotov, Gas Can and Banana Fan. Only kills from periodic burn damage cause an explosion. Each blast deals one tick of 4 burn stacks and applies 2 stacks within 78 units. An enemy can take blast damage once every 0.1 seconds. Blast kills do not trigger explosions. Survivors can explode when they burn to death.",集齐汽油瓶、汽油罐和芭蕉扇。只有灼烧的周期伤害击杀敌人才会引爆，爆炸相当于4层灼烧的一跳伤害，并给半径78内的敌人附加2层灼烧。每个目标每0.1秒最多承受一次爆炸伤害。直接炸死的敌人不会再爆，幸存者随后烧死则会引爆。
+召唤克制,Summon Ward,召唤克制
+Summon Ward,Summon Ward,召唤克制
+元素克制,Element Ward,元素克制
+Element Ward,Element Ward,元素克制
+控制克制,Control Ward,控制克制
+Control Ward,Control Ward,控制克制
+距离克制,Ranged Ward,距离克制
+Ranged Ward,Ranged Ward,距离克制
+火焰免疫,Fire immune,火焰免疫
+Fire immune,Fire immune,火焰免疫
+冰霜免疫,Ice immune,冰霜免疫
+Ice immune,Ice immune,冰霜免疫
+雷电免疫,Shock immune,雷电免疫
+Shock immune,Shock immune,雷电免疫
+召唤物 −30%,Summons −30%,召唤物 −30%
+Summons −30%,Summons −30%,召唤物 −30%
+冷兵器 +30%,Traditional weapons +30%,冷兵器 +30%
+Traditional weapons +30%,Traditional weapons +30%,冷兵器 +30%
+无属性 +100%,Neutral +100%,无属性 +100%
+Neutral +100%,Neutral +100%,无属性 +100%
+控制无效,CC immune,控制无效
+CC immune,CC immune,控制无效
+每次回血 5%,Heal 5% per CC,每次回血 5%
+Heal 5% per CC,Heal 5% per CC,每次回血 5%
+每次控制或摔击回血 5%,Heal 5% per CC or slam,每次控制或摔击回血 5%
+Heal 5% per CC or slam,Heal 5% per CC or slam,每次控制或摔击回血 5%
+远程 −30%,Ranged −30%,远程 −30%
+Ranged −30%,Ranged −30%,远程 −30%
+投射物和激光 −30%,Shots and lasers −30%,投射物和激光 −30%
+Shots and lasers −30%,Shots and lasers −30%,投射物和激光 −30%
+近战 +30%,Melee +30%,近战 +30%
+Melee +30%,Melee +30%,近战 +30%
+冷兵器,Traditional,冷兵器
+Traditional,Traditional,冷兵器
+天穹机甲,Atlas,天穹机甲
+15级 · %s · 切换装备,Lv. 15 · %s · Switch kit,15级 · %s · 切换装备

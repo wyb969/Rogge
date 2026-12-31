@@ -12,6 +12,22 @@ var _fracture := PackedVector2Array(CRACK)
 var _owner: Node2D
 var _state := -1
 var _age := 0.0
+const HEAL_TIME := 0.34
+var _heal_left := 0.0
+
+func heal(gain: float) -> void:
+	# These crosses reuse the existing marker even if the popup budget is
+	# exhausted. Overlapping impacts restart a single short pulse per body.
+	_heal_left = HEAL_TIME
+	show()
+	queue_redraw()
+	if gain < 0.1 or not preload("res://script/feedback_budget.gd").allow_popup(get_tree()): return
+	var feedback := preload("res://script/combat_feedback.gd").find(_owner)
+	var host: Node = feedback.get_parent().effect_container if feedback != null else _owner.get_parent()
+	var popup := preload("res://scenes/damage_text.tscn").instantiate()
+	host.add_child(popup)
+	popup.global_position = global_position + Vector2(22,6)
+	popup.show_heal("+" + ("%.1f" % gain).trim_suffix(".0"))
 
 func _ready() -> void:
 	_owner = get_parent()
@@ -20,6 +36,7 @@ func _ready() -> void:
 	hide()
 
 func refresh(delta: float) -> void:
+	_heal_left = maxf(0.0,_heal_left-delta)
 	var mode := 0
 	if not _owner.is_dying:
 		if _owner.state == _owner.State.PHASE: mode = 3
@@ -38,7 +55,19 @@ func _glint(at: Vector2, size: float, tint: Color) -> void:
 	draw_rect(Rect2(at-Vector2(size,1),Vector2(size*2,2)),tint)
 
 func _draw() -> void:
-	if _state == 0: return
+	if _heal_left > 0:
+		var remaining := _heal_left / HEAL_TIME
+		var alpha := minf(1.0,remaining*3)
+		for side in [-1,1]:
+			var cross := Vector2(side*26,roundf(8 + 30*remaining + side*4))
+			var ink := Color(INK,alpha)
+			var mint := Color(GamePalette.HEAL_GREEN,alpha)
+			draw_rect(Rect2(cross-Vector2(4,9),Vector2(8,18)),ink)
+			draw_rect(Rect2(cross-Vector2(9,4),Vector2(18,8)),ink)
+			draw_rect(Rect2(cross-Vector2(2,7),Vector2(4,14)),mint)
+			draw_rect(Rect2(cross-Vector2(7,2),Vector2(14,4)),mint)
+			draw_rect(Rect2(cross-Vector2(2,2),Vector2(4,4)),Color(WHITE,alpha))
+	if _state <= 0: return
 	var bloom := 1.0 - smoothstep(0.0,0.23,_age)
 	var at := Vector2(0,-roundf(sin(_age*5)*2))
 	var zoom := 1.0+0.24*bloom

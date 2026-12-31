@@ -35,6 +35,8 @@ var beast_powers: Node2D
 var _blessing_pending: = -1
 
 var diagnostic_mode: = "normal"
+var counters := preload("res://script/guardian_counters.gd").new()
+var counter_ui := preload("res://script/guardian_counter_ui.gd").new()
 var reversal := preload("res://script/boss_reversal.gd").new()
 
 
@@ -69,6 +71,8 @@ var _forge_stage_seen := 0
 signal game_over(stats: Dictionary)
 
 func _ready() -> void :
+	counter_ui.name = "GuardianCounterUI"
+	add_child(counter_ui)
 	reversal.name = "BossReversal"
 	add_child(reversal)
 	pickup_container.child_entered_tree.connect(_pickup_entered)
@@ -1233,9 +1237,14 @@ func prepare_reversal_sparring(stage_num: int) -> void:
 	spawner.boss_show_up()
 
 const GUARDIAN_BUILDS := [&"guardian_3",&"guardian_4",&"guardian_5",&"guardian_6"]
-const GUARDIAN_KIT := {"pickup_up":1,"light_thorn":3,"thorn_whip":3,"lightning_whip":3,"gun_up":3,"drone_up":2,"speed_up":1,"critical_glasses":3}
+const GUARDIAN_KIT := {"pickup_up":1,"gun_up":3,"drone_up":2,"speed_up":1,"critical_glasses":3}
+const PRACTICE_SETS := [
+	["light_thorn","thorn_whip","lightning_whip"],
+	preload("res://script/summon_stats.gd").IDS,
+	EQUIPMENT_COMBOS.WILDFIRE_MEMBERS,
+]
 
-func prepare_guardian_sparring(stage_num: int) -> void:
+func prepare_guardian_sparring(stage_num: int, kit := 0) -> void:
 	current_level = 15
 	player.apply_level_growth(current_level)
 	spawner.handle_level_up(current_level)
@@ -1244,10 +1253,14 @@ func prepare_guardian_sparring(stage_num: int) -> void:
 	level_manager.label.text = L10n.text("Level: %d (Guardian test)") % current_level
 	for id in GUARDIAN_KIT:
 		for i in GUARDIAN_KIT[id]: _on_upgrade_selected(id,0)
+	for id in PRACTICE_SETS[kit]:
+		for i in 3: _on_upgrade_selected(id,0)
 	for i in stage_num-3: beast_powers.unlock(i)
 	player.full_heal()
+	spawner.preview_counter(stage_num)
 	spawner.debug_start_beast(stage_num)
 	weather.stop()
+	if kit == 1: summons.request_board()
 
 func prepare_beast_debug(stage_num: int) -> void :
 	current_level = 6 + (stage_num - 3) * 2
@@ -1378,6 +1391,7 @@ func refresh_language() -> void:
 	weather._caption_stamp=-1
 	weather._caption.text=L10n.text(weather.NAMES[weather.current_weather])+" · "+weather.time_name()+" · "+L10n.text(weather.HAZARD_NAMES[weather.hazard_kind])
 	beast_powers.refresh_language()
+	counter_ui.refresh_language()
 	equipment_panel.refresh_language()
 	if is_instance_valid(rest_hub) and rest_hub.visible:
 		rest_hub._refresh_reward_numbers()

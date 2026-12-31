@@ -91,6 +91,8 @@ var _arm_cd := 0.0
 var _age := -1.0
 var _hits := 0
 var _caught: Node2D
+# Counter guardians are linked to the arm's contacts, never physically held.
+var _counter_target: Node2D
 var _from := Vector2.ZERO
 var _facing := Vector2.RIGHT
 var _body_layer := 1
@@ -338,16 +340,16 @@ func _active(a: Node2D) -> bool:
 	if "boss_current_health" in a: return a.boss_current_health>0 and not a.is_dying
 	return not ("health" in a) or a.health>0
 
-func _strike(a: Node2D,amount: float,direction: Vector2) -> void:
+func _strike(a: Node2D,amount: float,direction: Vector2, attack: StringName = &"atlas_slam") -> void:
 	if _running and _active(a):
-		a.apply_hit({"damage":amount,"direction":direction,"source":self,"hitstop":false,"budget_impact":true})
+		a.apply_hit({"attack":attack,"damage":amount,"direction":direction,"source":self,"hitstop":false,"budget_impact":true})
 
-func _blast(center: Vector2,radius: float,amount: float,skip: Node2D=null, knock := 0.0) -> void:
+func _blast(center: Vector2,radius: float,amount: float,skip: Node2D=null, knock := 0.0, attack: StringName = &"atlas_cannon") -> void:
 	for a in CombatTargets.in_radius(center,radius*radius,game):
 		if not _running: return
 		if not is_instance_valid(a) or a==skip: continue
 		var direction := center.direction_to(a.global_position)
-		_strike(a,amount,direction)
+		_strike(a,amount,direction,attack)
 		if knock>0 and _running and is_instance_valid(a) and a.has_method("apply_blast_impulse") and _active(a):
 			a.apply_blast_impulse(direction*knock,0.24)
 
@@ -506,7 +508,7 @@ func _beam(b: Bot,echo: bool) -> void:
 		var d := a.global_position-at
 		var body := 16.0 if "boss_current_health" in a else 9.0
 		if a!=_caught and d.dot(b.aim)>=0 and absf(d.cross(b.aim))<=width*0.5+body:
-			_strike(a,damage,b.aim)
+			_strike(a,damage,b.aim,&"bot_laser")
 
 func _tick_lance(b: Bot,dt: float) -> void:
 	_lance_cd -= dt
@@ -593,7 +595,7 @@ func _rockets(dt: float) -> void:
 			r.target = null
 			landed+=1
 			_pulse(&"blast",r.pos,r.radius,GOLD,0.34)
-			_blast(r.pos,r.radius,r.dmg)
+			_blast(r.pos,r.radius,r.dmg,null,0.0,&"bot_rocket")
 			if not _running: return
 
 func _body() -> Node2D:
@@ -641,6 +643,7 @@ func _tick_boarding(dt: float) -> bool:
 func _release() -> void:
 	if is_instance_valid(_caught): CONTROL.release(_caught,self)
 	_caught = null
+	_counter_target = null
 	_age = -1
 	_hits = 0
 
@@ -670,26 +673,31 @@ func land(at: Vector2) -> void:
 	var radius := 120.0 if rank>=9 else 80.0
 	_pulse(&"land",at,radius,LIME,0.42)
 	game.combat_feedback.camera_impulse(2.5,Vector2.DOWN)
-	_blast(at,radius,_power(float(mech.dmg)*(2.0 if rank>=9 else 1.0),3),null,450.0)
+	_blast(at,radius,_power(float(mech.dmg)*(2.0 if rank>=9 else 1.0),3),null,450.0,&"atlas_slam")
 
 func _grab() -> void:
 	var reach: float = mech.grabRange
 	var winner: Node2D
+	var resisted := false
 	var score := INF
 	for t in CombatTargets.in_radius(_origin,reach*reach,game):
 		var d := _origin.distance_squared_to(t.global_position)
 		if "boss_current_health" in t: d-=150000
 		elif t.get(&"is_elite"): d-=60000
-		if d<score and CONTROL.can_grab(t):
+		if d >= score: continue
+		var counter: bool = t.has_method("counters_control") and t.counters_control()
+		if counter or CONTROL.can_grab(t):
 			score = d
 			winner = t
-	if winner and CONTROL.try_grab(winner,self):
+			resisted = counter
+	if winner and (resisted or CONTROL.try_grab(winner,self)):
 		_age = 0
 		_hits = 0
 		_from = winner.global_position
-		_caught = winner
+		_counter_target = winner if resisted else null
+		_caught = null if resisted else winner
 		_arm_cd = mech.grabCd
-		catches+=1
+		if not resisted: catches+=1
 	else: _arm_cd = 0.70 if hostile else 0.14
 
 func _pose_captive(age: float) -> void:
@@ -727,6 +735,10 @@ func _slam() -> void:
 	# sparks, the crack and the damage disc on that same ground contact.
 	if is_instance_valid(held) and CONTROL.is_held(held,self):
 		at += held.global_position - (_origin + ART.grip_offset(ART.impact_age(_hits)))
+	elif is_instance_valid(_counter_target) and _active(_counter_target) and _counter_target.counters_control():
+		# The ward steals energy at each contact. Keep the blast at the
+		# fist and exclude the linked body from a second hit by the disc.
+		held = _counter_target
 	else:
 		held = null
 	var amount := _power(float(mech.slamDmg)*(1.5 if last else 0.75),3)
@@ -737,7 +749,9 @@ func _slam() -> void:
 	if held != null: _strike(held,amount,Vector2.DOWN)
 	# A fatal hit finishes as ground strikes, without double hitting the captive.
 	if not _running or not grabbing(): return
-	_blast(at,mech.slamRadius,amount,held if is_instance_valid(held) else null,112.0)
+	if is_instance_valid(held) and held == _counter_target and held.counter_control():
+		_pulse(&"siphon",at,4,GamePalette.HEAL_GREEN,0.22,held.global_position-Vector2(0,24))
+	_blast(at,mech.slamRadius,amount,held if is_instance_valid(held) else null,112.0,&"atlas_slam")
 
 func _tick_pilot(dt: float) -> void:
 	if rank<=0: return

@@ -23,6 +23,7 @@ var mobile_controls: CanvasLayer = null
 var fullscreen_toggle: CanvasLayer = null
 var settings_page: CanvasLayer = null
 var guardian_practice: Control
+var _practice_counters := preload("res://script/guardian_counters.gd").new()
 var reversal_practice: Control
 var _test_mode: StringName = &""
 var _rolled_start := false
@@ -160,7 +161,9 @@ func _open_reversal(selected := 0) -> void:
 	build_version_label.hide()
 	reversal_practice.open(selected)
 
-func _open_guardians(selected := 0) -> void:
+func _open_guardians(selected := 0, fresh := true) -> void:
+	debug_page.hide()
+	if fresh: _practice_counters = preload("res://script/guardian_counters.gd").new()
 	if guardian_practice == null:
 		guardian_practice = preload("res://script/guardian_practice.gd").new()
 		$mainUI/Control.add_child(guardian_practice)
@@ -168,6 +171,8 @@ func _open_guardians(selected := 0) -> void:
 		guardian_practice.back.connect(show_main_menu)
 	menu_page.hide()
 	build_version_label.hide()
+	if fresh: guardian_practice.selected_kit = 0
+	guardian_practice.set_counters(_practice_counters.kinds, _practice_counters.immunity)
 	guardian_practice.open(selected)
 
 func _start_pursuit() -> void:
@@ -424,7 +429,7 @@ func _on_game_end_ui_main_menu_pressed() -> void :
 	await load_new_game()
 
 	show_main_menu()
-	if returning_to >= 0: _open_guardians(returning_to)
+	if returning_to >= 0: _open_guardians(returning_to, false)
 	if reversed_stage >= 0: _open_reversal(reversed_stage)
 	_returning_home = false
 
@@ -628,7 +633,9 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 	if mode in game.REVERSAL_BUILDS:
 		game.prepare_reversal_sparring(1 + game.REVERSAL_BUILDS.find(mode))
 	if mode in game.GUARDIAN_BUILDS:
-		game.prepare_guardian_sparring(3 + game.GUARDIAN_BUILDS.find(mode))
+		game.counters = _practice_counters
+		var kit: int = guardian_practice.selected_kit if guardian_practice != null else 0
+		game.prepare_guardian_sparring(3 + game.GUARDIAN_BUILDS.find(mode), kit)
 	if str(mode).begins_with("beast_"):
 		game.prepare_beast_debug(int(str(mode).trim_prefix("beast_")))
 	_starting_run = false

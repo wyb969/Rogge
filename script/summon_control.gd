@@ -250,13 +250,17 @@ static func release(target: Node2D, controller: Node2D) -> void:
 static func taunt(target: Node2D, controller: Node2D, shred: float) -> void:
 	if not is_instance_valid(target) or not is_instance_valid(controller) or target.is_queued_for_deletion(): return
 	if not "summon_taunter" in target: return
-	if target.has_method("rejects_taunt") and target.rejects_taunt(): return
+	if target.has_method("rejects_taunt") and target.rejects_taunt():
+		if target.has_method("counter_taunt"): target.counter_taunt(controller,true)
+		return
 	if target.summon_taunter != controller:
 		target.summon_taunter = controller
 		if target.has_method("_begin_taunt"): target._begin_taunt()
 	target.summon_shred = clampf(shred, 0.0, 1.0)
 
 static func clear_taunt(target: Node2D, controller: Node2D) -> void:
+	if is_instance_valid(target) and target.has_method("counter_taunt"):
+		target.counter_taunt(controller,false)
 	if is_instance_valid(target) and controller != null and target.get(&"summon_taunter") == controller:
 		target.summon_shred = 0.0
 		target.summon_taunter = null

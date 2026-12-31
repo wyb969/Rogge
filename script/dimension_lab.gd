@@ -99,9 +99,9 @@ func _live(actor) -> bool:
 func _nearest(at: Vector2, reach: float, excluded := {}) -> Node2D:
 	return CombatTargets.nearest_hittable(at, reach * reach, game, excluded)
 
-func _hit(actor, damage: float, direction: Vector2) -> void:
+func _hit(actor, damage: float, direction: Vector2, attack: StringName = &"portal_gun") -> void:
 	if _live(actor):
-		actor.apply_hit({"hitstop": false, "budget_impact": true, "damage":damage,"direction":direction,"source":self})
+		actor.apply_hit({"attack":attack, "hitstop": false, "budget_impact": true, "damage":damage,"direction":direction,"source":self})
 
 func _open(origin: Vector2, nearest: Node2D) -> void:
 	heading = origin.direction_to(nearest.global_position)
@@ -194,7 +194,7 @@ func _zap(origin: Vector2, first: Node2D, burst: bool) -> void:
 		var pos := target.global_position
 		_arc(origin + Vector2(0,-15) if burst else at,pos)
 		used[target] = true
-		_hit(target,stats.damage*(1.5 if burst else 1.0),at.direction_to(pos))
+		_hit(target,stats.damage*(1.5 if burst else 1.0),at.direction_to(pos),&"worker_zap" if burst else &"micro_cell")
 		if epoch != cancellations or not game.variety._battle_active(): return
 		at = pos
 		if not burst and i+1 < int(stats.count):
@@ -228,7 +228,7 @@ func _tick_worker(dt: float) -> void:
 		receipt_sound.pitch_scale = 1.0 if powered else 1.2
 		receipt_sound.play()
 		if powered: _zap(dest,worker,true)
-		if epoch == cancellations and game.variety._battle_active(): _hit(worker,profiles.errand_box.damage,departure.direction_to(dest))
+		if epoch == cancellations and game.variety._battle_active(): _hit(worker,profiles.errand_box.damage,departure.direction_to(dest),&"errand_box")
 
 func _physics_process(dt: float) -> void:
 	if not game.variety._battle_active():

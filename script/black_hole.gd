@@ -126,7 +126,10 @@ func _scan(elapsed: float) -> void:
 		if not actor.has_method("apply_hit"): continue
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		var id := actor.get_instance_id()
-		if not _exposed.has(id): _exposed[id] = {"actor": weakref(actor), "dose": 0.0, "inside": true}
+		if not _exposed.has(id):
+			_exposed[id] = {"actor": weakref(actor), "dose": 0.0, "inside": true}
+			# A field attempts a pull on entry, not on every 50 ms scan.
+			if actor.has_method("counter_control"): actor.counter_control()
 		var entry: Dictionary = _exposed[id]
 		entry.inside = true
 		entry.dose += elapsed

@@ -119,7 +119,7 @@ func cast_selected() -> bool:
 				if enemy.has_signal("boss_defeated"):
 					damage = minf(float(enemy.health_max_value) * 0.06, 420.0)
 				if enemy.has_method("apply_hit"):
-					enemy.apply_hit({"damage": damage, "direction": Vector2.ZERO, "from_status": true, "ignore_side_bonus": true})
+					enemy.apply_hit({"attack":&"thunder_blessing", "damage": damage, "direction": Vector2.ZERO, "from_status": true, "ignore_side_bonus": true})
 			if not _bolt_targets.is_empty():
 				game.show_lightning_strikes(_bolt_targets, game.LIGHTNING_FX.GOLD)
 			for shot in get_tree().get_nodes_in_group("enemy_projectile"):

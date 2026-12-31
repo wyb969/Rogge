@@ -99,5 +99,5 @@ func _strike(center: Vector2) -> void:
 		if not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 		if actor.has_method("vulnerable") and not actor.vulnerable(): continue
 		_fx.contact(actor.global_position)
-		actor.apply_hit({"impact_sound": &"steel", "hitstop": first, "budget_impact": true, "damage": damage, "direction": center.direction_to(actor.global_position), "source": self})
+		actor.apply_hit({"attack":&"draw_slash", "impact_sound": &"steel", "hitstop": first, "budget_impact": true, "damage": damage, "direction": center.direction_to(actor.global_position), "source": self})
 		first = false

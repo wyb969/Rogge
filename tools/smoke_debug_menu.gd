@@ -88,7 +88,8 @@ func _run() -> void:
 	var leading: Array = page.entries.slice(0, 4).map(func(button): return button.name)
 	_expect(&"DebugFiveWhipsButton" in leading, "five whips practice is on page one")
 	_expect(&"DebugDrawSlashButton" in leading, "sword practice is on page one")
-	_expect(&"DebugKnightButton" in leading, "the enhanced stage-two knight is on page one")
+	_expect(&"DebugGuardianButton" in leading, "guardian counter picker is on page one")
+	_expect(page.entries[4].name == &"DebugKnightButton", "the enhanced knight follows the four featured presets")
 	for old in ["DebugNecklaceButton", "DebugWeatherButton", "DebugBeast3Button", "DebugMusicButton", "DebugStabilityButton", "DebugDragonButton", "DebugDimensionButton", "DebugPocketButton"]:
 		_expect(not page.box.has_node(old), "restored old entry removed: " + old)
 	for size in [Vector2i(390,844), Vector2i(320,568), Vector2i(280,480), Vector2i(844,390), Vector2i(640,360), Vector2i(900,500), Vector2i(1440,900)]:

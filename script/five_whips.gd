@@ -212,9 +212,9 @@ func _snapshot(at: Vector2, radius: float) -> void:
 		n += 1
 	_actors.resize(n)
 
-func _hit(actor: Node2D, axis: Vector2, amount: float) -> bool:
+func _hit(actor: Node2D, axis: Vector2, amount: float, attack: StringName) -> bool:
 	var stamp := _generation
-	actor.apply_hit({"damage":amount, "direction":axis, "source":get_parent(),
+	actor.apply_hit({"attack":attack, "damage":amount, "direction":axis, "source":get_parent(),
 		"budget_impact":true, "hitstop":false, "impact_sound":&"wood"})
 	# A final hit can synchronously stop a trial and retire this equipment.
 	if stamp != _generation: return false
@@ -233,7 +233,7 @@ func _roll() -> void:
 		if not get_parent()._live(actor) or wave.seen.has(actor): continue
 		if wave.seen.is_empty(): _sound(preload("res://assest/five_whips/bind.wav"))
 		wave.seen[actor] = true
-		if not _hit(actor, wave.axis, game.player.melee_damage(wave.damage)): return
+		if not _hit(actor, wave.axis, game.player.melee_damage(wave.damage), &"thorn_whip"): return
 		if not get_parent()._live(actor) or not actor.has_method("apply_whip_root"): continue
 		if not actor.apply_whip_root(wave.duration): continue
 		_bound[actor.get_instance_id()] = actor
@@ -258,7 +258,7 @@ func _strike(swing: Dictionary, summoned: bool) -> void:
 		if not get_parent()._live(actor): continue
 		links.append(_positions[i])
 		var amount: float = swing.damage if summoned else game.player.melee_damage(swing.damage)
-		if not _hit(actor, swing.axis, amount): return
+		if not _hit(actor, swing.axis, amount, &"fighter_whip" if summoned else &"lightning_whip"): return
 		if get_parent()._live(actor) and actor.has_method("apply_electric_stun"): _shock(actor)
 	swing.links = links
 

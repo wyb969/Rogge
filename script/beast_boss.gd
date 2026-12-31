@@ -41,6 +41,10 @@ var _active_duration: = 0.3
 var _sequence := preload("res://script/beast_sequence.gd").new()
 var _resolve := preload("res://script/beast_resolve.gd").new()
 var _signs: Node2D
+const COUNTERS := preload("res://script/guardian_counters.gd")
+const GUARDIAN_DAMAGE := preload("res://script/guardian_damage.gd")
+var counter_kind := -1
+var immune_element := -1
 var _encounter := false
 var _rally := false
 var _committed := false
@@ -54,6 +58,14 @@ func configure_encounter(game: Node) -> float:
 		add_child(_signs)
 	_resolve.configure(game, fight_stage)
 	return _resolve.health_scale
+
+func rejects_element(id: int) -> bool:
+	return counter_kind == COUNTERS.ELEMENT and immune_element == id
+
+func apply_burn(data: Dictionary) -> void:
+	# Also covers gasoline, propagation and the extra stack from a gust,
+	# all of which can bypass apply_hit.
+	if not rejects_element(COUNTERS.FIRE): super.apply_burn(data)
 
 func _strike_power(raw: float) -> float:
 	if not _encounter: return raw
@@ -70,26 +82,91 @@ func _guard_damage(raw: float) -> float:
 func _counter_open() -> bool:
 	return _encounter and state == State.RECOVER and not _rally and not is_dying
 
+# Polling immunity never heals. Only a new, nonzero control attempt can
+# trigger the counter, even when a protected cast or phase II is active.
+const CONTROL_HEAL := 0.05
+var _slowed_in_cloud := false
+var _resisted_taunter: Node2D
+
+func counters_control() -> bool:
+	return _encounter and counter_kind == COUNTERS.CONTROL and not is_dying and boss_current_health > 0.0
+
+func counter_control() -> bool:
+	if not counters_control(): return false
+	if is_queued_for_deletion() or get_tree().paused: return true
+	var gain := minf(health_max_value - boss_current_health, health_max_value * CONTROL_HEAL)
+	if gain > 0:
+		boss_current_health += gain
+		health_bar.set_health(boss_current_health)
+	_signs.heal(gain)
+	return true
+
+func _counter_frost_proc() -> void:
+	if not counters_control(): return
+	var run := _burn_owner()
+	if run == null: return
+	var frost: Node = run.freeze_controller
+	if frost.level > 0 and randf() < frost.get_on_hit_chance():
+		counter_control()
+
+func counter_taunt(controller: Node2D, entered: bool) -> void:
+	# Bastion polls every 160 ms. The next attempt starts when it returns.
+	if entered and _resisted_taunter != controller and counters_control():
+		_resisted_taunter = controller
+		counter_control()
+	elif not entered and _resisted_taunter == controller:
+		_resisted_taunter = null
+
+# These effects displace or disable ordinary enemies only. A guardian
+# always refuses them, but a control counter also rewards each attempt.
+func solar_blind(seconds: float) -> bool:
+	if seconds > 0: counter_control()
+	return false
+
+func pocket_shrink(seconds: float) -> bool:
+	if seconds > 0: counter_control()
+	return false
+
+func pocket_launch(_big: bool) -> bool:
+	counter_control()
+	return false
+
+func catch_blood_vortex(source: Node2D) -> bool:
+	if is_instance_valid(source) and counter_control(): return false
+	return super.catch_blood_vortex(source)
+
+func bind_ghost() -> bool:
+	if counter_control(): return false
+	return super.bind_ghost()
+
 # Shorten the actual status, not the physics clock. Damage ticks, attack
 # warnings, poison damage and the shared three-second immunity keep real time.
 func apply_electric_stun(seconds: float) -> void:
+	if rejects_element(COUNTERS.ELECTRIC) or (seconds > 0 and counter_control()): return
 	super.apply_electric_stun(minf(seconds,1.0)*CONTROL_SCALE if _encounter else seconds)
 
 func apply_whip_root(seconds: float) -> bool:
+	if seconds > 0 and counter_control(): return false
 	return super.apply_whip_root(minf(ROOT_CAP,seconds*CONTROL_SCALE) if _encounter else seconds)
 
 func encase_in_blade_ice(ice: RefCounted) -> bool:
+	if rejects_element(COUNTERS.ICE) or (ice != null and counter_control()): return false
 	if not super.encase_in_blade_ice(ice): return false
 	if _encounter: ice.left *= CONTROL_SCALE
 	return true
 
 func set_poison_exposure(active: bool, slow: float, tint: Color) -> void:
+	# Preserve the poison tint and its separate DoT, suppress only the slow.
+	var slowing := active and slow < 1.0
+	if slowing and not _slowed_in_cloud: counter_control()
+	_slowed_in_cloud = slowing
 	super.set_poison_exposure(active,lerpf(1.0,slow,CONTROL_SCALE) if _encounter else slow,tint)
 
 func apply_terrain_impulse(push: Vector2) -> void:
 	if not _encounter:
 		super.apply_terrain_impulse(push)
 		return
+	if not push.is_zero_approx() and counter_control(): return
 	if is_dying or summon_grip != null or is_control_immune(): return
 	_cancel_controlled_attack()
 	terrain_impulse.start(push*0.28,0.28*CONTROL_SCALE,20)
@@ -115,15 +192,18 @@ func _tick_environment_control(delta: float) -> bool:
 	return super._tick_environment_control(delta)
 
 func rejects_taunt() -> bool:
-	return (_encounter and phase == 2) or super.rejects_taunt()
+	return counters_control() or (_encounter and phase == 2) or super.rejects_taunt()
 
 func is_control_immune() -> bool:
-	if super.is_control_immune(): return true
+	if counters_control() or super.is_control_immune(): return true
 	if is_dying: return false
 	if _encounter and phase == 2: return true
 	return _committed and (state == State.WARN or state == State.ACTIVE)
 
 func _reset_control_guard() -> void:
+	if not _encounter or is_dying:
+		_slowed_in_cloud = false
+		_resisted_taunter = null
 	_ghost_age = 0.0
 	_grip_age = 0.0
 	_vortex_age = 0.0
@@ -381,7 +461,14 @@ func _hit() -> void :
 	_strike_prey(_strike_power(65.0 + float(element) * 8.0 + (15.0 if phase == 2 else 0.0)))
 
 func apply_hit(data: Dictionary) -> void :
-	super.apply_hit(data)
+	if is_dying: return
+	var factor := GUARDIAN_DAMAGE.multiplier(data, counter_kind, immune_element)
+	# Rejected packets must not shatter ice, ignite, leech or press the guard.
+	if factor == 0.0: return
+	_resolve_hit(data, factor)
+	if counter_kind == COUNTERS.CONTROL and not data.get("from_status", false) \
+			and not data.get("damage_is_final", false) and float(data.get("damage", 0)) > 0:
+		_counter_frost_proc()
 	if is_dying:
 		if _signs != null: _signs.hide()
 		shapes.clear()

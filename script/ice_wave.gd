@@ -151,13 +151,13 @@ func _erupt(start: Vector2, finish: Vector2, finisher := false) -> void:
 			var had_shell := _shells.has(id)
 			if finisher: _finish_hits[id] = true
 			var point := actor.global_position
-			actor.apply_hit({"impact_sound": &"arcane", "hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
+			actor.apply_hit({"attack":&"ice_wave", "impact_sound": &"arcane", "hitstop": false, "budget_impact": true, "damage": _damage, "direction": _heading, "source": self})
 			if _count == 0: return # A lethal hit can synchronously end the encounter.
 			if finisher and had_shell and level >= 12 and not _splash_used:
 				_splash_used = true
 				for other in CombatTargets.in_radius(point, _radius*_radius*4.0, game):
 					if other == actor or (other.has_method("vulnerable") and not other.vulnerable()): continue
-					other.apply_hit({"damage":_damage*0.55,"from_status":true,"source":self,"hitstop":false})
+					other.apply_hit({"attack":&"ice_wave", "damage":_damage*0.55,"from_status":true,"source":self,"hitstop":false})
 					if _count == 0: return
 			if had_shell or not is_instance_valid(actor) or not CombatTargets.accepts(actor, game): continue
 			if actor.has_method("encase_in_blade_ice") and _rng.randf() < _chance:

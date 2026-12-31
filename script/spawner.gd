@@ -22,6 +22,7 @@ var _spawn_generation: = 0
 const BEAST_BOSS: = preload("res://scenes/beast_boss.tscn")
 const BEAST_DELAYS: = [55.0, 60.0, 65.0]
 var _bosses_cleared: Dictionary = {}
+var _counter_stage := -1
 var _endless_trial: = false
 const KNIGHT_BOSS: = preload("res://scenes/knight_boss.tscn")
 
@@ -160,6 +161,10 @@ func _process(delta: float) -> void :
 			spawn_treasure_guardian()
 	if _boss_fight_active or _endless_trial:
 		return
+	if stage >= 3 and _counter_stage != stage and stage_boss_countdown >= 0.0 \
+			and stage_boss_countdown <= get_parent().counters.LEAD_SECONDS \
+			and (stage != 3 or (_mini_cleared and _mini_reward_claimed)):
+		preview_counter(stage)
 	if stage == 3:
 		stage_boss_countdown = maxf(FINAL_BOSS_AT - run_seconds, 0.0)
 		if run_seconds >= FINAL_BOSS_AT and _mini_cleared and _mini_reward_claimed:
@@ -407,6 +412,18 @@ func _on_elite_timeout() -> void :
 		return
 	spawn(get_random_position(), true)
 
+func preview_counter(value: int, coin := false) -> void:
+	var game := get_parent()
+	var kind: int = game.counters.kind(value)
+	if kind < 0 or _run_closed: return
+	_counter_stage = value
+	game.counter_ui.present(value, kind, game.counters.blocked_element(value), true, coin)
+
+func _clear_counter() -> void:
+	if _counter_stage == -1: return
+	_counter_stage = -1
+	get_parent().counter_ui.clear()
+
 func boss_show_up() -> void :
 	if _run_closed or _boss_fight_active:
 		return
@@ -417,7 +434,9 @@ func boss_show_up() -> void :
 		timer.stop()
 	# Debug presets still support immediate deterministic encounters.
 	var game := get_parent()
-	if game.diagnostic_mode == "normal" or game.reversal.practice:
+	var coin: bool = game.diagnostic_mode == "normal" or game.reversal.practice
+	if stage >= 3: preview_counter(stage, coin)
+	if coin:
 		game.reversal.toss(stage)
 		return
 	var warning = boss_warning_scene.instantiate()
@@ -466,6 +485,12 @@ func spawn_boss() -> void :
 	_wind_turn = 0
 	var count: = 2 if stage == 5 else 1
 	var scene := _guardian_scene()
+	# Raw spawn_boss fixtures bypass the challenge screen. Campaign, reversal
+	# and the sparring picker all arm the exact rule that the player saw.
+	var game := get_parent()
+	var kind: int = game.counters.kind(stage) if _counter_stage == stage else -1
+	var immunity: int = game.counters.blocked_element(stage) if kind >= 0 else -1
+	if kind >= 0: game.counter_ui.present(stage, kind, immunity, false)
 	for role in count:
 		var boss_instance: Node2D = scene.instantiate()
 		if boss_instance.has_method("configure_stage"):
@@ -482,7 +507,9 @@ func spawn_boss() -> void :
 			# Difficulty follows the human side, including after the coin turns.
 			health_factor = get_parent().reversal.health_factor(health_factor)
 		if stage >= 3:
-			health_factor *= boss_instance.configure_encounter(get_parent())
+			boss_instance.counter_kind = kind
+			boss_instance.immune_element = immunity
+			health_factor *= boss_instance.configure_encounter(game)
 		boss_instance.apply_difficulty_health(health_factor)
 		var offset: = 220.0 * Vector2.RIGHT.rotated(randf_range(0, TAU))
 		if stage >= 2:
@@ -529,6 +556,7 @@ func _on_boss_defeated(dead_boss: Node2D = null) -> void :
 	_drop_necklace_orb(dead_boss)
 	if stage == 5 and not _active_bosses.is_empty():
 		return
+	_clear_counter()
 	_bosses_cleared[stage] = true
 	_boss_fight_active = false
 	if stage >= 3:
@@ -783,6 +811,7 @@ func begin_free_trial() -> void :
 	AudioManager.play_game_bgm(stage)
 
 func stop_run() -> void :
+	_clear_counter()
 	_run_closed = true
 	_spawn_generation += 1
 	_boss_fight_active = false

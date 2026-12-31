@@ -213,7 +213,8 @@ func _scan_gust() -> void:
 			actor.apply_burn({"burn_stacks": 1, "burn_dps": actor.burn_dps})
 		elif _sparks_sent < MAX_SPARKS and actor.has_method("apply_burn"):
 			_fire_targets.append(actor)
-		if actor.has_method("apply_airflow"):
+		if actor.has_method("counter_control"): actor.counter_control()
+		elif actor.has_method("apply_airflow"):
 			actor.apply_airflow(_direction * float(_stats.push_speed), 0.36)
 			var wake: Dictionary = _wakes[_wake_slot]
 			wake.actor = ref

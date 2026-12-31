@@ -1,6 +1,12 @@
 extends SceneTree
 var failures: Array[String] = []
 var main: Node
+
+static func wait_for_fall(trial: Node) -> void:
+	var deadline := Time.get_ticks_msec() + 3000
+	while trial.flow == trial.TrialFlow.FALLING and Time.get_ticks_msec() < deadline:
+		await trial.get_tree().process_frame
+
 func _init() -> void :
 	call_deferred("_run")
 func _expect(ok: bool, message: String) -> void :
@@ -114,7 +120,18 @@ func _run() -> void :
 	_expect(trials.active_fight() and trials.elapsed == 0 and get_nodes_in_group("trial_enemy").size() == 1, "retry resets timer/health and creates one target")
 	trials.enemy.set_physics_process(false)
 	game.player.hurt_lock = 0
+	var fell_at := Time.get_ticks_msec()
+	var kills: int = game.spawner.enemy_killed_num
 	game.player.receive_attack(game.player.max_player_health * 2)
+	_expect(game._death_presented and not paused and not trials._modal.visible and trials.blocks_rewards() and not trials.active_fight(), "lethal damage keeps the arena visible and closes the attempt")
+	trials._process(61.0)
+	trials.enemy.apply_hit({"damage":1000000.0})
+	trials._on_enemy_defeated(trials._token)
+	trials.start_attempt()
+	trials.player_fell()
+	_expect(trials.flow == trials.TrialFlow.FALLING and trials.elapsed == 0 and game.spawner.enemy_killed_num == kills and not game.beast_powers.cast(0), "no timeout, posthumous kill, retry, duplicate fall or healing during the beat")
+	await wait_for_fall(trials)
+	_expect(Time.get_ticks_msec() - fell_at >= 1490 and paused and is_equal_approx(Engine.time_scale, 1.0) and not has_meta("player_death_slowmo"), "trial defeat waits 1.5 real seconds and restores normal time")
 	_expect(trials.flow == trials.TrialFlow.RESULT and not game._death_presented, "trial death opens retry UI instead of destroying the run")
 	trials.continue_button.pressed.emit()
 	await process_frame
@@ -188,7 +205,10 @@ func _run() -> void :
 	_expect(game.trials.flow == game.trials.TrialFlow.INTRO and game.spawner.stage == 4, "normal route inserts strength after the second divine beast's blessing")
 
 	game.trials.start_button.pressed.emit()
+	game.player.receive_attack(1000000.0)
+	_expect(game.trials.flow == game.trials.TrialFlow.FALLING and has_meta("player_death_slowmo"), "interruption begins during the fall")
 	await main._launch_run(&"trial_power")
+	_expect(not has_meta("player_death_slowmo") and is_equal_approx(Engine.time_scale, 1.0) and not main.game._death_presented, "replacing a falling trial restores the clock and cancels its result")
 	_expect(get_nodes_in_group("trial_enemy").is_empty() and main.game.trials.flow == main.game.trials.TrialFlow.INTRO, "new run leaves no old trial actor or running timer")
 	if main.game.SPEED_TRIAL_ENABLED:
 

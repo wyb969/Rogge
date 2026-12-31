@@ -89,6 +89,7 @@ func _duel(campaign: bool, win: bool) -> void:
 		t.elapsed = 42.5
 		check(powers.cast(3) and powers.barrier_left>0, "earned guardian usable")
 		p.receive_attack(1000000.0,boss)
+		await preload("res://tools/smoke_trials.gd").wait_for_fall(t)
 		check(paused and t.flow==t.TrialFlow.RESULT and t.enemy==null and not g._death_presented, "lethal damage pauses the run")
 		check(not t.results.has("shuo") and results.is_empty() and not g.spawner._endless_trial, "no premature run result or advance")
 		check(t._body.text.contains("25%") and t._body.text.contains("42.5"), "last attempt details survive arena cleanup")

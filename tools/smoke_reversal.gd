@@ -155,6 +155,19 @@ func _campaign() -> void:
 	check(b.rush_timer.is_stopped() and b.reversal==g.reversal and g.player.player_health==g.player.max_player_health,"real pilot and normalized opponent")
 	check(not main.mobile_controls.dash_button.visible,"hide hero dash")
 	check(not g.player.health_damaged.is_connected(g.damage_flash.flash),"no friendly hurt flash")
+	var flash: Node = g.damage_flash
+	var fx: Node = g.combat_feedback
+	var shake_before: float = fx._shake
+	var stops_before: int = fx.impact_feedback.stops
+	var hp_before: float = g.player.player_health
+	g.player.receive_attack(15.0,b)
+	check(g.player.player_health < hp_before and not flash._rect.visible and fx._shake == shake_before and fx.impact_feedback.stops == stops_before, "AI damage stays local, hp %s/%s shake %s/%s stops %s/%s" % [g.player.player_health,hp_before,fx._shake,shake_before,fx.impact_feedback.stops,stops_before])
+	g.player.shield = 12
+	b.apply_hit({"damage":1.0, "damage_is_final":true, "hitstop":false})
+	check(flash._rect.visible and fx._shake > 0.0, "first point of pilot damage has screen feedback")
+	fx._shake = 0.0
+	b.apply_hit({"damage":1.0, "damage_is_final":true, "hitstop":false})
+	check(fx._shake == 0.0, "rapid pilot damage cannot restart camera impulses")
 	var pos: Vector2 = b.global_position
 	mobile.controls_enabled = true
 	mobile.set_move_vector(Vector2.DOWN)
@@ -186,7 +199,10 @@ func _campaign() -> void:
 	await physics_frame
 	b = g.reversal.pilot
 	check(b!=a and b.role==1 and b.dive,"take over diver")
+	a.apply_hit({"damage":1.0, "damage_is_final":true, "hitstop":false})
+	check(not g.damage_flash._rect.visible, "the other falcon never drives screen feedback")
 	_hit(b)
+	check(not g._death_presented and not paused and not b.visible, "first falcon transfers control without slow motion")
 	check(g.reversal.pilot==a and g.reversal.fighting() and g.spawner.enemy_killed_num==0 and b.is_dying,"handover without early settlement")
 	await _reward(g,5,2)
 	await _home()
@@ -195,16 +211,26 @@ func _campaign() -> void:
 		g = await _start(true,2,true)
 		var knight: Node = g.reversal.pilot
 		check(is_equal_approx(knight.health_max_value,knight.MAX_HEALTH*[1.2,1.0,0.8][difficulty]),"tails applies knight difficulty to the human side once")
+		var start := Time.get_ticks_msec()
 		_hit(knight)
 		check(g.reversal.mode==g.reversal.Mode.LOST and not g.spawner._rest_open,"boss loss")
+		check(knight.visible and not paused and g._death_presented and Engine.time_scale < 0.2,"pilot stays visible in slow motion")
 		g.reversal._process(1.0)
+		check(not g.spawner._run_closed,"victory pause cannot skip the fall")
+		while not g.spawner._run_closed and Time.get_ticks_msec() - start < 2600:
+			await process_frame
+		var elapsed := Time.get_ticks_msec() - start
+		print("Pilot fall: ", elapsed, " ms")
+		check(elapsed >= 1499 and elapsed < 2400 and is_equal_approx(Engine.time_scale,1.0),"1.5 real seconds with a normal clock after loss")
 		check(g.spawner._run_closed and g.spawner.enemy_killed_num==0 and not g.spawner._bosses_cleared.has(2) and not is_instance_valid(g.reversal.reward),"lost run pays nothing")
 		await _home()
 	root.get_node("SettingsStore").set_difficulty(1)
 
 func _practice() -> void:
-	main._open_reversal()
+	main._on_debug_button_pressed()
+	main.debug_page.box.get_node("DebugReversalButton").pressed.emit()
 	var menu: Control = main.reversal_practice
+	check(menu.visible and not main.debug_page.visible and paused, "debug opens guaranteed tails without resuming")
 	for resolution in [Vector2i(320,568),Vector2i(390,844),Vector2i(844,390),Vector2i(1280,720)]:
 		root.size = resolution
 		await _frames(3)

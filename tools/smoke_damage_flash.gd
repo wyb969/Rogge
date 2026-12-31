@@ -58,6 +58,7 @@ func _run() -> void :
 	_expect( not flash._rect.visible, "ending the run immediately clears the flash")
 	await main._on_game_end_ui_retry_pressed()
 	_expect( not main.game.damage_flash._rect.visible, "Retry has no stale red flash")
+	await _defeat(main)
 	if failures.is_empty(): print("DAMAGE FLASH OK: real damage, shields/dash, bounded repeated hits, wall-clock fade, viewport coverage and run reset")
 	else:
 		for failure in failures: push_error(failure)
@@ -70,3 +71,29 @@ func _wait_for_real_fade(flash: Node) -> void :
 	var deadline: = Time.get_ticks_msec() + 1500
 	while Time.get_ticks_msec() < deadline and (flash._rect.visible or Time.get_ticks_msec() - flash._last_flash_msec < 350):
 		await process_frame
+
+func _defeat(main: Node) -> void:
+	var game: Node = main.game
+	game.weather.stop()
+	game.spawner.spawn_boss()
+	var boss: Node = game.spawner._active_bosses.front()
+	var p: Node = game.player
+	var results := []
+	game.game_over.connect(func(stats: Dictionary): results.append(stats.victory))
+	var start := Time.get_ticks_msec()
+	p.receive_attack(1e6, boss)
+	boss.apply_hit({"damage":1e8, "damage_is_final":true})
+	game.on_player_died()
+	_expect(game._death_presented and not paused and p.animated_sprite_2d.animation == p._clip("defeat"), "lethal hit starts the visible fall")
+	var frames := {}
+	var slow := true
+	while results.is_empty() and Time.get_ticks_msec()-start < 2600:
+		frames[p.animated_sprite_2d.frame] = true
+		slow = slow and is_equal_approx(Engine.time_scale,0.15)
+		await process_frame
+	var elapsed := Time.get_ticks_msec()-start
+	print("Hero fall: ", elapsed, " ms, frames ", frames.keys())
+	_expect(elapsed >= 1499 and elapsed < 2400 and slow, "last attack cannot overwrite the 1.5s death clock")
+	_expect(frames.has_all([0,1,2,3]), "all four hero poses play before settlement")
+	_expect(results == [false] and not game.spawner._bosses_cleared.has(1), "simultaneous kill gives exactly one loss without a stage reward")
+	_expect(not has_meta("player_death_slowmo") and Engine.time_scale==1.0, "death releases the global clock")

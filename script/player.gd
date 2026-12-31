@@ -836,8 +836,12 @@ func receive_attack(amount: float, _source: Node = null) -> void :
 		var direction: = Vector2.ZERO
 		if is_instance_valid(_source) and _source is Node2D:
 			direction = (_source.global_position - global_position).normalized()
-		feedback.hurt(global_position, direction, hp_loss <= 0)
-		if hp_loss > 0: feedback.impact_feedback.pulse(self,animated_sprite_2d,true)
+		if reversal == null:
+			feedback.hurt(global_position, direction, hp_loss <= 0)
+			if hp_loss > 0: feedback.impact_feedback.pulse(self,animated_sprite_2d,true)
+		elif hp_loss > 0:
+			# Damage to the AI is local to its sprite, never a player shake.
+			feedback.impact_feedback.pulse(self,animated_sprite_2d,false,false)
 	player_health = max(0.0, player_health - hp_loss)
 	health_bar.set_health(player_health)
 	_sync_shield_visuals()
@@ -857,11 +861,14 @@ func play_hit_tween() -> void :
 	animated_sprite_2d.modulate = Color.WHITE
 
 func die() -> void :
+	electric_stun_left = 0.0
 	whip_root_left = 0.0
+	_action_left = 0.0
 	player_died.emit()
 	if player_health <= 0:
-		# The end-of-run beat slows the world, but the four defeat poses fit its real duration.
-		animated_sprite_2d.play(_clip("defeat"), 1.0 / maxf(Engine.time_scale, 0.005))
+		# Four poses over the first 1.14 real seconds, then hold the landing.
+		var speed := 0.5 / Engine.time_scale if reversal == null and get_tree().has_meta(&"player_death_slowmo") else 1.0
+		animated_sprite_2d.play(_clip("defeat"), speed)
 
 func play_ring_tween() -> void :
 	if player_ring == null:

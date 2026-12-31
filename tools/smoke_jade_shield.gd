@@ -120,6 +120,8 @@ func _run() -> void:
 	trials.start_attempt()
 	layout(0.0, false, "retry")
 	hit(100000.0)
+	check(not bar.visible and not paused and trials.flow == trials.TrialFlow.FALLING, "the health bar hides at impact")
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(trials)
 	check(not bar.visible and paused, "death hides the bar")
 	trials.retry_button.pressed.emit()
 	player.notify_enemy_killed()

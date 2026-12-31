@@ -151,6 +151,7 @@ func _ready() -> void :
 		break
 
 func _open_reversal(selected := 0) -> void:
+	debug_page.hide()
 	if reversal_practice == null:
 		reversal_practice = preload("res://script/guardian_practice.gd").new()
 		reversal_practice.reverse_mode = true

@@ -97,9 +97,12 @@ func _tag(body: Node2D, label: String, color: Color, lift: float) -> void:
 func _paint() -> void:
 	if duel == null or not is_instance_valid(duel.pilot): return
 	if not duel.fighting():
-		var win: bool = duel.mode == duel.Mode.WON
-		canvas.draw_rect(Rect2(Vector2.ZERO,canvas.size),Color(INK,0.56))
-		_text(L10n.text("反转胜利") if win else L10n.text("首领战败"),canvas.size*0.5,28*_ui,GOLD if win else CORAL)
+		if duel.mode == duel.Mode.LOST:
+			# The shared veil already frames the fallen pilot.
+			_text(L10n.text("首领战败"),canvas.size*Vector2(0.5,0.79),24*_ui,CORAL)
+		elif duel.mode == duel.Mode.WON:
+			canvas.draw_rect(Rect2(Vector2.ZERO,canvas.size),Color(INK,0.56))
+			_text(L10n.text("反转胜利"),canvas.size*0.5,28*_ui,GOLD)
 		return
 	if get_tree().paused: return
 	var camera := get_viewport().get_camera_2d()

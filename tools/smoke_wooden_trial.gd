@@ -132,9 +132,13 @@ func _run() -> void:
 	trials._process(0.5)
 	player.hurt_lock = 0
 	player.receive_attack(1000000)
+	trials._process(60.0)
+	_expect(trials.flow == trials.TrialFlow.FALLING and trials.elapsed == 0.5 and trials.horde.alive_count() > 0 and not paused, "fall keeps the horde visible without running out the clock")
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(trials)
 	_expect(trials.flow == trials.TrialFlow.RESULT and not trials._passed and not player.movement_locked and not game._death_presented and trials.horde.alive_count() == 0, "death fails the trial, clears crowd/lock and offers Retry instead of destroying the run")
 	await _modal_fits(trials)
 	trials.retry_button.pressed.emit()
+	_expect(player.animated_sprite_2d.animation == player._clip("idle"), "locked retry restores the upright pose")
 	_expect(trials.active_fight() and trials.elapsed == 0 and player.player_health == player.max_player_health and player.movement_locked and trials.horde.spawned == 0, "Retry gives full health and one fresh minute without duplicate waves")
 	game.end_game()
 	_expect(not player.movement_locked and not trials.horde.active and trials.horde.alive_count() == 0, "interrupted run cleans lock and owned enemies")

@@ -356,7 +356,7 @@ func stop_charge() -> void :
 	is_charging = false
 	animation_player.play("idle")
 	velocity = Vector2.ZERO
-	if is_instance_valid(player): update_facing_direction(_prey_position())
+	if reversal == null and is_instance_valid(player): update_facing_direction(_prey_position())
 	charge_state = ChargeState.RECOVER
 	_state_left = 0.34 if _combo_left > 0 else (0.8 if enraged() else 0.64)
 
@@ -590,20 +590,22 @@ func start_defeat_sequence() -> void :
 	hitstop_token += 1
 
 
-	Engine.time_scale = 0.06
+	if not get_tree().has_meta(&"player_death_slowmo"): Engine.time_scale = 0.06
 	sprite_2d.modulate = Color(3.0, 3.0, 3.0, 1.0)
 	_spawn_death_burst(28, Color(1.0, 1.0, 1.0, 1.0))
 	await get_tree().create_timer(0.21, true, false, true).timeout
 
 
-	Engine.time_scale = 0.2
+	if not get_tree().has_meta(&"player_death_slowmo"): Engine.time_scale = 0.2
 	_play_defeat_deform()
 	_spawn_death_burst(40, Color(1.0, 0.55, 0.2, 1.0))
 	await get_tree().create_timer(0.77, true, false, true).timeout
 
 
-	Engine.time_scale = 1.0
-	boss_defeated.emit()
+	# A simultaneous player loss owns the clock and must not pay out a stage.
+	if not get_tree().has_meta(&"player_death_slowmo"):
+		Engine.time_scale = 1.0
+		boss_defeated.emit()
 	queue_free()
 
 func _play_defeat_deform() -> void :

@@ -85,6 +85,7 @@ func _run() -> void:
 	check(b.duel.pressure==pressure,"pause freezes guard")
 	paused=false
 	p.receive_attack(1000000,b)
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(t)
 	check(paused and t.enemy==null and t.retry_button!=null,"real death")
 	t.retry_button.pressed.emit()
 	b=t.enemy

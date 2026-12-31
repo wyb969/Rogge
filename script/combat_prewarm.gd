@@ -24,7 +24,7 @@ func prepare(game: Node) -> void:
 	var background := game.get_node("InfiniteBackground")
 	_samples = [
 		[COIL.BODY, null],
-		[FIELD, null],
+		[FIELD, game.damage_flash._rect.material],
 		[preload("res://script/terrain_tiles.gd").SHEET, null],
 		[preload("res://script/draw_slash_fx.gd").EDGE, null],
 		[COIL.HEAD, game.weather.lighting.shader_material],

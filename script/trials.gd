@@ -6,7 +6,7 @@ signal completed(kind: String, passed: bool, settle: bool)
 const ENEMY: = preload("res://scenes/trial_enemy.tscn")
 const HORDE := preload("res://script/wooden_trial.gd")
 const TITLES := {"power": "力量试炼", "speed": "速度试炼", "wooden": "木头人挑战", "shuo": "月桥决斗", "demon": "心魔"}
-enum TrialFlow{IDLE, INTRO, ACTIVE, RESULT, DONE}
+enum TrialFlow{IDLE, INTRO, ACTIVE, RESULT, DONE, FALLING}
 const RULES: = {
 	"demon": "心魔会随机夺走一半装备，按原等级使用，效果不变。\n冲刺穿过心魔，或冲刺躲开它本体的红区招式，都能自动反击。\n每招只能反击一次。心魔半血后会加速。\n战斗结束后归还全部装备，每次再战都会重新抽取。",
 	"shuo": "击败鸣雷将 · 朔。保留本局装备和神兽技能。\n朔的生命随装备提升，连击时防御增强。朔的攻击随你的生命上限和减伤提升。\n距离过远时朔会加速追击。等红区锁定再绕背。\n不死斩会再斩一次，别急着回到刀路上。\n雷箭落地后会引雷，留在圈内会麻痹 1 秒。\n破防值满 24 点，朔虚弱 2 秒。持续伤害不计。\n拔刀斩加 3 点，激光每束加 1 点。鬼印伤害翻倍。\n远射伤害较低，虚弱条亮度降低后远射加成结束。",
@@ -66,7 +66,7 @@ func active_fight() -> bool:
 	return flow == TrialFlow.ACTIVE
 
 func blocks_rewards() -> bool:
-	return flow in [TrialFlow.INTRO, TrialFlow.ACTIVE, TrialFlow.RESULT]
+	return flow in [TrialFlow.INTRO, TrialFlow.ACTIVE, TrialFlow.FALLING, TrialFlow.RESULT]
 
 # The practice duel shares its actor with the campaign, but ends on its own.
 func next_trial(current: String) -> String:
@@ -179,7 +179,7 @@ func _sparring_menu() -> void:
 	start_button.grab_focus()
 
 func _reroll() -> void:
-	if _sparring() and not active_fight():
+	if _sparring() and flow in [TrialFlow.INTRO, TrialFlow.RESULT]:
 		get_tree().current_scene._launch_run(&"balance_random")
 
 func _watch() -> void:
@@ -249,7 +249,9 @@ func start_attempt() -> void :
 func _process(delta: float) -> void :
 	if flow != TrialFlow.ACTIVE or get_tree().paused:
 		return
-
+	if player.player_health <= 0:
+		player_fell()
+		return
 
 	var active_delta: = delta / maxf(Engine.time_scale, 0.001)
 	elapsed += active_delta
@@ -257,9 +259,7 @@ func _process(delta: float) -> void :
 	game.spawner._sync_run_clock()
 	_update_clock()
 	if kind == "wooden":
-		if player.player_health <= 0:
-			fail(L10n.text("生命耗尽：未能抵挡本次怪潮。"))
-		elif elapsed >= 60.0:
+		if elapsed >= 60.0:
 			_finish(true, "")
 		else:
 			horde.advance(active_delta, elapsed)
@@ -279,6 +279,26 @@ func fail(reason: String) -> void :
 	if flow != TrialFlow.ACTIVE:
 		return
 	_finish(false, reason)
+
+func player_fell() -> void:
+	if not active_fight(): return
+	# Close the attempt at impact. Keep the arena visible until the fall ends.
+	flow = TrialFlow.FALLING
+	var attempt := _token
+	_stop_pilot()
+	_set_controls(false)
+	if is_instance_valid(enemy):
+		enemy.remove_from_group(&"EnemyGroup")
+		if kind == "demon" and is_instance_valid(enemy.arsenal): enemy.arsenal.close()
+	elif kind == "wooden":
+		# Retire live targets before lingering attacks or burns can grant more kills.
+		for actor in get_tree().get_nodes_in_group(&"wooden_trial_enemy"):
+			if actor.get_parent() == game:
+				actor.remove_from_group(&"EnemyGroup")
+				actor.set_physics_process(false)
+	if not await game.play_death_beat(): return
+	if flow != TrialFlow.FALLING or attempt != _token: return
+	_finish(false, L10n.text("生命耗尽：未能抵挡本次怪潮。") if kind == "wooden" else L10n.text("生命耗尽：这次试炼未通过。"))
 
 func _finish(passed: bool, reason: String) -> void :
 	_result_reason=reason
@@ -358,11 +378,14 @@ func _continue(settle: bool) -> void :
 	_set_controls(true)
 	completed.emit(kind, _passed, settle)
 
-func _cleanup_enemy(restore_world := true) -> void :
+func _stop_pilot() -> void:
 	if _pilot!=null:
 		set_physics_process(false)
 		_pilot.stop()
 		_pilot = null
+
+func _cleanup_enemy(restore_world := true) -> void :
+	_stop_pilot()
 	player.set_movement_locked(false)
 	if is_instance_valid(horde): horde.stop()
 	if is_instance_valid(enemy):

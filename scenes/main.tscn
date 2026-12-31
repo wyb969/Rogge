@@ -183,6 +183,10 @@ text = "动态表现 · 彩墨 / 残影 / 投弹"
 layout_mode = 2
 text = "神兽对决"
 
+[node name="DebugReversalButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
+layout_mode = 2
+text = "首领反转"
+
 [node name="DebugWildfireButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "星火燎原"
@@ -287,6 +291,7 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/MenuCenter/VBoxContainer/SettingButton" to="." method="_on_setting_button_pressed"]
 [connection signal="pressed" from="mainUI/Control/MenuCenter/VBoxContainer/DebugButton" to="." method="_on_debug_button_pressed"]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugGuardianButton" to="." method="_open_guardians"]
+[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugReversalButton" to="." method="_open_reversal"]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWildfireButton" to="." method="_launch_run" binds= [&"wildfire"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugFiveWhipsButton" to="." method="_on_debug_five_whips_pressed"]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugAtlasButton" to="." method="_on_debug_atlas_pressed"]

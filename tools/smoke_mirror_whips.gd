@@ -137,9 +137,11 @@ func _run() -> void:
 	hero.player_health = 1
 	hero.hurt_lock = 0.0
 	_advance(final_rig.arcane_weapons,50)
-	check(trial.flow==trial.TrialFlow.RESULT and not trial._passed and paused, "a lethal summon ends the live trial")
+	check(trial.flow==trial.TrialFlow.FALLING and not paused, "a lethal summon closes combat while the hero falls")
 	check(final_rig.arcane_weapons.whips.strikes==1 and final_rig.arcane_weapons.whips.fighter.is_empty(), "lethal hit cancels the remaining four whips")
 	check(hero.mirror_status==null and hero.animated_sprite_2d.visible and hero.electric_stun_left==0, "no posthumous stun or hidden hero")
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(trial)
+	check(trial.flow==trial.TrialFlow.RESULT and not trial._passed and paused, "a lethal summon ends the live trial")
 	check(g.forge.cards==original and g.equipment_panel.five_whips_active, "loss restores the original set")
 	check(g.arcane_weapons.forged_stats.get("lightning_whip", {}) == lightning, "loss returns the upgraded whip with identical stats")
 	await process_frame

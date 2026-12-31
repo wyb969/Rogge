@@ -31,7 +31,6 @@ var guarded: Node2D
 const BREAKOUT := 1.75
 var _suspended := false
 var _look := Vector2.ZERO
-var _hurt_ratio := 0.0
 @onready var game := get_parent()
 
 func _ready() -> void:
@@ -135,7 +134,6 @@ func _take_over() -> void:
 	for b in game.spawner._active_bosses:
 		b.reversal = self
 		b.rush_timer.stop()
-	_hurt_ratio = 0.0
 	_look = pilot.global_position
 	camera.zoom *= 0.79
 	cooldown = [0.0,0.0]
@@ -234,15 +232,15 @@ func walk(b: Node2D, scale := 1.0) -> void:
 	if MobileInput.controls_enabled: axis = (axis+MobileInput.move_vector).limit_length(1.0)
 	b.velocity = axis*SPEED[stage-1]*b.poison_slow*scale
 	if is_instance_valid(game.player.environment): b.velocity += game.player.environment.surface.wind_velocity(0.3)
-	b.update_facing_direction(b._prey_position() if axis.is_zero_approx() else b.global_position+axis*100)
 	b.move_and_slide()
+	b.poses.pilot_travel = b.get_position_delta()
 
 func body_hurt(body: Node2D, damage: float) -> void:
 	if body != pilot or not fighting(): return
-	_hurt_ratio += damage/body.health_max_value
-	if _hurt_ratio >= 0.15:
-		_hurt_ratio = 0.0
-		game.damage_flash.flash(damage)
+	# Small hits count immediately. Share one real-time cooldown for the
+	# screen and camera, even when many projectiles arrive on the same tick.
+	if game.damage_flash.flash(damage, 500):
+		game.combat_feedback.camera_impulse(3.2, (body.global_position-game.player.global_position).normalized())
 
 func boss_down(body: Node2D) -> void:
 	if not fighting(): return
@@ -250,12 +248,16 @@ func boss_down(body: Node2D) -> void:
 	body.rush_timer.stop()
 	body.collision_shape_2d.set_deferred("disabled",true)
 	body.remove_from_group("EnemyGroup")
-	body.hide()
 	game.combat_feedback.spray(body.global_position,Vector2.UP,GamePalette.COIN_GOLD,16,130)
 	for b in game.spawner._active_bosses:
 		if not b.is_dying:
+			body.hide()
 			pilot = b
 			return
+	# Keep the last body and its camera alive through the fall.
+	body.animation_player.pause()
+	body.sprite_2d.material = null
+	_look = body.global_position
 	_end(false)
 
 func hero_down() -> bool:
@@ -264,25 +266,24 @@ func hero_down() -> bool:
 
 func _end(won: bool) -> void:
 	mode = Mode.WON if won else Mode.LOST
-	_beat = 0.46
 	set_physics_process(false)
 	_mute_touch()
 	ui.release_inputs()
+	if not won:
+		if await game.play_death_beat() and mode == Mode.LOST:
+			_return_hero()
+			game.game_over.emit(game._build_run_stats(false))
+		return
+	_beat = 0.46
 	get_tree().paused = true
 	set_process(true)
 
 func _process(delta: float) -> void:
-	if _suspended: return
+	if _suspended or mode != Mode.WON: return
 	_beat -= delta
 	if _beat > 0: return
 	set_process(false)
-	var won := mode == Mode.WON
-	if not won and mode != Mode.LOST: return
 	_return_hero()
-	if not won:
-		game._death_presented = true
-		game.game_over.emit(game._build_run_stats(false))
-		return
 	mode = Mode.PICK
 	reward = REWARD.new()
 	add_child(reward)

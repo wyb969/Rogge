@@ -121,6 +121,8 @@ func _run() -> void:
 	p.hurt_lock = 0
 	var where: Vector2 = p.global_position
 	p.receive_attack(100000)
+	_check(not paused and t.enemy==a and root.get_camera_2d()==camera, "fall preserves the duel arena and camera")
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(t)
 	_check(paused and t.enemy==null and root.get_camera_2d()==camera and game.weather.running==weather,"death restores world")
 	_check(p.global_position.is_equal_approx(where) and game.weather._caption.visible==caption,"no teleport on exit, stage HUD restored")
 	t.retry_button.pressed.emit()

@@ -40,8 +40,9 @@ var counter_ui := preload("res://script/guardian_counter_ui.gd").new()
 var reversal := preload("res://script/boss_reversal.gd").new()
 
 
-const DEATH_SLOWMO_SCALE: = 0.08
-const DEATH_SLOWMO_SEC: = 0.45
+const DEATH_SLOWMO_SCALE := 0.15
+const DEATH_SLOWMO_SEC := 1.5
+var _death_veil: CanvasLayer
 var _death_presented: bool = false
 const HEALING_ORB_SCENE: = preload("res://scenes/healing_orb.tscn")
 const XP_COIN_SCENE: = preload("res://scenes/coin.tscn")
@@ -190,6 +191,7 @@ func start_game(rolled_start := false) -> void :
 	pause_menu.reset_draft()
 
 func end_game() -> void :
+	_cancel_death_beat()
 	_forge_collecting = false
 	_forge_due = false
 	if forge_screen: forge_screen.hide()
@@ -461,52 +463,62 @@ func _on_prepared_coin_collected(_raw: int, coin: Node) -> void :
 	var prepared: int = coin.prepared_xp if coin.prepared_xp >= 0 else run_difficulty.experience_for(_raw)
 	_award_prepared_experience(prepared)
 
-func on_player_died() -> void :
-	if reversal.hero_down(): return
+func on_player_died() -> void:
+	if _death_presented or reversal.hero_down(): return
 	if trials.active_fight():
-		trials.fail(L10n.text("生命耗尽：这次试炼未通过。"))
+		trials.player_fell()
 		return
-	if _death_presented:
-		return
+	if await play_death_beat():
+		game_over.emit(_build_run_stats(false))
+
+# One real-time clock for the hero, trial attempts and the last piloted body.
+# The world keeps moving. Each caller retains its own settlement or retry UI.
+func play_death_beat() -> bool:
+	if _death_presented or not is_inside_tree(): return false
 	_death_presented = true
-
-
-
-	get_tree().set_meta("player_death_slowmo", true)
+	var tree := get_tree()
+	tree.set_meta(&"player_death_slowmo", get_instance_id())
 	Engine.time_scale = DEATH_SLOWMO_SCALE
-	var veil: = _show_death_veil()
-	await _hold_death_beat()
-	if is_instance_valid(veil):
-		veil.queue_free()
-	if get_tree().has_meta("player_death_slowmo"):
-		get_tree().remove_meta("player_death_slowmo")
-	Engine.time_scale = 1.0
-	if not is_inside_tree():
-		return
-	var stats: = _build_run_stats(false)
-	game_over.emit(stats)
-
-func _hold_death_beat() -> void :
-
-
-	var started: = Time.get_ticks_msec()
-	var limit: = int(DEATH_SLOWMO_SEC * 1000.0)
-	while Time.get_ticks_msec() - started < limit:
-		Engine.time_scale = DEATH_SLOWMO_SCALE
-		await get_tree().process_frame
-
-func _show_death_veil() -> CanvasLayer:
-	var layer: = CanvasLayer.new()
+	var subject: Node2D = reversal.pilot if reversal.pilot != null else player
+	var layer := CanvasLayer.new()
+	_death_veil = layer
 	layer.name = "DeathSlowmoVeil"
 	layer.layer = 90
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
-	var rect: = ColorRect.new()
+	var rect := ColorRect.new()
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rect.color = GamePalette.alpha(GamePalette.ENEMY_CRIMSON,0.34)
+	var shade := ShaderMaterial.new()
+	shade.shader = DAMAGE_FLASH.VEIL
+	shade.set_shader_parameter(&"defeat", true)
+	rect.material = shade
 	layer.add_child(rect)
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	return layer
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var start := Time.get_ticks_usec()
+	var duration := DEATH_SLOWMO_SEC * 1e6
+	while true:
+		var t := (Time.get_ticks_usec() - start) / duration
+		if t >= 1.0: break
+		if is_instance_valid(subject):
+			shade.set_shader_parameter(&"focus", subject.get_global_transform_with_canvas().origin / get_viewport_rect().size)
+		rect.color = Color(GamePalette.ENEMY_CRIMSON, 0.42).lerp(Color(GamePalette.INK, 0.88), smoothstep(0.0, 0.95, t))
+		await tree.process_frame
+		if _death_veil != layer or not is_inside_tree() or is_queued_for_deletion(): return false
+	_cancel_death_beat()
+	return true
+
+func _cancel_death_beat() -> void:
+	if not _death_presented: return
+	_death_presented = false
+	if is_instance_valid(_death_veil):
+		_death_veil.hide()
+		_death_veil.queue_free()
+	_death_veil = null
+	if get_tree().get_meta(&"player_death_slowmo", 0) == get_instance_id():
+		get_tree().remove_meta(&"player_death_slowmo")
+		Engine.time_scale = 1.0
+
+func _exit_tree() -> void:
+	_cancel_death_beat()
 
 func on_boss_defeated() -> void :
 	if forge.enabled: forge.award_victory()

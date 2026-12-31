@@ -52,6 +52,7 @@ func _run() -> void:
 	check(trial.kind=="shuo" and trial.flow==trial.TrialFlow.INTRO and game.forge.cards==gear,"Shuo intro retains every card")
 	trial.start_button.pressed.emit()
 	game.player.receive_attack(1000000.0)
+	await preload("res://tools/smoke_trials.gd").wait_for_fall(trial)
 	check(trial.retry_button.has_focus() and trial.settle_button==null and trial.continue_button.text=="放弃本次试炼 · 进入心魔", "Shuo loss offers retry or advance to the mirror")
 	check(trial.demon_loadout.stolen.is_empty() and game.forge.cards==gear,"no early split before leaving Moonbridge")
 	trial.continue_button.pressed.emit()
@@ -86,6 +87,8 @@ func _run() -> void:
 		var old_token: int = trial._token
 		if attempt < 3:
 			game.player.receive_attack(10000000.0)
+			check(not paused and not trial._modal.visible and trial.demon_loadout.stolen==stolen and not boss.vulnerable(), "fall closes attacks before returning borrowed gear")
+			await preload("res://tools/smoke_trials.gd").wait_for_fall(trial)
 			check(trial.retry_button.text=="再战心魔" and trial._body.text.contains("这次，我先看清你"),"death gives dialogue and retry")
 		else:
 			boss.apply_hit({"damage":10000000.0,"damage_is_final":true})

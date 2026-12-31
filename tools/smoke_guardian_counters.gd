@@ -67,7 +67,7 @@ func _damage(g: Node, b: Node) -> void:
 				check(b.electric_stun_left <= 0 and not g.weather.electric_grid.owns_stun(b),"no electric hold or zap overlay")
 	check(_amount(b,{"damage":24.0,"from_status":true,"damage_is_final":true}) == 24.0,"final values stay final")
 
-func _adventure(tails: bool) -> void:
+func _adventure(swapped: bool) -> void:
 	await main._launch_run(&"")
 	var g: Node = main.game
 	var s: Node = g.spawner
@@ -77,26 +77,29 @@ func _adventure(tails: bool) -> void:
 	s.stage_boss_countdown = 6.4
 	s._process(0.5)
 	s._process(0.01)
-	check(ui.visible and ui._stage == 5 and ui._preview and not ui._coin,"before the toss")
-	var kind: int = ui._kind
-	var immunity: int = ui._immunity
+	check(not ui.visible, "no false counter preview before spin")
+	var kind: int = g.reversal.RULE.SWAP if swapped else g.counters.kind(5)
+	var deck: Array = g.reversal.choices(5)
 	var rng := RandomNumberGenerator.new()
-	for seed_value in 64:
+	for seed_value in 128:
 		rng.seed = seed_value
-		if rng.randi_range(0,1) == int(tails):
+		if deck[rng.randi_range(0, deck.size() - 1)] == kind:
 			g.reversal.rng.seed = seed_value
 			break
 	s.boss_show_up()
-	check(paused and ui._coin and ui._kind == kind and ui._immunity == immunity and s._active_bosses.is_empty(),"coin keeps the roll")
-	g.reversal.coin._process(3)
-	if tails:
+	check(paused and not ui.visible and g.reversal.reel._rule == kind and s._active_bosses.is_empty(), "one draw, no boss behind the wheel")
+	var immunity: int = g.reversal.reel._element if kind == RULE.ELEMENT else -1
+	g.reversal.reel._process(3.0)
+	g.reversal.reel.confirm()
+	g.reversal.reel._process(0.2)
+	if swapped:
 		check(not ui.visible,"exchange animation remains unobscured")
 		g.reversal.exchange._process(5)
-	check(ui.visible and not ui._preview and not paused and s._active_bosses.size() == 2,"both wings enter once")
+	check(ui.visible == (not swapped) and not paused and s._active_bosses.size() == 2, "both wings enter once")
 	for b in s._active_bosses:
 		b.set_physics_process(false)
-		check(b.counter_kind == kind and b.immune_element == immunity,"both roles carry the previewed rule")
-	if not tails:
+		check(b.counter_kind == (-1 if swapped else kind) and b.immune_element == immunity, "both roles carry only the awarded rule")
+	if not swapped:
 		_damage(g,s._active_bosses[0])
 		# The shared rule must remain on screen until the second bird dies.
 		s._on_boss_defeated(s._active_bosses[0])

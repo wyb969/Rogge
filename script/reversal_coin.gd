@@ -1,264 +1,302 @@
 extends CanvasLayer
+## The spinner and reveal card share one preselected result.
 ## The encounter already owns the result. This view never rolls or unpauses.
 signal landed
-
+const ART := preload("res://script/fate_table.gd")
+const MARK := preload("res://script/fate_symbols.gd")
 const LAYOUT := preload("res://script/boss_hud_layout.gd")
-const TOSS := preload("res://assest/sounds/pulse/coin_soft.wav")
-const CATCH := preload("res://assest/sounds/pulse/coin.wav")
-const SWAP := preload("res://assest/sounds/pulse/impact_steel.wav")
-const GOLD := GamePalette.COIN_GOLD
-const INK := GamePalette.INK
-const LIGHT := GamePalette.HIT_FLASH_WHITE
-const CONTACT := 1.02
-const END := 2.10
-const RADIUS := 21
+const CONTACT := 1.5
+const LIFT := 1.61
+const READY := 2.12
+const EXIT := 0.16
+const RAIL := 130.0
+const POCKET := 109.0
+const OFFSET := Vector2(0, 13)
+const GOLD := ART.BRASS
+const LIGHT := ART.HIGH
+const INK := ART.BLACK
+const FREE := -2
 
-# Left halves of two embossed dies, including their center column.
-# Ink / shade / enamel / bevel / gleam / gold.
-const HELM := [
-	"...........g",
-	"..........gw",
-	".........gwl",
-	".......sllwg",
-	"w....sllwllg",
-	"wwl.slwwllcg",
-	".lwwlcllcccg",
-	".sllwlscccsw",
-	"..lllcsgsggl",
-	"...ccgwwgllg",
-	"..ssgssskkkg",
-	"....skkkkkks",
-	"....skkwwlks",
-	"....ckkkkksg",
-	"...slsskkksg",
-	"...sllcssssg",
-	"...cllckckck",
-	"..ssccckckck",
-	"....sslkckck",
-	"......slclcl",
-	".......ssclc",
-	".........sss",
-]
-const MASK := [
-	"..g.........",
-	".gw.......g.",
-	".gl......gwg",
-	".gl.....glgl",
-	".gll...scssg",
-	".sgglsllclls",
-	"..sgggcccclw",
-	"...ssccsscll",
-	"..cclllccscc",
-	"....sccclcsc",
-	"..sskkksclss",
-	"..cskwglkscc",
-	"...sckwwgksl",
-	"...scckkkssc",
-	"....glccskks",
-	"....gllsclcc",
-	".....glkkkks",
-	".....sckgwgw",
-	"......cskkkk",
-	".......csccc",
-	".......sccls",
-	".........scc",
-]
+var _panel := Control.new()
+var _dial := Node2D.new()
+var _veil := ColorRect.new()
+var _card := preload("res://script/fate_card.gd").new()
+var _audio := preload("res://script/slot_sound.gd").new()
+var _icons: Array[Texture2D] = []
+var _deck: Array = []
+var _stage := 1
+var _rule := 0
+var _element := 0
+var _age := 0.0
+var _waiting := false
+var _closing := false
+var _exit_age := 0.0
+var _pointer := FREE
+var _start := Vector2.ZERO
+var _unit := 1.0
+var _card_unit := 1.0
+var _center := Vector2.ZERO
+var _index := 0
+var _end := 0.0
+var _tick := -1
+var _last_tick := 0.0
 var suspended := false:
 	set(value):
 		suspended = value
-		_sound.stream_paused = value
-var _panel := Control.new()
-var _sound := AudioStreamPlayer.new()
-var _faces: Array[Texture2D] = []
-var _rim: Texture2D
-var _stage := 1
-var _tails := false
-var _age := 0.0
-var _unit := 1.0
-var _safe_top := 0.0
+		if value:
+			_audio.hush()
+			_reset_press()
 
 func _ready() -> void:
 	layer = 115
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
+	set_process_input(false)
 	hide()
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.draw.connect(_paint)
+	_panel.draw.connect(_table)
+	_panel.gui_input.connect(_tap)
 	_panel.resized.connect(_fit)
-	get_node("/root/AudioManager").configure_sfx(_sound)
-	add_child(_sound)
-	for tails in [false,true]:
-		_faces.append(ImageTexture.create_from_image(_mint(tails)))
-	_rim = ImageTexture.create_from_image(_mill())
+	_panel.add_child(_dial)
+	_dial.draw.connect(_paint)
+	_panel.add_child(_veil)
+	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(_card)
+	add_child(_audio)
+	for i in MARK.NAMES.size(): _icons.append(MARK.stamp(i))
+	get_node("/root/SettingsStore").language_changed.connect(_translate.unbind(1))
 	_fit()
 
-func play(stage: int, reversed: bool) -> void:
+func play(stage: int, rule: int, element := 0, deck: Array = []) -> void:
 	_stage = stage
-	_tails = reversed
+	_rule = rule
+	_element = element
+	_deck = deck.duplicate() if not deck.is_empty() else range(MARK.NAMES.size())
+	_index = _deck.find(_rule)
+	assert(_index >= 0)
+	# Randomize the physical stop location independently of combat RNG.
+	_end = RandomNumberGenerator.new().randf_range(-PI, PI)
 	_age = 0.0
+	_last_tick = 0.0
+	_tick = -1
+	_waiting = false
+	_closing = false
+	_exit_age = 0.0
+	_card.stage = stage
+	_card.rule = rule
+	_card.element = element
+	_card.icon = _icons[rule]
+	_reset_press()
 	show()
 	set_process(true)
-	_panel.queue_redraw()
-	_cue(TOSS,1.24,-6)
+	set_process_input(true)
+	_translate()
+	_layout()
+	_audio.play(0, "release")
 
-func _cue(stream: AudioStream, pitch: float, db: float) -> void:
-	if get_node("/root/SettingsStore").sfx_linear <= 0.001: return
-	_sound.stream = stream
-	_sound.pitch_scale = pitch
-	_sound.volume_db = db
-	_sound.play()
-	_sound.stream_paused = suspended
+func _translate() -> void:
+	_dial.queue_redraw()
+	_card.queue_redraw()
+
+func _reset_press() -> void:
+	_pointer = FREE
+	_card.pressed = false
+
+func _tap(event: InputEvent) -> void:
+	if not _waiting or suspended: return
+	var touch := event is InputEventScreenTouch
+	if not touch and not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT): return
+	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	var key: int = event.index if touch else -1
+	if event.pressed:
+		if _pointer != FREE: return
+		_pointer = key
+		_start = event.position
+		_card.pressed = true
+	elif _pointer == key:
+		_reset_press()
+		if not event.canceled and _start.distance_to(event.position) <= 22 * LAYOUT.display_scale(self):
+			confirm()
+	_panel.accept_event()
+
+func _input(event: InputEvent) -> void:
+	if suspended or not visible or not _waiting: return
+	if event is InputEventKey and (event.echo or not event.pressed): return
+	if event.is_action_pressed("ui_accept") or (event is InputEventKey and event.keycode == KEY_SPACE):
+		get_viewport().set_input_as_handled()
+		confirm()
+
+func confirm() -> void:
+	if not _waiting or suspended or _closing: return
+	_waiting = false
+	_closing = true
+	_reset_press()
+	_audio.play(0, "press")
+	set_process_input(false)
+	set_process(true)
 
 func _process(delta: float) -> void:
-	if suspended or not is_processing(): return
-	var prev := _age
-	_age += delta
-	if _age >= END:
-		set_process(false)
-		hide()
-		_sound.stop()
-		landed.emit()
+	if suspended or not is_processing() or _waiting: return
+	if _closing:
+		_exit_age += delta
+		if _exit_age >= EXIT:
+			set_process(false)
+			hide()
+			landed.emit()
+			return
+		_layout()
 		return
-	if prev < CONTACT and _age >= CONTACT:
-		if _tails: _cue(SWAP,0.83,-5)
-		else: _cue(CATCH,0.86,-4)
-	_panel.queue_redraw()
+	var prev := _age
+	_age = minf(READY, _age + delta)
+	if prev < CONTACT and _age >= CONTACT: _audio.play(0, "stop", 2)
+	if prev < LIFT and _age >= LIFT: _audio.play(2, "win", 1)
+	if _age < CONTACT:
+		var tick := floori((_ball_angle() - _wheel_angle()) * 12 / TAU)
+		if tick != _tick and _age - _last_tick >= 0.063:
+			_tick = tick
+			_last_tick = _age
+			_audio.play(0, "tick", posmod(tick, 3))
+	_layout()
+	if _age >= READY:
+		_waiting = true
+		# Nothing polls or animates while the player reads the card.
+		set_process(false)
 
 func _fit() -> void:
-	# Limit the projection to a centered, CSS-scaled 320 x 280 design.
 	var ui := LAYOUT.display_scale(self)
-	_safe_top = 50*ui
-	_unit = minf(1.55*ui,minf(_panel.size.x/320.0,(_panel.size.y-_safe_top)/280.0))
+	var inset := minf(54 * ui, _panel.size.y * 0.25)
+	var usable := _panel.size.y - inset
+	_unit = maxf(0.01, minf(2.1 * ui, minf(_panel.size.x / 368, usable / 366)))
+	_card_unit = maxf(0.01, minf(1.7 * ui, minf(_panel.size.x / 282, usable / 326)))
+	_center = ((_panel.size + Vector2.DOWN * inset) * 0.5).round()
 	_panel.queue_redraw()
+	if not _deck.is_empty(): _layout()
 
-# Mint the 43px coins just once, then project the textured faces during flight.
-static func _mint(tails: bool) -> Image:
-	var n := 2*RADIUS+1
-	var image := Image.create(n,n,false,Image.FORMAT_RGBA8)
-	var hue := GamePalette.ENEMY_RED if tails else GamePalette.PLAYER_CYAN
-	var glint := GOLD.lightened(0.68)
-	var bronze := GOLD.lerp(GamePalette.ENEMY_ORANGE,0.49).darkened(0.42)
-	var die := MASK if tails else HELM
-	var enamel := {"k":INK,"s":hue.darkened(0.53),"c":hue,"l":hue.lightened(0.42),"g":GOLD,"w":LIGHT}
-	for y in range(-RADIUS,RADIUS+1):
-		for x in range(-RADIUS,RADIUS+1):
-			var r := Vector2(x,y).length()
-			if r > RADIUS+0.33: continue
-			var gleam := (x+y < -8 or absi(x+y-18)<3)
-			var tint := INK.lerp(hue,0.14 if y<1 else 0.23)
-			if r >= 20.2: tint = INK
-			elif r >= 19.2: tint = glint if gleam else GOLD
-			elif r >= 17.5: tint = GOLD if gleam else bronze
-			elif r >= 16.4: tint = bronze.darkened(0.47)
-			elif r >= 15.5: tint = GOLD if gleam else glint
-			elif r >= 14.7: tint = INK
-			elif absi(x)<=11 and y>=-11 and y<11:
-				var mark: String = die[y+11][11-absi(x)]
-				if enamel.has(mark): tint = enamel[mark]
-			image.set_pixel(x+RADIUS,y+RADIUS,tint)
-	for i in 24:
-		var bead := Vector2i((Vector2.RIGHT.rotated(TAU*i/24)*18.4).round()) + Vector2i.ONE*RADIUS
-		image.set_pixelv(bead,LIGHT if i%3==0 else glint)
-	return image
+func _wheel_angle() -> float:
+	var left := clampf(1.0 - _age / CONTACT, 0, 1)
+	return _end - TAU * 1.14 * left * left
 
-static func _mill() -> Image:
-	var n := 2*RADIUS+1
-	var image := Image.create(n,n,false,Image.FORMAT_RGBA8)
-	for y in range(-RADIUS,RADIUS+1):
-		for x in range(-RADIUS,RADIUS+1):
-			var r := Vector2(x,y).length()
-			if r>RADIUS+0.33: continue
-			var color := GOLD if x%3 else GOLD.darkened(0.38)
-			if absi(x+6)<3: color = color.lightened(0.46)
-			if absi(x)>15 or x>0: color = color.lerp(GamePalette.ENEMY_ORANGE,0.49).darkened(0.22)
-			image.set_pixel(x+RADIUS,y+RADIUS,INK if r>=20.4 else color)
-	return image
+func _ball_angle() -> float:
+	return _ball_at(_age)
 
-func _caption(copy: String, y: float, height: float, hue: Color) -> void:
-	var font := UiFonts.ui_bold()
-	var w := 300.0*_unit
-	var px := maxi(1,roundi(height*_unit))
-	var width := font.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	while width>w and px>1:
-		px = maxi(1,mini(px-1,floori(px*w/width)))
-		width = font.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
-	var pos := ((_panel.size-Vector2(w,-_safe_top))*0.5+Vector2.DOWN*(y*_unit+0.5*(font.get_ascent(px)-font.get_descent(px)))).round()
-	_panel.draw_string_outline(font,pos,copy,HORIZONTAL_ALIGNMENT_CENTER,w,px,maxi(2,roundi(2*_unit)),Color(INK,hue.a))
-	_panel.draw_string(font,pos,copy,HORIZONTAL_ALIGNMENT_CENTER,w,px,hue)
+func _ball_at(t: float) -> float:
+	var left := clampf(1.0 - t / CONTACT, 0, 1)
+	return _end + TAU * _index / _deck.size() + TAU * 2.58 * left * left
 
-func _spark(at: Vector2, size: float, color: Color) -> void:
-	var arm := Vector2(size,size*0.22)
-	_panel.draw_rect(Rect2(at-arm,arm*2),color)
-	_panel.draw_rect(Rect2(at-Vector2(arm.y,arm.x),Vector2(arm.y,arm.x)*2),color)
-	_panel.draw_rect(Rect2(at-arm*Vector2(0.41,1.86),arm*Vector2(0.82,3.72)),color)
+func _ball_pos(t: float) -> Vector2:
+	var u := smoothstep(1.15, CONTACT, t)
+	# Drop from the outer raceway and bounce once inside the pocket.
+	var r := lerpf(RAIL, POCKET, u) + sin(u * TAU * 1.75) * sin(PI * u) * 4.2
+	return Vector2.from_angle(_ball_at(t)) * r
 
-func _impact(accent: Color, elapsed: float) -> void:
-	var t := clampf(elapsed/0.62,0.0,1.0)
-	if t >= 1.0: return
-	var spread := 1.0-pow(1.0-t,3)
-	_panel.draw_arc(Vector2.ZERO,43+55*spread,0,TAU,48,Color(accent,0.46*(1-t)),3*(1-t))
-	for i in 24:
-		var v := Vector2.RIGHT.rotated(TAU*i/24+0.16)
-		v.y *= 0.68
-		var radius := 47+(43+(i*31)%41)*spread
-		var tint := Color(GOLD if i%3 else LIGHT,1.0-t)
-		_panel.draw_line(v*radius,v*(radius+17-15*t),tint,1+i%2)
-		if i%3==0: _spark(v*(radius-5),3*(1.0-t),tint)
+func _layout() -> void:
+	var t := clampf((_age - LIFT) / (READY - LIFT), 0, 1)
+	var fade := smoothstep(0.0, EXIT, _exit_age)
+	_panel.modulate.a = smoothstep(0, 0.075, _age) * (1 - fade)
+	var impact := maxf(0.0, _age - CONTACT)
+	var bump := sin(42 * impact) * exp(-impact * 14)
+	_dial.position = _center + Vector2.DOWN * (OFFSET.y + 3 * bump) * _unit
+	_dial.scale = Vector2.ONE * _unit * (1 + 0.026 * bump)
+	_dial.queue_redraw()
+	_veil.color = Color(INK, 0.78 * smoothstep(0, 0.87, t))
+	_card.visible = _age >= LIFT
+	if not _card.visible: return
+	var launch := _center + (OFFSET + _ball_pos(CONTACT)) * _unit
+	var glide := 1.0 - pow(1.0 - t, 3.0)
+	var arc := sin(PI * t)
+	var drift := Vector2((1 if launch.x < _center.x else -1) * 12, -9) * arc
+	_card.position = launch.lerp(_center, glide) + drift * _unit - Vector2.UP * fade * 22 * _card_unit
+	_card.rotation = -TAU * (1.0 - glide) + 0.12 * sin(PI * t * 3) * (1.0 - t) + 0.09 * fade
+	# Leave room for the diagonal corners until the card is nearly upright.
+	var z := t * t - 1
+	var zoom := (1.0 + 2.2 * z * z * z + 1.2 * z * z) * (1 - 0.23 * arc * arc)
+	var size := lerpf(0.06, 1.0, zoom) * (1 - 0.27 * fade)
+	_card.scale = Vector2.ONE * size * _card_unit
+	_card.modulate.a = smoothstep(0, 0.115, t) * (1 - fade)
+
+func _table() -> void:
+	ART.felt(_panel, _center, _unit)
+	_panel.draw_set_transform(_center + OFFSET * _unit, 0, Vector2.ONE * _unit)
+	ART.rail(_panel)
 
 func _paint() -> void:
-	if _unit<=0.0 or _faces.size()!=2: return
-	var entry := smoothstep(0.0,0.12,_age)
-	var exit := smoothstep(END-0.14,END,_age)
-	_panel.modulate.a = entry if _tails else entry*(1.0-exit)
-	_panel.draw_rect(Rect2(Vector2.ZERO,_panel.size),Color(INK,0.79))
-	var center := ((_panel.size+Vector2.DOWN*_safe_top)*0.5).round()
-	var u := clampf((_age-0.07)/(CONTACT-0.07),0.0,1.0)
-	var rise := 4.0*u*(1.0-u)
-	var elapsed := _age-CONTACT
-	var caught := elapsed>=0
-	var accent := (GamePalette.HURT_FLASH_RED if _tails else GamePalette.PLAYER_CYAN) if caught else GOLD
-	var bounce := sin(42.0*elapsed)*exp(-13.0*elapsed) if caught else 0.0
-	var position := Vector2(12*sin(TAU*u)*rise,-5-54*rise-14*bounce)
-	var tr := Vector2.ONE*_unit
-	_panel.draw_set_transform(center,0,tr)
-	for direction in [-1,1]:
-		_panel.draw_rect(Rect2(126*direction-19,-126,38,1),Color(GOLD,0.45))
-		_spark(Vector2(111*direction,-125.5),3.5,GOLD)
-	_panel.draw_set_transform(center+Vector2.DOWN*47*_unit,0,Vector2(1,0.12)*_unit)
-	_panel.draw_circle(Vector2.ZERO,41-15*rise,Color(Color.BLACK,0.57-0.32*rise))
-	var axis := center+position*_unit
-	_panel.draw_set_transform(axis,0,tr)
-	for i in 4:
-		_panel.draw_circle(Vector2.ZERO,49+7*i,Color(accent,0.041))
-	if caught: _impact(accent,elapsed)
-	# A complete turn always exposes both dies. An extra half turn lands tails.
-	var turn := PI*(7 if _tails else 6)*u
-	var face := cos(turn)
-	var thickness := 3+8*absf(sin(turn))
-	var size := 94.0*(0.76+0.24*entry+0.10*rise+0.12*bounce)
-	var h := maxf(1.5,absf(face)*size)
-	var rect := Rect2(-size/2,-(h+thickness)/2,size,h)
-	_panel.draw_set_transform(axis,0.14*sin(PI*3*u)*rise,tr)
-	# The milled rim must stay visible when the coin is edge-on.
-	var die := _faces[int(face<0)]
-	for i in range(ceili(thickness),0,-1):
-		var band := rect
-		band.position.y+=i
-		_panel.draw_texture_rect(_rim,band,false)
-	_panel.draw_texture_rect(die,rect,false)
-	if caught:
-		_spark(Vector2(-33,-32),4.4+2.1*cos(12.0*elapsed),LIGHT)
-		_spark(Vector2(36,26),3.0+1.6*sin(12.0*elapsed),LIGHT)
-	_panel.draw_set_transform_matrix(Transform2D.IDENTITY)
-	_caption(L10n.text("第 %d 关 · 命运硬币") % _stage,-125.5,13.0,GOLD.lightened(0.58))
-	if not caught:
-		_caption(L10n.text("正面迎战 · 反面互换"),81,16.0,LIGHT)
+	if _deck.is_empty(): return
+	var dt := _age - CONTACT
+	var angle := _wheel_angle()
+	var step := TAU / _deck.size()
+	ART.label(_dial, L10n.text("第 %d 关 · 命运转盘") % _stage, Vector2(0, -181), 302, 16, LIGHT)
+	for side in [-1, 1]:
+		ART.diamond(_dial, Vector2(116 * side, -181), 3.5, GOLD)
+		_dial.draw_line(Vector2(124 * side, -181), Vector2(150 * side, -181), GOLD, 1.0)
+	for i in 60:
+		var v := Vector2.from_angle(TAU * (i + 0.5) / 60)
+		var power := 0.5 + 0.5 * cos(5 * (TAU * i / 60 + _age * 2.5))
+		var lit := LIGHT if dt >= 0 else GOLD.lerp(LIGHT, power)
+		if dt >= 0 or power > 0.55:
+			_dial.draw_circle(v * 150, 5.6, Color(GOLD, 0.18 * power))
+			_dial.draw_circle(v * 150, 2.5, lit)
+	for i in _deck.size():
+		_sector(i, angle + step * i, step, dt)
+	ART.hub(_dial, angle)
+	var at := _ball_pos(_age)
+	if dt < 0:
+		for i in range(11, 0, -1):
+			var t := maxf(0, _age - i * 0.007)
+			var f := (1.0 - i / 12.0) * (1 - smoothstep(1.15, CONTACT, _age))
+			_dial.draw_circle(_ball_pos(t), 5.6 * f, Color(LIGHT, 0.56 * f))
 	else:
-		var title := L10n.text("反面 · 化身首领") if _tails else L10n.text("正面 · 迎战首领")
-		_caption(title,(75 if _tails else 85)+8*(1-smoothstep(0.0,0.12,elapsed)),22,accent)
-		if _tails: _caption(L10n.text("击败对手，选一张卡升一级"),105,14,LIGHT)
-	if _tails and exit > 0.0:
-		_panel.draw_rect(Rect2(Vector2.ZERO, _panel.size), Color("090928", exit))
+		_burst(at, dt)
+	_dial.draw_circle(at + Vector2(1, 2), 8, Color("130e19"))
+	_dial.draw_circle(at, 7.1, Color("b8bce0"))
+	_dial.draw_circle(at - Vector2(0.7, 1.1), 5.9, Color("fffcec"))
+	_dial.draw_circle(at - Vector2(1.7, 2.3), 2.9, Color.WHITE)
+	if dt >= 0: ART.spark(_dial, at - Vector2(3, 4), 7, Color.WHITE)
+
+func _sector(i: int, a: float, step: float, dt: float) -> void:
+	var v := Vector2.from_angle(a)
+	var start := a - step * 0.5
+	var stop := a + step * 0.5
+	var n: int = _deck[i]
+	var active := dt >= 0 and _index == i
+	var base := Color("a62338") if i % 2 == 0 else Color("1c2033")
+	if _deck.size() % 2 and i == _deck.size() - 1: base = Color("02614d")
+	if active: base = Color("b36317")
+	var segments := ceili(step * 26)
+	_dial.draw_arc(Vector2.ZERO, 82, start, stop, segments, base, 76)
+	_dial.draw_arc(Vector2.ZERO, 109, start, stop, segments, base.darkened(0.52), 20)
+	_dial.draw_arc(Vector2.ZERO, 98, start, stop, segments, GOLD, 1.4)
+	_dial.draw_arc(Vector2.ZERO, 119, start, stop, segments, GOLD, 1.6)
+	var line := Vector2.from_angle(start)
+	_dial.draw_line(line * 43, line * 120, INK, 5)
+	_dial.draw_line(line * 43, line * 120, GOLD, 2.2)
+	_dial.draw_line(line * 99, line * 120, LIGHT, 3)
+	_dial.draw_circle(line * 98, 2.8, GOLD)
+	if active:
+		_dial.draw_arc(Vector2.ZERO, 82, start, stop, segments, Color(LIGHT, 0.3 * maxf(0, 1 - 6 * dt)), 76)
+		_dial.draw_arc(Vector2.ZERO, 117, start, stop, segments, LIGHT, 3)
+		for pos in [start, stop]:
+			var e := Vector2.from_angle(pos)
+			_dial.draw_line(e * 44, e * 118, LIGHT, 3)
+	var p := v * 72
+	var w := 35.0 if _deck.size() <= 4 else 29.0
+	var tile := Rect2(p - Vector2(w * 0.5, w * 0.5 + 6), Vector2.ONE * w)
+	_dial.draw_texture_rect(_icons[n], Rect2(tile.position + Vector2(1, 2), tile.size), false, INK)
+	_dial.draw_texture_rect(_icons[n], tile, false)
+	var title := L10n.text(MARK.NAMES[n])
+	if _deck.size() > 4 and n == MARK.TIME: title = L10n.text("十秒翻倍")
+	ART.label(_dial, title, p + Vector2.DOWN * 13.5, 74 if _deck.size() <= 4 else 55, 11, LIGHT if active else Color.WHITE)
+
+func _burst(at: Vector2, dt: float) -> void:
+	var t := clampf(dt / 0.42, 0, 1)
+	if t >= 1: return
+	var radius := 8 + 44 * (1.0 - pow(1 - t, 3))
+	_dial.draw_arc(at, radius * 0.74, 0, TAU, 44, Color(LIGHT, 1 - t), 2.7 * (1 - t))
+	for k in 16:
+		var v := Vector2.from_angle(k * TAU / 16 + 0.13)
+		var p := at + v * (radius * (0.72 + 0.17 * (k % 3)))
+		_dial.draw_line(p, p + v * 14 * (1 - t), Color(LIGHT, 1 - t), 2.2)
+		if k % 3 == 0: ART.spark(_dial, p, 6 * (1 - t), Color.WHITE)

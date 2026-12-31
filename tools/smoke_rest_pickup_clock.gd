@@ -40,7 +40,7 @@ func _run() -> void :
 		await process_frame
 	_expect(is_instance_valid(game.rest_hub) and game.rest_hub.visible and paused, "real boss defeat opens paused rest")
 	if not is_instance_valid(game.rest_hub):
-		_finish()
+		await _finish()
 		return
 	_expect(preload("res://tools/smoke_rest_selection.gd").deal_containing(game.rest_hub, ["monster_necklace"]), "first necklace is available as a boss reward")
 	for button in game.rest_hub._buttons:
@@ -106,17 +106,23 @@ func _run() -> void :
 	_expect(spawner.get_node("UI/HBoxContainer/Mintue").text == "03" and spawner.get_node("UI/HBoxContainer/Second").text == "29", "HUD displays the actual total combat time")
 	spawner._process(0.02)
 	_expect(spawner._boss_fight_active and spawner.stage == 3 and spawner.minute == 3 and spawner.second == 30, "03:30 starts the final warning without entering stage four")
-	# Both faces freeze the world. Tails also plays the exchange before spawning.
-	var opening_timeout := create_timer(8.0, true, false, true)
+
+	var opening_timeout := create_timer(9.0, true, false, true)
+	var accepted := false
 	while game.reversal.flipping() and opening_timeout.time_left > 0.0:
+		var wheel: Node = game.reversal.reel
+		if not accepted and is_instance_valid(wheel) and wheel._waiting:
+			_expect(paused and spawner._active_bosses.is_empty(), "boss waits for confirmation")
+			wheel.confirm()
+			accepted = true
 		await process_frame
-	_expect(not game.reversal.flipping() and not paused, "the coin and any exchange finish before combat")
+	_expect(accepted and not game.reversal.flipping() and not paused, "the rule card and any exchange finish before combat")
 	var knights: = 0
 	for node in get_nodes_in_group("EnemyGroup"):
 		if node.get_script() == load("res://script/beast_boss.gd"):
 			knights += 1
 	_expect(knights == 1, "the scheduled warning spawns exactly one real water guardian")
-	_finish()
+	await _finish()
 
 func _kill_and_pickup(spawner: Node, player: Node, expected_heal: float, description: String) -> void :
 	var hp: float = player.player_health
@@ -139,10 +145,13 @@ func _kill_and_pickup(spawner: Node, player: Node, expected_heal: float, descrip
 	await process_frame
 
 func _finish() -> void :
+	current_scene.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	paused = false
+	for i in 8: await process_frame
 	if failures.is_empty():
 		print("REST PICKUP / CLOCK OK: first necklace from real boss rest; automatic full/injured/stacked collection and audio; active-time HUD, pause exclusions, 03:30 final boss and guardian/reward gates")
 	else:
 		for failure in failures:
 			push_error(failure)
-	paused = false
 	quit(0 if failures.is_empty() else 1)

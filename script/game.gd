@@ -1134,7 +1134,7 @@ func prepare_growth_debug(both: bool = false) -> void:
 	variety.notify(L10n.text("生机组合：经验+30%% · 移速/回复+20%%\n%s") % (L10n.text("两组图标已激活：荧光绿 / 金色同步流光") if both else L10n.text("右侧拾取、移速、回复图标：荧光绿同步流光")))
 
 func _show_next_reward() -> void :
-	if reversal.busy(): return
+	if reversal.busy() or reversal.wager.active(): return
 	if _forge_collecting or (forge_screen and forge_screen.visible): return
 	if _death_presented or player.player_health <= 0.0 or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
@@ -1225,8 +1225,8 @@ func _on_blessing_claimed(stage_num: int, settle: bool) -> void :
 
 const REVERSAL_BUILDS := [&"reversal_1",&"reversal_2",&"reversal_3",&"reversal_4",&"reversal_5",&"reversal_6"]
 
-func prepare_reversal_sparring(stage_num: int) -> void:
-	# A fixed practice build per chapter, never the campaign wallet or toss.
+func prepare_reversal_sparring(stage_num: int, rule := preload("res://script/fate_symbols.gd").SWAP) -> void:
+	# A fixed practice build per chapter, never the campaign wallet or random draw.
 	current_level = 2 + stage_num*2
 	player.apply_level_growth(current_level)
 	spawner.handle_level_up(current_level)
@@ -1246,6 +1246,7 @@ func prepare_reversal_sparring(stage_num: int) -> void:
 	spawner.stage_advanced.emit(stage_num)
 	weather.stop()
 	reversal.practice = true
+	reversal.practice_rule = rule
 	spawner.boss_show_up()
 
 const GUARDIAN_BUILDS := [&"guardian_3",&"guardian_4",&"guardian_5",&"guardian_6"]

@@ -161,10 +161,6 @@ func _process(delta: float) -> void :
 			spawn_treasure_guardian()
 	if _boss_fight_active or _endless_trial:
 		return
-	if stage >= 3 and _counter_stage != stage and stage_boss_countdown >= 0.0 \
-			and stage_boss_countdown <= get_parent().counters.LEAD_SECONDS \
-			and (stage != 3 or (_mini_cleared and _mini_reward_claimed)):
-		preview_counter(stage)
 	if stage == 3:
 		stage_boss_countdown = maxf(FINAL_BOSS_AT - run_seconds, 0.0)
 		if run_seconds >= FINAL_BOSS_AT and _mini_cleared and _mini_reward_claimed:
@@ -434,11 +430,11 @@ func boss_show_up() -> void :
 		timer.stop()
 	# Debug presets still support immediate deterministic encounters.
 	var game := get_parent()
-	var coin: bool = game.diagnostic_mode == "normal" or game.reversal.practice
-	if stage >= 3: preview_counter(stage, coin)
-	if coin:
-		game.reversal.toss(stage)
+	if game.diagnostic_mode == "normal" or game.reversal.practice:
+		_clear_counter()
+		game.reversal.spin(stage)
 		return
+	if stage >= 3: preview_counter(stage)
 	var warning = boss_warning_scene.instantiate()
 	_world_root().add_child(warning)
 
@@ -469,7 +465,10 @@ func _guardian_scene() -> PackedScene:
 	if stage == 2: return KNIGHT_BOSS
 	return boss
 
-func spawn_boss() -> void :
+const FATE := preload("res://script/fate_symbols.gd")
+const OVERDRIVE := preload("res://script/overdrive.gd")
+
+func spawn_boss(rule := -1) -> void:
 	if _run_closed or _rest_open or get_parent().reversal.flipping():
 		return
 
@@ -489,7 +488,10 @@ func spawn_boss() -> void :
 	# and the sparring picker all arm the exact rule that the player saw.
 	var game := get_parent()
 	var kind: int = game.counters.kind(stage) if _counter_stage == stage else -1
-	var immunity: int = game.counters.blocked_element(stage) if kind >= 0 else -1
+	if rule >= FATE.SUMMON and rule <= FATE.DISTANCE and stage >= 3:
+		_counter_stage = stage
+		kind = rule
+	var immunity: int = game.counters.immunity if kind == FATE.ELEMENT else -1
 	if kind >= 0: game.counter_ui.present(stage, kind, immunity, false)
 	for role in count:
 		var boss_instance: Node2D = scene.instantiate()
@@ -504,7 +506,7 @@ func spawn_boss() -> void :
 		_world_root().add_child(boss_instance)
 		var health_factor: float = get_parent().run_difficulty.health_scale
 		if get_parent().reversal.fighting():
-			# Difficulty follows the human side, including after the coin turns.
+			# Difficulty follows the human side, including after a role swap.
 			health_factor = get_parent().reversal.health_factor(health_factor)
 		if stage >= 3:
 			boss_instance.counter_kind = kind
@@ -524,6 +526,9 @@ func spawn_boss() -> void :
 		boss_instance.global_position = player.global_position + offset
 		boss_instance.reset_physics_interpolation()
 		RunDiagnostics.mark("boss_spawn", {"stage": stage, "role": role}, true)
+
+	if rule == FATE.TIME:
+		OVERDRIVE.start(game, _active_bosses)
 
 func request_wind_attack(member: Node2D, role: int) -> bool:
 	if not _active_bosses.has(member) or member.is_dying:
@@ -557,6 +562,8 @@ func _on_boss_defeated(dead_boss: Node2D = null) -> void :
 	if stage == 5 and not _active_bosses.is_empty():
 		return
 	_clear_counter()
+	OVERDRIVE.clear(get_parent())
+	get_parent().reversal.wager.restore(get_parent())
 	_bosses_cleared[stage] = true
 	_boss_fight_active = false
 	if stage >= 3:
@@ -812,6 +819,8 @@ func begin_free_trial() -> void :
 
 func stop_run() -> void :
 	_clear_counter()
+	OVERDRIVE.clear(get_parent())
+	get_parent().reversal.wager.cancel(get_parent())
 	_run_closed = true
 	_spawn_generation += 1
 	_boss_fight_active = false

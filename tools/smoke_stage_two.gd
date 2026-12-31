@@ -24,8 +24,8 @@ func _run() -> void:
 		await main._on_game_end_ui_main_menu_pressed()
 		await settle()
 	main.queue_free()
-	await process_frame
 	root.get_node("AudioManager").stop_bgm()
+	await settle(8)
 	for entry in errors: push_error(entry)
 	print("STAGE TWO OK " if errors.is_empty() else "STAGE TWO FAIL ",checks," checks, failures=",errors.size())
 	quit(0 if errors.is_empty() else 1)
@@ -53,17 +53,27 @@ func _campaign(difficulty: int) -> void:
 	s.timer.stop()
 	s.get_node("Elite").stop()
 	g.weather.set_hazard(g.weather.Hazard.SPIKES)
-	# This test kills the knight to earn loot, so it needs the heads path.
-	# The reversed path pays nothing on knight death (smoke_reversal.gd).
-	g.reversal.rng.seed = 2
+	# Choose an AI knight without drafting a temporary single card.
+	var rng := RandomNumberGenerator.new()
+	var deck: Array = g.reversal.choices(2)
+	for seed_value in 128:
+		rng.seed = seed_value
+		if deck[rng.randi_range(0, deck.size() - 1)] == g.reversal.RULE.TIME:
+			g.reversal.rng.seed = seed_value
+			break
 	s._process(s.stage_boss_countdown+0.01)
 	check(s._boss_fight_active and s._active_bosses.is_empty(),"warning before spawn")
-	await create_timer(2.35).timeout
+	var wheel: Node = g.reversal.reel
+	wheel._process(3.0)
+	s.spawn_boss()
+	check(wheel._waiting and s._active_bosses.is_empty() and paused, "rule card holds knight spawn")
+	wheel.confirm()
+	wheel._process(0.2)
 	s.spawn_boss()
 	check(s._active_bosses.size()==1,"warning and a duplicate spawn produce only one boss")
 	if s._active_bosses.is_empty(): return
 	var b: Node = s._active_bosses[0]
-	check(b.reversal==null and not g.reversal.busy(),"heads preserves the AI knight")
+	check(b.reversal == null and not g.reversal.busy(), "time rule preserves the AI knight")
 	check(b.fight_stage==2 and b.get_script()==load("res://script/knight_boss.gd"),"normal run spawns Iron Knight")
 	check(b.is_in_group("EnemyGroup") and not b.is_in_group("trial_enemy"),"stage guardian, not a trial")
 	check(not t.blocks_rewards() and t.enemy==null and t.results.is_empty(),"no finale trial opened")

@@ -1,9 +1,9 @@
 extends Node
-## The run has one real hero and its ordinary bosses. Swap the decision makers,
-## leaving health, defense, weapon procs, attack geometry and rewards in one place.
-enum Mode { OFF, TOSS, DUEL, WON, LOST, PICK, SWAP }
+
+
+enum Mode {OFF, SPIN, DUEL, WON, LOST, PICK, SWAP, FORGE}
 const EXCHANGE := preload("res://script/soul_exchange.gd")
-const COIN := preload("res://script/reversal_coin.gd")
+const WHEEL := preload("res://script/reversal_coin.gd")
 const REWARD := preload("res://script/reversal_reward.gd")
 const HUD := preload("res://script/reversal_controls.gd")
 const SPEED := [176.0, 186.0, 150.0, 203.0, 192.0, 142.0]
@@ -14,14 +14,17 @@ var practice := false
 var rng := RandomNumberGenerator.new()
 var hero := preload("res://script/reversal_hero.gd").new()
 var pilot: Node2D
-var coin: CanvasLayer
+var reel: CanvasLayer
 var exchange: CanvasLayer
 var reward: CanvasLayer
 var ui: CanvasLayer
 var _entry: Dictionary
 var _buttons: Node
 var _show_controls := false
-var _result := false
+const RULE := preload("res://script/fate_symbols.gd")
+var wager := preload("res://script/wager.gd").new()
+var current_rule := -1
+var practice_rule := RULE.SWAP
 var _slot := -1
 var _buffer := 0.0
 var cooldown := [0.0,0.0]
@@ -34,6 +37,8 @@ var _look := Vector2.ZERO
 @onready var game := get_parent()
 
 func _ready() -> void:
+	add_child(wager)
+	wager.finished.connect(_fused)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = -10
 	# Read keyboard/touch requests before either side's movement.
@@ -42,29 +47,40 @@ func _ready() -> void:
 	set_physics_process(false)
 
 func busy() -> bool: return mode != Mode.OFF
-func flipping() -> bool: return mode == Mode.TOSS or mode == Mode.SWAP
+func flipping() -> bool: return mode in [Mode.SPIN, Mode.SWAP, Mode.FORGE]
 func fighting() -> bool: return mode == Mode.DUEL
 
-func toss(value: int) -> void:
+func choices(value: int) -> Array:
+	var deck := [RULE.SWAP, RULE.TIME]
+	if wager.eligible(game): deck.append(RULE.ALL_IN)
+	if value >= 3 and value <= 6:
+		deck.append_array([RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE])
+	return deck
+
+func spin(value: int) -> void:
 	if busy() or game.spawner._run_closed or game._death_presented or game.player.player_health <= 0: return
 	stage = value
-	mode = Mode.TOSS
-	_result = practice or rng.randi_range(0,1) == 1
+	mode = Mode.SPIN
+	var deck := choices(stage)
+	# Both members of a pair share this single draw.
+	current_rule = practice_rule if practice and practice_rule in deck else deck[rng.randi_range(0, deck.size() - 1)]
+	if current_rule == RULE.ELEMENT: game.counters.immunity = rng.randi_range(0, 2)
 	_buttons = get_tree().get_first_node_in_group(&"run_touch_controls")
 	_show_controls = is_instance_valid(_buttons) and _buttons.visible
 	_mute_touch()
 	get_tree().paused = true
-	coin = COIN.new()
-	add_child(coin)
-	coin.landed.connect(_landed, CONNECT_ONE_SHOT)
-	coin.play(stage,_result)
+	reel = WHEEL.new()
+	add_child(reel)
+	reel.landed.connect(_landed, CONNECT_ONE_SHOT)
+	reel.play(stage, current_rule, game.counters.immunity, deck)
 
 func suspend(value: bool) -> void:
 	_suspended = value
+	wager.suspended = value
 	if value:
 		_slot = -1
 		_buffer = 0.0
-	if is_instance_valid(coin): coin.suspended = value
+	if is_instance_valid(reel): reel.suspended = value
 	if is_instance_valid(exchange): exchange.suspended = value
 	if is_instance_valid(reward): reward.suspended = value
 	if is_instance_valid(ui): ui.release_inputs()
@@ -80,10 +96,17 @@ func _resume_touch() -> void:
 		if _show_controls: _buttons.show_controls()
 
 func _landed() -> void:
-	if mode != Mode.TOSS: return
-	coin.queue_free()
-	coin = null
-	if _result and _encounter_live():
+	if mode != Mode.SPIN: return
+	reel.queue_free()
+	reel = null
+	if not _encounter_live():
+		cancel()
+		return
+	if current_rule == RULE.ALL_IN:
+		mode = Mode.FORGE
+		wager.open(game)
+		return
+	if current_rule == RULE.SWAP:
 		# Keep the spawn gate and the world pause held through the entire cut.
 		mode = Mode.SWAP
 		game.counter_ui.clear()
@@ -93,6 +116,9 @@ func _landed() -> void:
 		exchange.play(stage, game.player.animated_sprite_2d.sprite_frames)
 		return
 	_enter_battle()
+
+func _fused() -> void:
+	if mode == Mode.FORGE: _enter_battle()
 
 func _encounter_live() -> bool:
 	return not game.spawner._run_closed and game.spawner.stage == stage and not game._death_presented
@@ -107,8 +133,8 @@ func _enter_battle() -> void:
 	if not _encounter_live():
 		cancel()
 		return
-	mode = Mode.DUEL if _result else Mode.OFF
-	game.spawner.spawn_boss()
+	mode = Mode.DUEL if current_rule == RULE.SWAP else Mode.OFF
+	game.spawner.spawn_boss(current_rule)
 	if fighting(): _take_over()
 	_resume_touch()
 	get_tree().paused = false
@@ -336,15 +362,18 @@ func _claim() -> void:
 
 func cancel() -> void:
 	mode = Mode.OFF
+	current_rule = -1
+	wager.cancel(game)
+	wager.suspended = false
 	_suspended = false
 	set_process(false)
 	set_physics_process(false)
 	if is_instance_valid(exchange): exchange.stop()
-	for popup in [coin,exchange,reward]:
+	for popup in [reel, exchange, reward]:
 		if is_instance_valid(popup):
 			popup.hide()
 			popup.queue_free()
-	coin = null
+	reel = null
 	exchange = null
 	reward = null
 	_return_hero()

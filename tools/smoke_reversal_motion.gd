@@ -117,7 +117,12 @@ func _run() -> void:
 		await main._launch_run(StringName("reversal_%d" % stage))
 		var g: Node = main.game
 		g.weather.stop()
-		g.reversal.coin._process(3.0)
+		# Step a fixed second of movement. An unrelated combat hitstop would
+		# make move_and_slide read a shorter physics delta in these manual steps.
+		g.combat_feedback.impact_feedback.reset()
+		g.reversal.reel._process(3.0)
+		g.reversal.reel.confirm()
+		g.reversal.reel._process(0.2)
 		g.reversal.exchange._process(5.0)
 		await physics_frame
 		stick.controls_enabled = true

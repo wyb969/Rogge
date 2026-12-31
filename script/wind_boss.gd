@@ -231,6 +231,7 @@ func _fire_wind_blades() -> void :
 	for shape in shapes:
 		var blade := WIND_BLADE.instantiate() as Node2D
 		blade.target = player
+		blade.caster = self
 		container.add_child(blade)
 		_blades.append(blade)
 		var dir: Vector2 = shape.a.direction_to(shape.b)

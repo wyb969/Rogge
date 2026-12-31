@@ -61,11 +61,16 @@ func _fight(stage: int) -> void:
 	var p: Node = g.player
 	var r: Node = g.reversal
 	p._critical_rng.seed = trial_seed + stage
-	# Allow the 2.10 s toss and 4.25 s exchange before timing the duel.
+	# Acknowledge the rule when it is fully visible.
+	# Start timing once the role exchange completes.
+	var accepted := false
 	for i in 540:
 		if r.fighting(): break
+		if not accepted and is_instance_valid(r.reel) and r.reel._waiting:
+			r.reel.confirm()
+			accepted = true
 		await process_frame
-	if not r.fighting() or not r.practice or r.stage != stage or paused:
+	if not accepted or not r.fighting() or not r.practice or r.stage != stage or paused:
 		push_error("Practice failed to start on stage %d" % stage)
 		failed = true
 		return

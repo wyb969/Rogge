@@ -11,6 +11,9 @@ const TITLES := COUNTER.TITLES
 const TIPS := ["回潮时换道","落雷前变向","留意侧翼俯冲","内外圈交替"]
 const ART := [["tide"],["thunder"],["wind-ranged","wind-melee"],["aegis"]]
 const HUES := [Color("#65d0e9"),Color("#f7cd64"),Color("#aec6ff"),Color("#ff9560")]
+const RULE := preload("res://script/fate_symbols.gd")
+const PICKS := [-1, RULE.SWAP, RULE.TIME, RULE.ALL_IN, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE]
+var practice_rule := RULE.SWAP
 var reverse_mode := false
 var selected_kit := 0
 const SKILLS := preload("res://script/reversal_controls.gd").SKILLS
@@ -56,9 +59,12 @@ func _ready() -> void:
 	var hues := HUES
 	var titles := TITLES
 	if reverse_mode:
-		headline.text = L10n.text("首领反转")
-		loadout = _label(self,"练习必出反面 · 正式冒险正反各半",Color("#bdd9ed"))
-		tip.text = L10n.text("化身首领，击败对手后选一张卡升一级。")
+		var selector := Button.new()
+		selector.name = "ChangeRule"
+		_style(selector, GamePalette.COIN_GOLD)
+		selector.pressed.connect(_switch_rule.bind(1))
+		selector.gui_input.connect(_kit_keys)
+		loadout = selector
 		portraits = [["lizard"],["knight"]] + ART
 		titles = ["狂奔巨蜥","钢铁骑士"] + TITLES
 		hues = [Color("#adeb9b"),Color("#f4c287")] + HUES
@@ -94,10 +100,33 @@ func _ready() -> void:
 	exit_button.text = L10n.text("返回主菜单")
 	exit_button.pressed.connect(func(): hide(); back.emit())
 	resized.connect(_layout)
-	if not reverse_mode:
+	if reverse_mode:
+		SettingsStore.language_changed.connect(_refresh_rules)
+		_refresh_rules()
+	else:
 		SettingsStore.language_changed.connect(_refresh_counters)
 		_refresh_counters()
 	_layout()
+
+func _switch_rule(step: int) -> void:
+	practice_rule = PICKS[posmod(PICKS.find(practice_rule) + step, PICKS.size())]
+	_refresh_rules()
+
+func _refresh_rules(_language := "") -> void:
+	headline.text = L10n.text("命运转盘")
+	var label := L10n.text("随机") if practice_rule == -1 else L10n.text(RULE.NAMES[practice_rule])
+	loadout.text = L10n.text("%s · 切换机制") % label
+	var locked := practice_rule >= 0 and practice_rule < RULE.SWAP
+	for i in cards.size():
+		cards[i].disabled = locked and i < 2
+		cards[i].modulate = Color("777684") if cards[i].disabled else Color.WHITE
+		cards[i].get_child(1).text = (L10n.text(SKILLS[i][0]) + "  ·  " + L10n.text(SKILLS[i][1])) if practice_rule == RULE.SWAP else L10n.text("第 %d 关") % (i + 1)
+	match practice_rule:
+		RULE.SWAP: tip.text = L10n.text("化身首领，击败对手后选一张卡升一级。")
+		RULE.TIME: tip.text = L10n.text("每过 10 秒，首领伤害翻倍")
+		RULE.ALL_IN: tip.text = L10n.text("选一张卡继承全部等级，战后归还原卡")
+		-1: tip.text = L10n.text("每场抽取一条规则，神兽战还可抽到属性克制")
+		_: tip.text = L10n.text("属性克制仅在四神兽战生效")
 
 func _switch_kit(step: int) -> void:
 	selected_kit = posmod(selected_kit + step,KITS.size())
@@ -105,7 +134,9 @@ func _switch_kit(step: int) -> void:
 
 func _kit_keys(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-		_switch_kit(-1 if event.is_action_pressed("ui_left") else 1)
+		var step := -1 if event.is_action_pressed("ui_left") else 1
+		if reverse_mode: _switch_rule(step)
+		else: _switch_kit(step)
 		loadout.accept_event()
 
 func set_counters(kinds: Array, immunity: int) -> void:
@@ -140,10 +171,10 @@ func open(selected := 0) -> void:
 	if not reverse_mode: _switch_kit(0)
 	show()
 	_layout()
-	cards[selected].grab_focus()
+	cards[2 if cards[selected].disabled else selected].grab_focus()
 
 func _pick(i: int) -> void:
-	if not is_visible_in_tree(): return
+	if not is_visible_in_tree() or cards[i].disabled: return
 	hide()
 	chosen.emit(StringName("reversal_%d" % (1+i)) if reverse_mode else StringName("guardian_%d" % (3+i)))
 
@@ -164,15 +195,12 @@ func _layout() -> void:
 	var start := (size.x-w)*0.5
 	var text_scale := minf(ui,h/(423.0 if reverse_mode else 292.0))
 	var gap := 10*text_scale
-	var header := (72 if reverse_mode else 90)*text_scale
+	var header := 86 * text_scale
 	var card_size := Vector2((w-(cols-1)*gap)/cols,(h-header-84*text_scale-(rows-1)*gap)/rows)
 	_place(headline,Vector2(0,top),Vector2(size.x,36*text_scale),24*text_scale,true)
-	if reverse_mode:
-		_place(loadout,Vector2(0,top+36*text_scale),Vector2(size.x,24*text_scale),14*text_scale)
-	else:
-		UiFonts.apply_to_button(loadout,roundi(14*text_scale),true)
-		loadout.size = Vector2(minf(w,316*ui),40*text_scale).round()
-		loadout.position = Vector2((size.x-loadout.size.x)*0.5,top+38*text_scale).round()
+	UiFonts.apply_to_button(loadout, roundi(14 * text_scale), true)
+	loadout.size = Vector2(minf(w, 316 * ui), 40 * text_scale).round()
+	loadout.position = Vector2((size.x - loadout.size.x) * 0.5, top + 38 * text_scale).round()
 	for i in cards.size():
 		var card := cards[i]
 		card.size = card_size.round()

@@ -13,6 +13,7 @@ signal boss_defeated
 # A live reversal only replaces approach decisions. The original AI's attack
 # states, telegraphs, hit tests, armor and damage APIs keep running.
 var reversal: Node
+var overdrive_multiplier := 1.0
 
 var charge_speed: float = 600.0
 var is_charging: bool = false
@@ -95,6 +96,9 @@ func configure_stage(stage: int) -> void :
 	fight_stage = maxi(stage, 1)
 
 func get_touch_damage() -> float:
+	return _raw_touch_damage() * overdrive_multiplier
+
+func _raw_touch_damage() -> float:
 	if reversal != null and fight_stage == 1: return 100.0
 	return 95.0 if fight_stage >= 2 else 60.0
 
@@ -188,6 +192,7 @@ func _prey_position() -> Vector2:
 	return summon_taunter.bastion_position() if _drawn_to_bastion() else player.global_position
 
 func _strike_prey(amount: float) -> void:
+	amount *= overdrive_multiplier
 	if _drawn_to_bastion():
 		summon_taunter.hurt_bastion(amount)
 	else:
@@ -305,7 +310,7 @@ func _try_contact_damage() -> void :
 func _try_charge_sweep(before: Vector2, after: Vector2) -> void :
 	if _contact_left > 0 or (not _drawn_to_bastion() and (player.is_dash_invulnerable() or player.hurt_lock > 0)): return
 	if rush_feedback != null and rush_feedback.sweep_hits(before, after, _prey_position()):
-		_strike_prey(get_touch_damage())
+		_strike_prey(_raw_touch_damage())
 		_contact_left = CONTACT_INTERVAL
 
 func start_charge_attack(chained: bool = false) -> void :

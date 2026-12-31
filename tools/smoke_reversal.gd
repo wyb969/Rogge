@@ -14,11 +14,12 @@ func check(ok: bool, what: String) -> void:
 func _frames(count: int) -> void:
 	for i in count: await process_frame
 
-func _roll(game: Node, tails: bool) -> void:
+func _roll(game: Node, swapped: bool) -> void:
 	var trial := RandomNumberGenerator.new()
 	for i in 60:
 		trial.seed = i
-		if trial.randi_range(0,1) == int(tails):
+		var deck: Array = game.reversal.choices(game.spawner.stage)
+		if deck[trial.randi_range(0, deck.size() - 1)] == (game.reversal.RULE.SWAP if swapped else game.reversal.RULE.TIME):
 			game.reversal.rng.seed = i
 			return
 	check(false,"seed coverage")
@@ -44,7 +45,7 @@ func _exchange(g: Node) -> void:
 	var r: Node = g.reversal
 	var sp: Node = g.spawner
 	var shot: Node = r.exchange
-	check(r.coin==null and r.mode==r.Mode.SWAP and r.flipping() and paused,"tails enters exchange under the existing pause")
+	check(r.reel == null and r.mode == r.Mode.SWAP and r.flipping() and paused, "reversal enters exchange under the existing pause")
 	check(is_instance_valid(shot) and shot.can_process() and shot.visible,"exchange has a pause-safe clock")
 	if not is_instance_valid(shot): return
 	var completions := [0]
@@ -67,7 +68,7 @@ func _exchange(g: Node) -> void:
 	check(completions[0]==1 and r.exchange==null and r.fighting() and not paused and r.pilot==pilot,"exchange hands off once")
 	check(sp._active_bosses.size()==(2 if sp.stage==5 else 1),"one encounter after exchange")
 
-func _start(tails: bool, stage: int, forged := false) -> Node:
+func _start(swapped: bool, stage: int, forged := false) -> Node:
 	await main._launch_run(&"",{"cards":["speed_up","gun_up"]} if forged else {})
 	var g: Node = main.game
 	g.weather.stop()
@@ -76,24 +77,26 @@ func _start(tails: bool, stage: int, forged := false) -> Node:
 	sp.stage = stage
 	g.player.player_health = 173.0
 	g.player.shield = 12.0
-	_roll(g,tails)
+	_roll(g, swapped)
 	sp.boss_show_up()
-	check(r.flipping() and paused and r._result == tails and sp._active_bosses.is_empty(),"pre-boss pause")
-	var c: Node = r.coin
+	check(r.flipping() and paused and (r.current_rule == r.RULE.SWAP) == swapped and sp._active_bosses.is_empty(), "pre-boss pause")
+	var c: Node = r.reel
 	sp.boss_show_up()
 	sp.spawn_boss()
-	check(r.coin == c and sp._active_bosses.is_empty(),"cannot bypass toss")
+	check(r.reel == c and sp._active_bosses.is_empty(), "cannot bypass wheel")
 	main.session_menu.open_menu()
 	var age: float = c._age
 	c._process(5.0)
-	check(r.flipping() and c._age==age and main.session_menu.active,"menu freezes toss")
+	check(r.flipping() and c._age == age and main.session_menu.active, "menu freezes wheel")
 	main.session_menu.close_menu()
-	check(paused and r.flipping(),"restore toss")
+	check(paused and r.flipping(), "restore wheel")
 	c._process(3.0)
-	if tails: _exchange(g)
-	else: check(r.exchange==null and not r.busy(),"heads skips exchange")
+	c.confirm()
+	c._process(0.2)
+	if swapped: _exchange(g)
+	else: check(r.exchange == null and not r.busy(), "time rule skips exchange")
 	check(not paused and sp._active_bosses.size()==(2 if stage == 5 else 1),"valid spawn")
-	check(r.fighting()==tails and (g.player.reversal==r)==tails,"correct side")
+	check(r.fighting() == swapped and (g.player.reversal == r) == swapped, "correct side")
 	return g
 
 func _reward(g: Node, stage: int, kills: int) -> void:
@@ -131,7 +134,7 @@ func _reward(g: Node, stage: int, kills: int) -> void:
 
 func _campaign() -> void:
 	var g := await _start(false,1)
-	check(g.player.player_health==173 and g.player.shield==12 and not g.reversal.busy(),"heads preserves health")
+	check(g.player.player_health == 173 and g.player.shield == 12 and not g.reversal.busy(), "time rule preserves health")
 	var b: Node = g.spawner._active_bosses[0]
 	check(b.reversal==null and not b.rush_timer.is_stopped(),"standard charge AI")
 	g.spawner._on_boss_defeated(b)
@@ -142,8 +145,10 @@ func _campaign() -> void:
 	_roll(g,true)
 	g.spawner.stage_boss_countdown=0.001
 	g.spawner._process(0.1)
-	check(g.reversal.flipping() and g.reversal._result and g.spawner.stage==2,"second stage rolls anew")
-	g.reversal.coin._process(3.0)
+	check(g.reversal.flipping() and g.reversal.current_rule == g.reversal.RULE.SWAP and g.spawner.stage == 2, "second stage rolls anew")
+	g.reversal.reel._process(3.0)
+	g.reversal.reel.confirm()
+	g.reversal.reel._process(0.2)
 	var shot: Node = g.reversal.exchange
 	shot._process(2.1)
 	var voice: Node = shot._sound
@@ -210,7 +215,7 @@ func _campaign() -> void:
 		root.get_node("SettingsStore").set_difficulty(difficulty)
 		g = await _start(true,2,true)
 		var knight: Node = g.reversal.pilot
-		check(is_equal_approx(knight.health_max_value,knight.MAX_HEALTH*[1.2,1.0,0.8][difficulty]),"tails applies knight difficulty to the human side once")
+		check(is_equal_approx(knight.health_max_value, knight.MAX_HEALTH * [1.2, 1.0, 0.8][difficulty]), "reversal applies knight difficulty to the human side once")
 		var start := Time.get_ticks_msec()
 		_hit(knight)
 		check(g.reversal.mode==g.reversal.Mode.LOST and not g.spawner._rest_open,"boss loss")
@@ -230,7 +235,9 @@ func _practice() -> void:
 	main._on_debug_button_pressed()
 	main.debug_page.box.get_node("DebugReversalButton").pressed.emit()
 	var menu: Control = main.reversal_practice
-	check(menu.visible and not main.debug_page.visible and paused, "debug opens guaranteed tails without resuming")
+	check(menu.visible and not main.debug_page.visible and paused and menu.practice_rule == -1, "debug starts on the random wheel without resuming")
+	menu.loadout.pressed.emit()
+	check(menu.practice_rule == menu.RULE.SWAP, "first switch selects guaranteed reversal")
 	for resolution in [Vector2i(320,568),Vector2i(390,844),Vector2i(844,390),Vector2i(1280,720)]:
 		root.size = resolution
 		await _frames(3)
@@ -250,8 +257,10 @@ func _practice() -> void:
 			await main._launch_run(StringName("reversal_%d" % stage))
 			var g: Node = main.game
 			var r: Node = g.reversal
-			check(g.forge.training and r.practice and r._result,"tails practice only")
-			r.coin._process(3.0)
+			check(g.forge.training and r.practice and (r.current_rule == r.RULE.SWAP), "reversal practice only")
+			r.reel._process(3.0)
+			r.reel.confirm()
+			r.reel._process(0.2)
 			_exchange(g)
 			check(r.stage==stage and not paused and not g.beast_powers._canvas.visible,"pilot HUD")
 			if skill == 1:

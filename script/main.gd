@@ -146,9 +146,18 @@ func _ready() -> void :
 			"--practice-jade": await _launch_run(&"jade")
 			"--practice-guardians": _open_guardians()
 			"--practice-reversal": _open_reversal()
+			"--practice-fate": _open_fate()
 			"--practice-tide": await _launch_run(&"beast_3")
 			_: continue
 		break
+
+func _open_fate() -> void:
+	# Enter the same random pool as the campaign. On retries _open_reversal
+	# preserves the selected practice rule and stage instead.
+	_open_reversal()
+	reversal_practice.practice_rule = -1
+	reversal_practice._refresh_rules()
+	reversal_practice.cards[0].grab_focus()
 
 func _open_reversal(selected := 0) -> void:
 	debug_page.hide()
@@ -632,7 +641,8 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 	if str(mode).begins_with("trial_"):
 		game.prepare_trial_debug("shuo" if mode==&"trial_shuo_bolt" else str(mode).trim_prefix("trial_"))
 	if mode in game.REVERSAL_BUILDS:
-		game.prepare_reversal_sparring(1 + game.REVERSAL_BUILDS.find(mode))
+		var rule: int = reversal_practice.practice_rule if reversal_practice != null else game.reversal.RULE.SWAP
+		game.prepare_reversal_sparring(1 + game.REVERSAL_BUILDS.find(mode), rule)
 	if mode in game.GUARDIAN_BUILDS:
 		game.counters = _practice_counters
 		var kit: int = guardian_practice.selected_kit if guardian_practice != null else 0

@@ -1,10 +1,9 @@
 extends RefCounted
-## One draw per adventure. Both falcons share their stage's card. The
+## Fixed counter practice. Both falcons share a rule. The
 ## practice selector retains a separate draw across retries and new scenes.
 enum { SUMMON, ELEMENT, CONTROL, DISTANCE }
 enum { FIRE, ICE, ELECTRIC }
 const FIRST := 3
-const LEAD_SECONDS := 6.0
 
 var kinds: Array[int] = [SUMMON, ELEMENT, CONTROL, DISTANCE]
 var immunity: int

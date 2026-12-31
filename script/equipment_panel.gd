@@ -318,7 +318,8 @@ func _slot_tooltip(id: String, rank_text := "") -> String:
 	var def: Dictionary = EQUIP_DEFS[id]
 	var lines := PackedStringArray([L10n.text(def.title) + rank_text])
 	if _orange_loan and id != "dragon_amp":
-		var effect := preload("res://script/forge_stats.gd").orange_text(id)
+		# Starter rolls preload this panel before combat autoloads exist.
+		var effect: String = load("res://script/forge_stats.gd").orange_text(id)
 		lines.append(QUALITY.tier_name(3) + " · " + L10n.text(effect))
 	if def.has("tip"): lines.append(L10n.text(def.tip))
 	var combo := COMBOS.hint_for(id)

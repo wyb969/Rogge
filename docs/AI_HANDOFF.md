@@ -1,4 +1,7 @@
 # ROGGE 开发交接
+## 20270101-013731 发行候选修正
+
+基于 bd729ae1f899bec33ef8ebc5860e5a7e14096076（与 3855dd5 同树）。完整发布预检在 smoke_draft_pacing、smoke_active_cards 中发现起始抽奖界面预加载装备栏时提前编译了依赖 AudioManager 和 CombatTargets 的武器脚本。装备栏仅在显示临时橙装说明时读取已缓存的 ForgeStats，避免在独立入口初始化前展开战斗依赖。未改抽取概率、效果、数值或测试断言。两组原生回归和 smoke_fate_orange 的 286 项检查已通过。正式发布仍需完整预检、Rogge Actions 回执和 master 核对。正式版默认主菜单。
 
 ## 20270101-010047 命运转盘五项奖励
 

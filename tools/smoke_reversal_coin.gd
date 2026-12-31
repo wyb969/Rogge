@@ -131,21 +131,21 @@ func _run() -> void:
 	wheel.landed.connect(func(): flips += 1)
 	_check(wheel.can_process() and not wheel.visible, "starts hidden with pause-safe clock")
 	_check(WHEEL.CONTACT == 1.5 and WHEEL.READY > WHEEL.CONTACT, "1.50s spin before reveal")
-	_check(wheel._icons.size() == 7, "one stamp per rule")
+	_check(wheel._icons.size() == 12, "one stamp per rule")
 	var marks: Array = []
 	for icon in wheel._icons:
 		var data: PackedByteArray = icon.get_image().get_data()
 		_check(not marks.has(data), "unique stamp")
 		marks.append(data)
 	var n := 0
-	for guardians in [false, true]:
-		for forge in [false, true]:
-			var deck := [RULE.SWAP, RULE.TIME]
-			if forge: deck.append(RULE.ALL_IN)
-			if guardians: deck.append_array([RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE])
-			for rule in deck:
-				await _spin(wheel, deck, rule, n)
-				n += 1
+	# All legal campaign sizes, plus the small legacy fixture decks.
+	var ids := [RULE.SWAP,RULE.LAST_STAND,RULE.TIME,RULE.LUCK,RULE.DRAGON,RULE.ORANGE,
+		RULE.ALL_IN,RULE.SPEED,RULE.CONTROL,RULE.ELEMENT,RULE.SUMMON,RULE.DISTANCE]
+	for count in range(2,ids.size()+1):
+		var deck := ids.slice(0,count)
+		for rule in deck:
+			await _spin(wheel, deck, rule, n)
+			n += 1
 	wheel.queue_free()
 	await process_frame
 	audio.sfx_linear = gain

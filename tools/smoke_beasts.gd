@@ -300,4 +300,7 @@ func _finish() -> void :
 		for failure in failures:
 			push_error(failure)
 	paused = false
+	current_scene.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)

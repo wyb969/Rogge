@@ -206,7 +206,8 @@ func _physics_process(delta: float) -> void:
 			while step <= LAST_CONTACT and local_age >= RISE_TIME + step * CONTACT_STEP:
 				var sample_age := RISE_TIME + step * CONTACT_STEP
 				var prior_age := maxf(RISE_TIME, sample_age - CONTACT_STEP)
-				_erupt(_plate_center(i, prior_age), _plate_center(i, sample_age), level >= 9 and i == _count-1)
+				var shatter: bool = i == _count-1 and (level >= 9 or game.player.awakened.has("ice_wave"))
+				_erupt(_plate_center(i, prior_age), _plate_center(i, sample_age), shatter)
 				if _count == 0: return
 				step += 1
 			_contact_steps[i] = step

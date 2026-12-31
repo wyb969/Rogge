@@ -38,6 +38,9 @@ func _run() -> void:
 	if failures.is_empty(): print("EQUIPMENT BADGES OK: classic badges, right-side skill ranks, tier colors, paused and interrupted hops, four viewport sizes")
 	else:
 		for failure in failures: push_error(failure)
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)
 
 func _check_rank_hud(game: Node) -> void:

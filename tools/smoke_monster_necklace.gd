@@ -146,6 +146,8 @@ func _run() -> void :
 		for failure in failures:
 			push_error(failure)
 	paused = false
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)
 
 func _select_card(amount: int) -> void :

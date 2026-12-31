@@ -1,4 +1,5 @@
 extends CharacterBody2D
+const FATE_DAMAGE := preload("res://script/fate_damage.gd")
 const DANGER_ART := preload("res://script/danger_art.gd")
 @export var player: CharacterBody2D
 @onready var rush_timer: Timer = $RushTimer
@@ -391,7 +392,7 @@ func _tick_burn(delta: float) -> bool:
 	burn_tick = 0.0
 	var run := _burn_owner()
 	var raw := burn_dps
-	var amount := get_status_echo_damage(0.0)
+	var amount := _burn_damage()
 	burn_stacks -= 1
 	if burn_stacks == 0: burn_dps = 2.0
 	# Dispatch through the actual encounter so guards and vulnerability still apply.
@@ -403,9 +404,13 @@ func get_status_echo_kind(poison_tick: float) -> int:
 	return (1 if burn_stacks > 0 else 0) | (2 if poison_tick > 0.0 else 0)
 
 func get_status_echo_damage(poison_tick: float) -> float:
+	var amount := poison_tick + _burn_damage()
+	return FATE_DAMAGE.echo(self, amount) if reversal == null else amount
+
+func _burn_damage() -> float:
 	var run := _burn_owner()
 	var amp: float = run.variety.wildfire.multiplier if run != null else 1.0
-	return poison_tick + burn_stacks * burn_dps * FIRE.TICK * amp
+	return burn_stacks * burn_dps * FIRE.TICK * amp
 
 func _guard_damage(amount: float) -> float:
 	return amount
@@ -443,6 +448,10 @@ func _resolve_hit(hit_data: Dictionary, counter_factor: float) -> void:
 		# leaving the ice break as its own elemental component.
 		damage_value = _guard_damage(damage_value) * factor
 		if reversal != null and reversal.braced(self): damage_value *= 0.5
+	# Keep guard pressure tied to raw damage. A piloted boss is on the
+	# human side and must never receive the player's execution or bonus.
+	if reversal == null:
+		damage_value = FATE_DAMAGE.resolve(self, damage_value, boss_current_health, health_max_value, damage_is_final)
 	var critical := crit_multiplier > 1.0
 	var status_damage := preload("res://script/demage_text.gd").is_status_hit(hit_data)
 	if damage_value > 0 and not hit_data.get("from_status", false):

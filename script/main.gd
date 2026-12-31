@@ -25,6 +25,8 @@ var settings_page: CanvasLayer = null
 var guardian_practice: Control
 var _practice_counters := preload("res://script/guardian_counters.gd").new()
 var reversal_practice: Control
+const EFFECTS_LAB := preload("res://script/effects_lab.gd")
+var _effects_trial := false
 var _test_mode: StringName = &""
 var _rolled_start := false
 var _starting_run: bool = false
@@ -102,6 +104,9 @@ func _ready() -> void :
 	# the full title screen and does not carry equipment into a new run.
 	for arg in OS.get_cmdline_user_args():
 		match arg:
+			"--practice-effects":
+				_effects_trial = true
+				await _launch_run(&"storm_demo")
 			"--practice-dragon":
 				# Give the browser a real tap to unlock audio before the opening song.
 				menu_page.hide()
@@ -277,6 +282,7 @@ func show_main_menu() -> void :
 	starter_lottery.hide()
 	if session_menu: session_menu.dismiss()
 	fullscreen_toggle.set_home_available(false)
+	_effects_trial = false
 	_test_mode = &""
 	hero_picker.hide()
 	debug_page.hide()
@@ -572,8 +578,6 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 			game.prepare_motion_vfx_debug()
 		&"tactical_enemies":
 			game.prepare_tactical_enemy_debug()
-		&"ink_surf":
-			game.prepare_ink_surf_debug()
 		&"juice":
 			game.prepare_feedback_debug()
 		&"lighting":
@@ -649,4 +653,10 @@ func _launch_run(mode: StringName, opening: Dictionary = {}, duel_seed: int = -1
 		game.prepare_guardian_sparring(3 + game.GUARDIAN_BUILDS.find(mode), kit)
 	if str(mode).begins_with("beast_"):
 		game.prepare_beast_debug(int(str(mode).trim_prefix("beast_")))
+	if _effects_trial and mode in EFFECTS_LAB.MODES:
+		var lab := EFFECTS_LAB.new()
+		lab.name = "EffectsLab"
+		game.add_child(lab)
+		lab.selected.connect(_launch_run, CONNECT_DEFERRED)
+		lab.setup(game, mode)
 	_starting_run = false

@@ -227,6 +227,17 @@ func _passives() -> void:
 		"monster_necklace":3,"shield_up":2,"echo_ember":3})
 	check(rig.player.growth_move_multiplier>1 and rig.player.growth_heal_multiplier>1, "growth set")
 	check(rig.player.shield_level==2 and rig.player.monster_necklace_level==3 and rig.variety.echo_level==3, "kill passives remain equipped")
+	var fire: Node = rig.variety.wildfire
+	fire._physics_process(0.33)
+	check(fire._can.visible and fire._aim==rig.target and rig.target.burn_stacks==0, "the stolen can tracks only the opposing hero")
+	fire._physics_process(0.47)
+	check(fire.ignitions==1 and rig.target.burn_stacks==2, "a stolen can ignites its victim on landing")
+	fire.clear_combat_effects()
+	fire._physics_process(0.33)
+	hero.arsenal_shield_active = true
+	fire._physics_process(0.47)
+	hero.arsenal_shield_active = false
+	check(fire.ignitions==1 and rig.target.burn_stacks==2, "immunity acquired in flight blocks the can")
 	check(rig.player.roll_critical_multiplier({"damage":20.0})>1.0, "guaranteed forged critical")
 	boss.boss_current_health *= 0.5
 	var hp: float = boss.boss_current_health

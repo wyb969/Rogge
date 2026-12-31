@@ -30,7 +30,7 @@ func _select(stage: int, kind: int) -> Node:
 	var r: Node = g.reversal
 	check(r.flipping() and paused and r.reel.visible, "picker starts on wheel")
 	check(r.current_rule == r.reel._rule and (kind == -1 or kind == r.current_rule), "UI choice and winner agree")
-	check(r.reel._deck.size() == (7 if stage >= 3 else 3), "eligible wheel sectors")
+	check(r.reel._deck.size() == (12 if stage >= 3 else 8), "eligible wheel sectors")
 	var rng_before: int = r.rng.state
 	g.spawner.boss_show_up()
 	g.spawner.spawn_boss()
@@ -144,14 +144,14 @@ func _run() -> void:
 		await _home()
 	# Use repeatable legal draws to cover each result in a real campaign.
 	main.reversal_practice.exit_button.pressed.emit()
-	for kind in 7:
+	for kind in RULE.NAMES.size():
 		await main._launch_run(&"", {"cards": ["gun_up", "speed_up"]})
 		var g: Node = main.game
 		g.forge.training = true
 		var r: Node = g.reversal
 		g.spawner.stage = 4
 		var options: Array = r.choices(4)
-		check(options.size() == 7 and r.choices(1).size() == 3 and not r.practice, "campaign pool")
+		check(options.size() == 12 and r.choices(1).size() == 8 and not r.practice, "campaign pool")
 		var rng := RandomNumberGenerator.new()
 		for seed_value in 256:
 			rng.seed = seed_value
@@ -172,14 +172,17 @@ func _run() -> void:
 		r.reel._process(0.2)
 		if kind == RULE.SWAP: check(r.exchange != null, "swap animation")
 		elif kind == RULE.ALL_IN: check(r.wager.visible and paused and r.wager.selected.is_empty(), "draft opens without preselection")
-		else: check(not paused and g.spawner._active_bosses.size() == 1, "direct fight")
+		elif kind == RULE.LUCK: check(paused and g.spawner._rest_open and g.spawner._active_bosses.is_empty(), "lucky skip")
+		else:
+			check(not paused and g.spawner._active_bosses.size() == 1, "direct fight")
+			check(r.blessing.rule == (kind if kind in RULE.REWARDS else -1), "exact reward applied")
 		await _home()
 	await main._launch_run(&"", {"cards": []})
 	check(RULE.ALL_IN not in main.game.reversal.choices(4), "no sacrifice without material")
 	main.game.spawner.boss_show_up()
 	var abandoned: Node = main.game.reversal.reel
 	abandoned._process(3.0)
-	check(abandoned._waiting and abandoned._deck.size() == 2, "two choices without fusion or counters")
+	check(abandoned._waiting and abandoned._deck.size() == 6 and RULE.ORANGE in abandoned._deck and RULE.SPEED not in abandoned._deck, "starting pickup can awaken, no move rank or attack available")
 	var starts := [0]
 	abandoned.landed.connect(func(): starts[0] += 1)
 	main.session_menu.open_menu()

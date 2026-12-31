@@ -137,4 +137,7 @@ func run() -> void:
 	if failures.is_empty(): print("LOCALIZATION OK: %d checks; pixel coverage, default, live switch, persistence, migration, stats parity, all cards, four powers and three layouts"%checks)
 	else:
 		for failure in failures: push_error(failure)
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)

@@ -266,6 +266,17 @@ func _draw() -> void:
 		var unit := reach / 108.0
 		var bounds := Rect2(-unit, -55.0 * unit, 112.0 * unit, 112.0 * unit)
 		draw_texture_rect_region(GALE, bounds, FX_ATLAS.frame(GALE, progress), Color(1, 1, 1, fade))
+		# Loose leaves tumble in two eddies behind the moving gust.
+		for i in 8:
+			var spin := i*2.4 + progress*8.0
+			var side := -1.0 if i%2 == 0 else 1.0
+			var along := 0.44 + 0.066*i + 0.045*cos(spin)
+			var leaf := Vector2(along, side*along*(0.30 + 0.14*sin(spin))) * reach
+			var tip := Vector2.from_angle(spin*side)*4.5
+			var edge := tip.orthogonal()*0.42
+			var tint := Color(GamePalette.PLAYER_CYAN if i%3 else GamePalette.WEATHER_SUN, fade*progress)
+			draw_colored_polygon(PackedVector2Array([leaf-tip,leaf+edge,leaf+tip,leaf-edge]), tint)
+			draw_line(leaf-tip,leaf+tip,Color(GamePalette.HIT_FLASH_WHITE,tint.a),1)
 		draw_set_transform(to_local(_origin), _direction.angle() + PI * 0.25 + sin(progress * PI) * 0.3)
 		draw_texture_rect(ICON, Rect2(-14.0, -14.0, 28.0, 28.0), false, Color(1, 1, 1, fade))
 		draw_set_transform(Vector2.ZERO)

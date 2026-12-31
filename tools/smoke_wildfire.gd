@@ -56,13 +56,41 @@ func _run() -> void:
 	game._on_upgrade_selected("echo_ember")
 	check(is_equal_approx(fire.multiplier, 1.5), "can rank 1")
 	fire._physics_process(0.4)
+	check(fire._can.visible and fire._can.landing == a.global_position and a.burn_stacks == 0, "can flies before ignition")
+	paused = true
+	fire._physics_process(0.5)
+	check(fire._can.age == 0 and fire.ignitions == 0, "pause freezes the in-flight can")
+	paused = false
+	a.global_position += Vector2(0, 30)
+	fire._physics_process(0.45)
+	check(fire._can.landing == a.global_position and a.burn_stacks == 0, "the marker tracks a moving enemy")
+	fire._physics_process(0.02)
 	check(a.burn_stacks == 2 and b.burn_stacks == 0, "ignition selects one nearest target")
 	a._update_statuses(0.45)
 	check(is_equal_approx(a.health, 200.0 - 4.05), "two stacks, 3 raw DPS, +50% exactly once")
-	fire._physics_process(2.39)
-	check(fire.ignitions == 1, "ignition cannot repeat early")
+	fire._physics_process(1.92)
+	check(fire.ignitions == 1 and not fire._can.visible, "ignition cannot repeat early")
 	fire._physics_process(0.02)
+	check(fire.ignitions == 1 and fire._can.visible, "2.4 seconds between launches")
+	fire._physics_process(0.46)
 	check(fire.ignitions == 2, "independent ignition cycle")
+	fire.clear_combat_effects()
+	b.global_position = a.global_position + Vector2.RIGHT * 12
+	fire._physics_process(0.33)
+	a.free()
+	fire._physics_process(0.47)
+	check(fire.ignitions == 3 and b.burn_stacks == 2, "a nearby body can occupy a dead target's landing spot")
+	fire.clear_combat_effects()
+	fire._physics_process(0.33)
+	b.queue_free()
+	var distant := mob(origin + Vector2(185, 0))
+	fire._physics_process(0.47)
+	check(fire.ignitions == 3 and distant.burn_stacks == 0, "a miss cannot jump to a remote target")
+	fire.clear_combat_effects()
+	fire._physics_process(0.33)
+	check(fire._can.visible and fire._aim == distant, "new throw after a miss")
+	game.variety.clear_combat_effects()
+	check(not fire._can.visible and fire._aim == null, "clear cancels a live projectile")
 	fire.ignite_left = 1000
 	game._on_upgrade_selected("molotov_up")
 	burn(mob(origin, 1))
@@ -141,8 +169,11 @@ func _run() -> void:
 	check(capped.health == 146.0 and capped.burn_stacks == 2, "max can gives one 3x four-stack hit even at 80 overlapping centers")
 	var raw_tick: float = capped._burn_damage()
 	check(is_equal_approx(raw_tick, 27.0), "capped blast passes base potency without compounding")
+	fire.ignite_left = 0.0
+	fire._physics_process(0.01)
+	check(fire._can.visible, "a capped can still launches in the full set")
 	game.variety.set_forged_stats("echo_ember",0,{})
-	check(not fire.complete() and fire.multiplier == 1 and not fire.is_physics_processing(), "removing can stops autonomous ignition")
+	check(not fire.complete() and fire.multiplier == 1 and not fire.is_physics_processing() and not fire._can.visible, "removing can cancels autonomous ignition")
 	main.show_main_menu()
 	await main._launch_run(&"wildfire")
 	check(main.game.equipment_panel.wildfire_active and main.game.variety.echo_level == 3, "practice equips all three")
@@ -155,6 +186,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	if failures == 0: print("WILDFIRE OK ", assertions, " assertions")
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures == 0 else 1)
 
 func _crowd(origin: Vector2) -> void:

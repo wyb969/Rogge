@@ -13,7 +13,6 @@ const RECENT_ORDER: Array[String] = [
 	"DebugHitstopButton",
 	"DebugMotionVfxButton",
 	"DebugWoodenTrialButton",
-	"DebugInkSurfButton",
 	"DebugTacticalEnemiesButton",
 	"DebugEquipmentCombosButton", "DebugGrowthButton", "DebugArsenalButton",
 	"DebugBomb5Button", "DebugBombButton", "DebugFanStatusButton",

@@ -24,6 +24,7 @@ var _card := preload("res://script/fate_card.gd").new()
 var _audio := preload("res://script/slot_sound.gd").new()
 var _icons: Array[Texture2D] = []
 var _deck: Array = []
+var _captions: Array[String] = []
 var _stage := 1
 var _rule := 0
 var _element := 0
@@ -99,6 +100,15 @@ func play(stage: int, rule: int, element := 0, deck: Array = []) -> void:
 	_audio.play(0, "release")
 
 func _translate() -> void:
+	# Resolve compact wheel text once per spin / language change. The card
+	# always uses the full name, including on narrow portrait screens.
+	_captions.clear()
+	var face := UiFonts.ui_bold()
+	for n in _deck:
+		var title := L10n.text(MARK.NAMES[n])
+		if face.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x > _caption_width():
+			title = L10n.text(MARK.COMPACT[n])
+		_captions.append(title)
 	_dial.queue_redraw()
 	_card.queue_redraw()
 
@@ -155,7 +165,7 @@ func _process(delta: float) -> void:
 	if prev < CONTACT and _age >= CONTACT: _audio.play(0, "stop", 2)
 	if prev < LIFT and _age >= LIFT: _audio.play(2, "win", 1)
 	if _age < CONTACT:
-		var tick := floori((_ball_angle() - _wheel_angle()) * 12 / TAU)
+		var tick := floori((_ball_angle() - _wheel_angle()) * _deck.size() / TAU + 0.5)
 		if tick != _tick and _age - _last_tick >= 0.063:
 			_tick = tick
 			_last_tick = _age
@@ -256,14 +266,21 @@ func _paint() -> void:
 	_dial.draw_circle(at - Vector2(1.7, 2.3), 2.9, Color.WHITE)
 	if dt >= 0: ART.spark(_dial, at - Vector2(3, 4), 7, Color.WHITE)
 
+func _caption_width() -> float:
+	if _deck.size() <= 4: return 74.0
+	if _deck.size() <= 5: return 55.0
+	# Chord at the label's inner edge, less the two brass separators.
+	return minf(52.0, floorf(158.0 * tan(PI / _deck.size()) - 4.0))
+
 func _sector(i: int, a: float, step: float, dt: float) -> void:
 	var v := Vector2.from_angle(a)
 	var start := a - step * 0.5
 	var stop := a + step * 0.5
 	var n: int = _deck[i]
 	var active := dt >= 0 and _index == i
-	var base := Color("a62338") if i % 2 == 0 else Color("1c2033")
-	if _deck.size() % 2 and i == _deck.size() - 1: base = Color("02614d")
+	var bonus := n in MARK.REWARDS
+	var base := Color("a62338") if n % 2 == 0 else Color("1c2033")
+	if bonus: base = Color("047052") if n % 2 else Color("035454")
 	if active: base = Color("b36317")
 	var segments := ceili(step * 26)
 	_dial.draw_arc(Vector2.ZERO, 82, start, stop, segments, base, 76)
@@ -275,24 +292,52 @@ func _sector(i: int, a: float, step: float, dt: float) -> void:
 	_dial.draw_line(line * 43, line * 120, GOLD, 2.2)
 	_dial.draw_line(line * 99, line * 120, LIGHT, 3)
 	_dial.draw_circle(line * 98, 2.8, GOLD)
+	if bonus:
+		# Crown the outer pocket with a diamond. A silhouette in addition
+		# to the color keeps the reward sectors readable in grayscale.
+		ART.diamond(_dial, v * POCKET, 5.0, GOLD)
+		ART.diamond(_dial, v * POCKET, 2.8, LIGHT)
+		for side in [-1, 1]:
+			_dial.draw_circle(v * POCKET + v.orthogonal() * 9 * side, 1.4, GOLD)
 	if active:
 		_dial.draw_arc(Vector2.ZERO, 82, start, stop, segments, Color(LIGHT, 0.3 * maxf(0, 1 - 6 * dt)), 76)
 		_dial.draw_arc(Vector2.ZERO, 117, start, stop, segments, LIGHT, 3)
 		for pos in [start, stop]:
 			var e := Vector2.from_angle(pos)
 			_dial.draw_line(e * 44, e * 118, LIGHT, 3)
-	var p := v * 72
+	# In a crowded wheel keep the pixel stamp upright and the name on
+	# the tangent, outside the stamp but inside the ball's raceway.
+	var dense := _deck.size() >= 6
+	var p := v * 61 if dense else v * 72 - Vector2.DOWN * 6
 	var w := 35.0 if _deck.size() <= 4 else 29.0
-	var tile := Rect2(p - Vector2(w * 0.5, w * 0.5 + 6), Vector2.ONE * w)
+	if dense: w = 23.0 if _deck.size() >= 10 else 25.0
+	var tile := Rect2(p - Vector2.ONE * w * 0.5, Vector2.ONE * w)
 	_dial.draw_texture_rect(_icons[n], Rect2(tile.position + Vector2(1, 2), tile.size), false, INK)
 	_dial.draw_texture_rect(_icons[n], tile, false)
-	var title := L10n.text(MARK.NAMES[n])
-	if _deck.size() > 4 and n == MARK.TIME: title = L10n.text("十秒翻倍")
-	ART.label(_dial, title, p + Vector2.DOWN * 13.5, 74 if _deck.size() <= 4 else 55, 11, LIGHT if active else Color.WHITE)
+	var color := LIGHT if active or bonus else Color.WHITE
+	if dense:
+		# Pick one upright orientation for the settled position. This
+		# prevents a label flipping 180 degrees during deceleration.
+		var stop_angle := _end + i * step
+		var tilt := wrapf(stop_angle, 0.0, PI) - PI / 2 + a - stop_angle
+		_dial.draw_set_transform(v * 86, tilt)
+		ART.label(_dial, _captions[i], Vector2.ZERO, _caption_width(), 11, color, 1)
+		_dial.draw_set_transform_matrix(Transform2D.IDENTITY)
+	else:
+		ART.label(_dial, _captions[i], p + Vector2.DOWN * 19.5, _caption_width(), 11, color)
 
 func _burst(at: Vector2, dt: float) -> void:
 	var t := clampf(dt / 0.42, 0, 1)
 	if t >= 1: return
+	if _rule in MARK.REWARDS:
+		var pulse := 1.0 - pow(1 - t, 3)
+		for i in 18:
+			var dir := Vector2.from_angle(TAU * i / 18 + t * 0.6)
+			var pos := at + dir * (9 + (35 + i % 3 * 9) * pulse) + Vector2.DOWN * t * t * 23
+			var r := (3.0 + i % 5) * (1 - t)
+			if i % 3: ART.diamond(_dial, pos, r, GOLD if i % 2 else LIGHT)
+			else: ART.spark(_dial, pos, r * 1.7, Color.WHITE)
+		return
 	var radius := 8 + 44 * (1.0 - pow(1 - t, 3))
 	_dial.draw_arc(at, radius * 0.74, 0, TAU, 44, Color(LIGHT, 1 - t), 2.7 * (1 - t))
 	for k in 16:

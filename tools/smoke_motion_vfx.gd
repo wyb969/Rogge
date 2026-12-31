@@ -17,26 +17,28 @@ func _run() -> void:
 	await process_frame
 	var game: Node = main.game
 	var player: Node = game.player
-	var surf: Node = game.ink_surf
 	var feedback: Node = game.combat_feedback
 	var sandbox: Node = game.get_node("MotionVfxDebug")
-	_expect(main._test_mode == &"motion_vfx" and game.bomb_controller.level == 1 and surf.charge == 1,"real first-page Debug button launches the complete presentation sandbox")
+	_expect(main._test_mode == &"motion_vfx" and game.bomb_controller.level == 1,"Debug button launches the presentation sandbox")
 	_expect(not game.spawner.is_processing() and sandbox.bomber.projectile_damage == 0,"sandbox stops waves and uses harmless actual mortar attacks")
+	_expect(not player.has_node("InkFootHud") and not game.has_node("InkSurf"),"no ink training or foot meter during afterimage practice")
 	player.set_physics_process(false)
-	surf.set_process(false)
-	surf.set_physics_process(false)
 	sandbox.set_process(false)
 	game.bomb_controller.set_physics_process(false)
 	game.enemy_attacks.set_physics_process(false)
-	var foot: Node2D = player.get_node("InkFootHud")
-	_expect(foot.get_parent() == player and surf._caption.get_parent() == foot,"meter and text share the actual player transform")
 	for direction in [Vector2.UP,Vector2.DOWN,Vector2(1,1).normalized()]:
+		feedback.start()
 		player.reset_dash()
 		player._start_dash(direction)
 		for i in 12:
+			var before: Vector2 = player.global_position
 			player.global_position += direction * 7.5
 			player.animated_sprite_2d.scale = Vector2(1.8,1.4)
-			_expect((surf._caption.global_position-player.global_position).is_equal_approx(Vector2(-50,32)),"HUD stays locked through vertical/diagonal dash, independent of sprite squash")
+			player._emit_dash_ghosts(before,player.global_position)
+		_expect(feedback.ghosts.size() >= 5,"vertical and diagonal dashes leave a trail")
+		for i in range(1,feedback.ghosts.size()):
+			var step: Vector2 = feedback.ghosts[i].p - feedback.ghosts[i-1].p
+			_expect(step.distance_to(direction*18.0)<0.001,"afterimages follow the real dash regardless of sprite squash")
 		player._on_dashing_timer_timeout()
 	# The same 109-unit path gives evenly spaced silhouettes at any sampling rate.
 	for fps in [30,60,120]:
@@ -115,8 +117,6 @@ func _run() -> void:
 	game.bomb_controller.clear_combat_effects()
 	game.enemy_attacks.clear_combat_effects()
 	_expect(not game.bomb_controller.is_processing() and not game.enemy_attacks.is_processing(),"idle pools stop rendering callbacks")
-	surf.clear_combat_effects()
-	_expect(not foot.visible,"transition hides the entire underfoot display immediately")
 	sandbox.dash_button.pressed.emit()
 	_expect(player.can_dash and not player.dashing,"sandbox reset uses the actual dash reset API")
 	main._on_game_end_ui_retry_pressed()
@@ -127,8 +127,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	await main._launch_run(&"")
-	_expect(not main.game.has_node("MotionVfxDebug") and main.game.bomb_controller.level==0 and not main.game.ink_surf.debug_training,"Home and ordinary Start never inherit sandbox gear, charge or UI")
-	if failures.is_empty(): print("MOTION VFX OK: %d checks; player-bound HUD, distance ghosts, 30/60/120Hz arcs, render-only clocks, fixed pools and actual Debug/retry/Home isolation" % checks)
+	_expect(not main.game.has_node("MotionVfxDebug") and main.game.bomb_controller.level==0 and not main.game.has_node("InkSurf"),"Home and ordinary Start never inherit sandbox gear or UI")
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 8: await process_frame
+	if failures.is_empty(): print("MOTION VFX OK: %d checks; directional ghosts, 30/60/120Hz arcs, render-only clocks, fixed pools and actual Debug/retry/Home isolation" % checks)
 	else:
 		for message in failures: push_error(message)
 	quit(0 if failures.is_empty() else 1)

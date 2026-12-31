@@ -4,6 +4,7 @@ extends CharacterBody2D
 
 @onready var damage_text = preload("res://scenes/damage_text.tscn")
 @onready var coin = preload("res://scenes/coin.tscn")
+const FATE_DAMAGE := preload("res://script/fate_damage.gd")
 const WARNINGS := preload("res://script/danger_art.gd")
 const CUES := preload("res://script/enemy_cues.gd")
 const SHOT_WINDUP := 0.2
@@ -40,6 +41,7 @@ const DASHER_CONTACT_RECOVERY: = 0.9
 var contact_recovery_left: = 0.0
 
 var health: float = 10
+var _spawn_health := 10.0
 var damage: float = 2
 var is_elite: bool = false
 var _death_started: bool = false
@@ -125,6 +127,8 @@ var _art_deformed := false
 var _hit_squash: float = 0.0
 
 func _ready() -> void :
+	# The spawner applies threat, elite and difficulty multipliers before add_child.
+	_spawn_health = health
 	set_process(false)
 	queue_redraw()
 	_apply_body_scale()
@@ -267,6 +271,7 @@ func set_elite_status() -> void :
 
 func setHealth(hp: float) -> void :
 	health = minf(hp, DASHER_MAX_HEALTH) if archetype == EnemyData.Archetype.DASHER else hp
+	_spawn_health = health
 
 func setDamage(dg: float) -> void :
 	damage = dg
@@ -904,11 +909,15 @@ func get_status_echo_damage(poison_tick: float) -> float:
 		if is_frozen() and game != null and game.get("freeze_controller") != null and game.freeze_controller.level > 0:
 			poison_tick *= 1.0 + game.freeze_controller.get_frozen_bonus()
 		total += _mitigate(poison_tick)
-	return total
+	return FATE_DAMAGE.echo(self, total)
+
+func _resolved_damage(raw: float, final_hit := false) -> float:
+	var dealt := raw if final_hit else _mitigate(raw)
+	return FATE_DAMAGE.resolve(self, dealt, health, _spawn_health, final_hit)
 
 func receive_hit(direction: Vector2, damage_value: float, status_damage: bool = false, critical: bool = false, damage_is_final: bool = false, visual_effect: StringName = &"", impact: bool = true, quiet_feedback: bool = false, hitstop: bool = true, impact_sound: StringName = &"body") -> float:
 	if _death_started or damage_value <= 0: return 0.0
-	var dealt: float = damage_value if damage_is_final else _mitigate(damage_value)
+	var dealt := _resolved_damage(damage_value, damage_is_final)
 	if impact and dealt > 0.0: _blink_on_hit()
 	if not quiet_feedback:
 		var feedback: = JUICE.find(self)
@@ -1045,7 +1054,7 @@ func _try_spread_burn() -> void :
 func _take_status_damage(amount: float, periodic_burn := false) -> void :
 	if _death_started or amount <= 0.0:
 		return
-	var dealt: = _mitigate(amount)
+	var dealt := _resolved_damage(amount)
 	show_damage_text(dealt, true)
 	# Snapshot the source before death signals can clear or replace the stage.
 	if periodic_burn and dealt >= health:
@@ -1081,7 +1090,7 @@ func take_damage(damage_value: float) -> void :
 	if damage_value > 0 and not _death_started:
 		AudioManager.play_enemy_hurt()
 		_blink_on_hit()
-	_apply_health_loss(_mitigate(damage_value))
+	_apply_health_loss(_resolved_damage(damage_value))
 
 func _apply_health_loss(dealt: float, death_direction: Vector2 = Vector2.ZERO) -> void :
 	if _death_started:

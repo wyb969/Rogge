@@ -13,6 +13,7 @@ const IGNITE_DPS := 3.0
 const IGNITE_STACKS := 2
 const MAX_BONUS := 2.0
 const FX := preload("res://script/wildfire_fx.gd")
+const CAN := preload("res://script/gasoline_can.gd")
 
 var multiplier := 1.0
 var ignite_left := START_DELAY
@@ -24,6 +25,8 @@ var batches := 0
 var _clock := 0.0
 var _sound_at := 0.0
 var _fx := FX.new()
+var _can := CAN.new()
+var _aim: Node2D
 var _sound := AudioStreamPlayer.new()
 # A burst survives its dead source without retaining the actor. The target
 # queue has at most one entry per live body, regardless of overlapping blasts.
@@ -45,6 +48,7 @@ func _ready() -> void:
 	# After enemy status ticks and natural spread, before the next tick.
 	process_physics_priority = 110
 	add_child(_fx)
+	add_child(_can)
 	AudioManager.configure_sfx(_sound)
 	_sound.stream = preload("res://assest/sounds/bomb_burst.wav")
 	_sound.volume_db = -18.0
@@ -69,6 +73,8 @@ func clear_combat_effects() -> void:
 	_clock = 0.0
 	_sound_at = 0.0
 	ignite_left = START_DELAY
+	_aim = null
+	_can.reset()
 	_fx.reset()
 	_sound.stop()
 
@@ -89,21 +95,42 @@ func burned_down(at: Vector2, raw_dps: float) -> void:
 	_origins[at] = maxf(raw_dps, _origins.get(at, 0.0))
 	detonations += 1
 
-func _ignite() -> void:
-	var actor := CombatTargets.nearest_hittable(game.player.global_position, AUTO_RANGE * AUTO_RANGE, game)
-	if actor == null or not actor.has_method("apply_burn"):
+func _throw_can() -> void:
+	var origin: Vector2 = game.player.global_position
+	_aim = CombatTargets.nearest_hittable(origin, AUTO_RANGE * AUTO_RANGE, game)
+	if _aim == null or not _aim.has_method("apply_burn"):
+		_aim = null
 		ignite_left = 0.2
 		return
+	_can.launch(origin, _aim.global_position, game.has_meta(&"mirror_target"))
+	ignite_left = IGNITE_INTERVAL
+
+func _advance_can(delta: float) -> void:
+	# Track the original body, never jump across the map to a new enemy.
+	var goal := _can.landing
+	if is_instance_valid(_aim) and CombatTargets.accepts(_aim, game):
+		goal = _aim.global_position
+	if not _can.advance(delta, goal): return
+	_aim = null
+	# A dead target leaves its last ground point. Resolve just one live
+	# occupant of that splash, respecting the mirror target and dodge state.
+	var actor := CombatTargets.nearest_hittable(_can.landing, CAN.SPLASH_RADIUS * CAN.SPLASH_RADIUS, game)
+	if actor == null or not actor.has_method("apply_burn"): return
 	actor.apply_burn({"burn_stacks": IGNITE_STACKS, "burn_dps": IGNITE_DPS})
 	_fx.ignite(actor.global_position)
 	ignitions += 1
-	ignite_left = IGNITE_INTERVAL
 
 func _physics_process(delta: float) -> void:
-	if multiplier <= 1.0 or get_tree().paused or not variety._battle_active(): return
+	if multiplier <= 1.0 or get_tree().paused: return
+	if not variety._battle_active():
+		if _can.visible:
+			_can.reset()
+			_aim = null
+		return
 	_clock += delta
+	if _can.visible: _advance_can(delta)
 	ignite_left -= delta
-	if ignite_left <= 0.0: _ignite()
+	if ignite_left <= 0.0 and not _can.visible: _throw_can()
 	if _origins.is_empty() and _pending.is_empty(): return
 	if not complete():
 		clear_combat_effects()

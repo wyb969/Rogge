@@ -20,8 +20,9 @@ func get_freeze_duration(rank: int = -1) -> float:
 	return 1.0 + float(rank) * 0.25
 
 func get_slow_factor(rank: int = -1) -> float:
-	if rank < 0: rank = level
-
+	if rank < 0:
+		rank = level
+		if is_inside_tree() and get_parent().player.awakened.has("freeze_up"): return 0.0
 	if rank >= 9: return 0.0
 	return maxf(0.28, 0.6 - float(rank) * 0.05)
 

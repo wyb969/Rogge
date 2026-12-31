@@ -65,9 +65,18 @@ func add_coin(value: int) -> void :
 
 func level_up():
 	AudioManager.play_upgrade()
+	coin_number = max(0, coin_number - level_need_coin_number)
+	_promote()
+
+func grant_bonus_levels(count: int) -> void:
+	# One cue, six real growth/draft events, no spending XP or minting forge gold.
+	if count <= 0: return
+	AudioManager.play_upgrade()
+	for i in count: _promote()
+
+func _promote() -> void:
 	level += 1
 	label.text = L10n.text("等级 %d") % level
-	coin_number = max(0, coin_number - level_need_coin_number)
 	level_need_coin_number = get_need_exp(level)
 	progress_bar.value = float(coin_number) / float(level_need_coin_number) * 100.0
 	signal_level_up.emit(level)

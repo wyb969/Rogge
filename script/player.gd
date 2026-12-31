@@ -261,14 +261,16 @@ func add_critical_glasses_level() -> void:
 	critical_glasses_level = mini(critical_glasses_level + 1, CRITICAL_GLASSES.MAX_LEVEL)
 
 func roll_critical_multiplier(hit: Dictionary) -> float:
+	var mult: float
 	if forged_passives.has("critical_glasses"):
 		var stats: Dictionary = forged_passives.critical_glasses
-		var mult := CRITICAL_GLASSES.roll_chance(stats.chance, stats.crit, hit, _critical_rng)
-		if mult > 1 and awakened.has("critical_glasses"):
-			awakened_crits = (awakened_crits + 1) % 5
-			if awakened_crits == 0: mult *= 2.0
-		return mult
-	return CRITICAL_GLASSES.roll_multiplier(critical_glasses_level, hit, _critical_rng)
+		mult = CRITICAL_GLASSES.roll_chance(stats.chance, stats.crit, hit, _critical_rng)
+	else:
+		mult = CRITICAL_GLASSES.roll_multiplier(critical_glasses_level, hit, _critical_rng)
+	if mult > 1 and awakened.has("critical_glasses"):
+		awakened_crits = (awakened_crits + 1) % 5
+		if awakened_crits == 0: mult *= 2.0
+	return mult
 
 func reset_critical_glasses() -> void:
 	critical_glasses_level = 0
@@ -386,16 +388,16 @@ func _tick_regen(delta: float) -> void :
 func notify_damage_dealt(dealt: float) -> void :
 	if lifesteal_level <= 0 or dealt < LIFESTEAL_MIN_HIT or player_health <= 0.0:
 		return
+	var bonus: float = (max_player_health-player_health)*0.02 if awakened.has("lifesteal_up") and player_health < max_player_health*0.5 else 0.0
 	if forged_passives.has("lifesteal_up"):
 		var stats: Dictionary = forged_passives.lifesteal_up
-		var bonus: float = (max_player_health-player_health)*0.02 if awakened.has("lifesteal_up") and player_health < max_player_health*0.5 else 0.0
 		heal(minf(stats.cap, stats.flat + dealt * stats.percent) + bonus)
 		return
 	var percent: = lifesteal_percent_for(lifesteal_level)
 	var cap: = lifesteal_cap_for(lifesteal_level)
 	var amount: = minf(cap, floorf(LIFESTEAL_FLAT + dealt * percent))
-	if amount >= 1.0:
-		heal(amount)
+	if amount + bonus >= 1.0:
+		heal(amount + bonus)
 
 func _spawn_heal_popup(gained: float) -> void :
 	if gained < 0.1 or not FEEDBACK_BUDGET.allow_popup(get_tree()):

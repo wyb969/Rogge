@@ -181,7 +181,9 @@ func _run() -> void :
 	_field(game, boss.global_position)
 	var boss_hp: float = boss.boss_current_health
 	trail._process(1)
-	_expect(boss.boss_current_health == boss_hp - 25 and boss.poison_slow == 0.75, "guardian HP, damage and movement slow follow the real boss pipeline")
+	# Ordinary targets retain the 25% slow asserted above. An active guardian
+	# receives 40% of that control strength but still takes the full poison tick.
+	_expect(boss.boss_current_health == boss_hp - 25 and is_equal_approx(boss.poison_slow,0.90), "guardian takes a full tick and a 10% slow after tenacity")
 	game.clear_enemies()
 	await process_frame
 	game.spawner._active_bosses.clear()
@@ -223,4 +225,7 @@ func _run() -> void :
 	else:
 		for failure in failures: push_error(failure)
 	paused = false
+	main.queue_free()
+	root.get_node("/root/AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)

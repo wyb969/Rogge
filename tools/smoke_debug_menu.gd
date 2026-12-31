@@ -142,4 +142,8 @@ func _run() -> void:
 		print("DEBUG MENU OK: %d assertions; seven viewport sizes plus DPR 2/3 portrait/landscape, all pages, touch targets, fixed footer, diagnostics, launch/retry/reset" % checks)
 	else:
 		for failure in failures: push_error(failure)
+	main.show_main_menu()
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)

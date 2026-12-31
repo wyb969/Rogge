@@ -2,6 +2,9 @@ extends Node2D
 ## Short-lived reactions. The original skills own casts, ranks and cooldowns.
 ## A rebound winds up in physics time, tracking the player until the line fires.
 
+const FX := preload("res://script/horizon_fx.gd")
+const STORM_TIME := 0.52
+const MIASMA_TIME := 0.44
 const CHARGE := 0.32
 const FLASH := 0.24
 const HALF_WIDTH := 12.0
@@ -104,7 +107,7 @@ func collapse(at: Vector2, radius: float) -> void:
 	AudioManager.play_juice("storm")
 	_eye = at
 	_eye_radius = radius
-	_eye_left = FLASH * 1.5
+	_eye_left = STORM_TIME
 	set_physics_process(true)
 	queue_redraw()
 	_targets.clear()
@@ -124,7 +127,7 @@ func _on_dash_completed(_at: Vector2) -> void:
 	var generation := _generation
 	var stats: Dictionary = game.poison_trail._stats
 	_burst_radius = stats.radius * 1.5
-	_burst_left = FLASH * 1.5
+	_burst_left = MIASMA_TIME
 	set_physics_process(true)
 	queue_redraw()
 	var bounds := Rect2(_clouds[0], Vector2.ZERO)
@@ -149,34 +152,37 @@ func _draw() -> void:
 		if line.age >= CHARGE + FLASH: continue
 		var a := to_local(line.start)
 		var b := to_local(line.end)
+		var side := a.direction_to(b).orthogonal()
 		if line.age < CHARGE:
 			var t := line.age / CHARGE
-			draw_dashed_line(a, b, Color(CYAN, 0.7), 1.5, 5)
-			draw_line(a, a.lerp(b,t), Color(WHITE, 0.9), 2)
-			draw_arc(a, 13 - 6*t, PI/2, PI/2 + TAU, 4, CYAN, 3)
-		else:
-			var fade := 1.0 - (line.age - CHARGE) / FLASH
-			draw_line(a, b, Color(CYAN,0.18*fade), HALF_WIDTH*2)
-			draw_line(a, b, Color(CYAN,fade), 7*fade)
-			draw_line(a, b, Color(WHITE,fade), 3*fade)
-			for i in 4:
-				var p := a.lerp(b, (i+0.5)/4.0)
-				draw_arc(p, 9*fade, 0, TAU, 4, Color(WHITE,fade), 1.5)
-	if _eye_left > 0:
-		var fade := _eye_left / (FLASH * 1.5)
-		var eye := to_local(_eye)
-		draw_circle(eye, _eye_radius, Color(GamePalette.VOID, fade*0.20))
-		draw_arc(eye, _eye_radius, 0, TAU, 48, Color(CYAN,fade), 3)
-		for i in 7:
-			var d := Vector2.from_angle(i*TAU/7.0)
-			var arc := PackedVector2Array([eye, eye+d*_eye_radius*0.35, eye+d.rotated(0.38)*_eye_radius*0.4, eye+d*_eye_radius])
-			draw_polyline(arc, Color(GamePalette.VOID,fade), 6)
-			draw_polyline(arc, Color(WHITE,fade), 2)
-	if _burst_left > 0:
-		var fade := _burst_left / (FLASH * 1.5)
+			draw_dashed_line(a, b, Color(CYAN, 0.65), 1.5, 5)
+			var head := a.lerp(b,t*t)
+			draw_line(a, head, Color(WHITE,0.9), 2)
+			FX.glint(self, head, 5 + 3*t, WHITE)
+			for i in 2:
+				var angle := t * PI + i * PI
+				draw_arc(a, 17 - 10*t, angle, angle + 2.3, 8, LILAC if i else CYAN, 3)
+			continue
+		var progress := (line.age - CHARGE) / FLASH
+		var fade := 1.0 - progress
+		draw_line(a, b, Color(CYAN,0.16*fade), HALF_WIDTH*2)
+		for sign_dir in [-1, 1]:
+			var offset: Vector2 = side * sign_dir * HALF_WIDTH * sin(progress * PI)
+			var peak: Vector2 = a.lerp(b, 0.24 + progress*0.52) + offset
+			var color := Color(LILAC if sign_dir < 0 else CYAN,fade)
+			if offset.length_squared() > 0.01 and a.distance_squared_to(b) > 1:
+				draw_colored_polygon(PackedVector2Array([a,peak,b,peak-offset*0.6]), color)
+			FX.glint(self, peak, 7*fade, Color(WHITE,fade))
+		draw_line(a, b, Color(WHITE,fade), 4*fade)
+	if _eye_left > 0.0:
+		FX.storm(self, to_local(_eye), _eye_radius, 1.0 - _eye_left/STORM_TIME)
+	if _burst_left > 0.0:
+		var t := 1.0 - _burst_left/MIASMA_TIME
 		for i in _clouds.size():
 			var center := to_local(_clouds[i])
-			var angle := i*2.4 + fade*PI
-			draw_circle(center, _burst_radius, Color(GamePalette.POISON, fade*0.12))
-			draw_arc(center, _burst_radius*(1.0 - 0.36*fade), angle, angle+PI, 14, Color(LILAC,fade), 2)
-			draw_arc(center, _burst_radius*0.7, angle+PI, angle+1.6*PI, 10, Color(WHITE,fade), 1.5)
+			var f := maxf(0, t - 0.018*i)
+			draw_set_transform(center, (i % 3 - 1) * 0.38)
+			FX.blit(self, FX.MIASMA, mini(17, int(f*18)), Vector2.ZERO, _burst_radius * 1.22, 0.85)
+			draw_set_transform(Vector2.ZERO)
+			var mote := center + Vector2.from_angle(i*2.4 + f*2) * _burst_radius * f
+			FX.glint(self, mote - Vector2.DOWN*f*18, 5*(1-f), Color(LILAC,1-f))

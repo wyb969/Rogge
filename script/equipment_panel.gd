@@ -17,6 +17,7 @@ const LEVEL_COLOR: = preload("res://script/visual_style.gd").TEXT
 
 var _slots: Dictionary = {}
 var _full_slots: Dictionary = {}
+var _orange_loan := false
 var dragon_active := false
 var pocket_active := false
 var dimension_active := false
@@ -268,6 +269,7 @@ func set_borrowed_slots(ids: Array) -> void:
 	_fit_equipment()
 
 func reset_equipment(classic_weapons := true) -> void :
+	_orange_loan = false
 	_full_slots = {}
 	reset_combo_effects()
 	for child in slot_list.get_children():
@@ -312,13 +314,38 @@ func set_card_count(id: String, count: int) -> void:
 		_fit_equipment()
 	refresh_combo_borders()
 
-static func _slot_tooltip(id: String, rank_text := "") -> String:
+func _slot_tooltip(id: String, rank_text := "") -> String:
 	var def: Dictionary = EQUIP_DEFS[id]
 	var lines := PackedStringArray([L10n.text(def.title) + rank_text])
+	if _orange_loan and id != "dragon_amp":
+		var effect := preload("res://script/forge_stats.gd").orange_text(id)
+		lines.append(QUALITY.tier_name(3) + " · " + L10n.text(effect))
 	if def.has("tip"): lines.append(L10n.text(def.tip))
 	var combo := COMBOS.hint_for(id)
 	if not combo.is_empty(): lines.append(combo)
 	return "\n".join(lines)
+
+func set_orange_loan(enabled: bool) -> void:
+	_orange_loan = enabled
+	var panel: StyleBox = preload("res://script/painted_ui.gd").MOSS
+	if enabled:
+		var amber := StyleBoxFlat.new()
+		amber.bg_color = Color("#482817")
+		amber.border_color = QUALITY.COLORS[3]
+		amber.set_border_width_all(2)
+		amber.shadow_color = Color("#ff792958")
+		amber.shadow_size = 4
+		amber.anti_aliasing = false
+		panel = amber
+	var forged := _quality_inventory() != null
+	for id in _slots:
+		var slot: Dictionary = _slots[id]
+		slot.icon_wrap.add_theme_stylebox_override("panel", panel)
+		if forged:
+			refresh_quality(id)
+		else:
+			slot.level_label.add_theme_color_override("font_color", QUALITY.COLORS[3] if enabled else LEVEL_COLOR)
+			slot.icon_wrap.tooltip_text = _slot_tooltip(id)
 
 func refresh_quality(id: String) -> void:
 	if not _slots.has(id): return
@@ -352,7 +379,7 @@ func refresh_quality(id: String) -> void:
 		label.position = Vector2(RANK_LEFT, roundf((QUALITY_FOOTPRINT.y - label.size.y) * 0.5))
 		label.scale = Vector2.ONE
 	label.pivot_offset = Vector2(label.size.x * 0.5, label.size.y * 0.75)
-	label.add_theme_color_override("font_color",QUALITY.COLORS[QUALITY.tier_for(level)])
+	label.add_theme_color_override("font_color",QUALITY.COLORS[3 if _orange_loan else QUALITY.tier_for(level)])
 	slot.icon_wrap.tooltip_text = _slot_tooltip(id, "  " + label.text)
 
 # Run after play resumes so the draft or forge overlay cannot swallow the hop.

@@ -21,8 +21,6 @@ const COMBAT_LIGHTING: = preload("res://script/combat_lighting.gd")
 var burn_spread: Node
 const ENVIRONMENT_WEATHER: = preload("res://script/environment_weather.gd")
 var weather: Node
-const INK_SURF := preload("res://script/ink_surf.gd")
-var ink_surf: Node2D
 const ENEMY_ATTACKS := preload("res://script/enemy_attack_field.gd")
 var enemy_attacks: Node2D
 const METEOR_SHOWER: = preload("res://script/meteor_shower.gd")
@@ -61,6 +59,7 @@ const REST_HUB_SCENE: = preload("res://scenes/rest_hub.tscn")
 const TREASURE_LOTTERY: = preload("res://script/treasure_lottery.gd")
 var treasure_lottery: CanvasLayer
 var _lottery_pending: = false
+var rest_speed_steps := 0
 var _rest_pending: = false
 var _level_reward_queue: Array[int] = []
 var rest_hub: CanvasLayer
@@ -106,9 +105,6 @@ func _ready() -> void :
 	add_child(trials)
 	trials.completed.connect(_on_trial_completed)
 	_create_weapon_support()
-	ink_surf = INK_SURF.new()
-	ink_surf.name = "InkSurf"
-	add_child(ink_surf)
 	enemy_attacks = ENEMY_ATTACKS.new()
 	enemy_attacks.name = "EnemyAttackField"
 	add_child(enemy_attacks)
@@ -183,7 +179,6 @@ func start_game(rolled_start := false) -> void :
 	_reset_skill_controllers()
 	RunDiagnostics.begin(self, diagnostic_mode)
 	variety.begin_run()
-	ink_surf.begin_run()
 	star_chain.begin_run()
 	enemy_attacks.begin_run()
 	combat_lighting.begin_run()
@@ -267,7 +262,6 @@ func _reset_skill_controllers() -> void :
 	if bomb_controller: bomb_controller.reset()
 	if arsenal_combo: arsenal_combo.reset()
 	if variety: variety.reset()
-	if ink_surf: ink_surf.reset()
 	if enemy_attacks: enemy_attacks.reset()
 	if lightning_ring:
 		lightning_ring.reset()
@@ -476,6 +470,7 @@ func on_player_died() -> void:
 func play_death_beat() -> bool:
 	if _death_presented or not is_inside_tree(): return false
 	_death_presented = true
+	reversal.blessing.finish()
 	var tree := get_tree()
 	tree.set_meta(&"player_death_slowmo", get_instance_id())
 	Engine.time_scale = DEATH_SLOWMO_SCALE
@@ -541,11 +536,11 @@ func _start_forge_settlement() -> void:
 	MobileInput.clear_move()
 	MobileInput.clear_dash()
 	# Enemies may have deferred a coin spawn earlier in the same physics tick.
-	call_deferred("_absorb_boss_drops")
+	# Snapshot before Lucky grants its six ranks, so they satisfy the level floor.
+	call_deferred("_absorb_boss_drops", level_manager.level)
 
-func _absorb_boss_drops() -> void:
+func _absorb_boss_drops(previous_level: int) -> void:
 	if not _forge_collecting: return
-	var previous_level: int = level_manager.level
 	var flights := create_tween().set_parallel().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var animated := 0
 	var pickups := pickup_container.get_children()
@@ -625,6 +620,7 @@ func _on_rest_reward(reward_id: String) -> void :
 			player.apply_rest_defense(rest_hub.DEFENSE_BONUS)
 		"move_speed":
 			player.apply_rest_move_speed(rest_hub.MOVE_SPEED_BONUS)
+			rest_speed_steps += 1
 		"cooldown":
 			var scale: float = player.apply_rest_cooldown(rest_hub.COOLDOWN_SCALE)
 			if gun_weapon and gun_weapon.has_method("apply_cooldown_scale"):
@@ -892,18 +888,6 @@ func prepare_hitstop_debug() -> void:
 	sandbox.name = "MotionVfxDebug"
 	add_child(sandbox)
 
-func prepare_ink_surf_debug() -> void:
-	variety.notify(L10n.text("彩墨冲浪：向右冲刺，掠过3处溅痕\n终点60伤害+击退 · 6秒冷却 · 无需选卡"))
-	ink_surf.enable_debug_training()
-	for offset in [Vector2(118,-22),Vector2(135,20),Vector2(160,-5)]:
-		var actor: Node2D = load("res://scenes/enemy_shell.tscn").instantiate()
-		spawner.prepare_mob(actor, load("res://resource/Enemy_1.tres"))
-		actor.health = 240
-		actor.add_to_group("EnemyGroup")
-		actor.death_signal.connect(spawner.on_enemy_killed.bind(actor))
-		add_child(actor)
-		spawner.place_mob(actor, player.global_position+offset)
-
 func prepare_tactical_enemy_debug() -> void:
 	spawner.timer.stop()
 	spawner.get_node("Elite").stop()
@@ -1134,7 +1118,7 @@ func prepare_growth_debug(both: bool = false) -> void:
 	variety.notify(L10n.text("生机组合：经验+30%% · 移速/回复+20%%\n%s") % (L10n.text("两组图标已激活：荧光绿 / 金色同步流光") if both else L10n.text("右侧拾取、移速、回复图标：荧光绿同步流光")))
 
 func _show_next_reward() -> void :
-	if reversal.busy() or reversal.wager.active(): return
+	if reversal.busy() or reversal.wager.active() or reversal.blessing.orange.active(): return
 	if _forge_collecting or (forge_screen and forge_screen.visible): return
 	if _death_presented or player.player_health <= 0.0 or process_mode == Node.PROCESS_MODE_DISABLED:
 		return
@@ -1234,12 +1218,16 @@ func prepare_reversal_sparring(stage_num: int, rule := preload("res://script/fat
 	level_manager.level_need_coin_number = level_manager.get_need_exp(current_level)
 	level_manager.label.text = L10n.text("等级 %d") % current_level
 	var kit := {"gun_up":mini(3,stage_num), "pickup_up":1, "axe_up":1, "speed_up":1}
+	if rule == reversal.RULE.SPEED: kit.speed_up = 2
 	if stage_num >= 2: kit["drone_up"] = 1
 	if stage_num >= 3: kit["lightning_whip"] = stage_num-2
 	if stage_num >= 4: kit["critical_glasses"] = 2
 	for id in kit:
 		for i in kit[id]: _on_upgrade_selected(id,0)
 	player.full_heal()
+	if rule == reversal.RULE.LAST_STAND:
+		player.player_health = player.max_player_health * 0.5
+		player.health_bar.set_health(player.player_health)
 	spawner.stage = stage_num
 	spawner._ensure_stage_theme()
 	spawner._refresh_stage_label()
@@ -1380,11 +1368,15 @@ func prepare_arcane_debug() -> void:
 	variety.notify(L10n.text("四种武器 + 自动飞刀 / 圣水伤害表现\n闪电麻痹 · 荆棘滚动禁锢 · 符文反弹 · 法阵脉冲"))
 
 func prepare_star_chain_debug() -> void:
+	# Keep the route unobstructed and give the two training orbs HP to restore.
+	weather.stop()
+	spawner.timer.stop()
+	spawner.get_node("Elite").stop()
 	player.max_player_health += 500
-	player.player_health = player.max_player_health
+	player.player_health = player.max_player_health - 10
 	player.health_bar.set_max_health(player.max_player_health, player.player_health)
-	for i in 18:
-		spawn_xp_coin(player.global_position + Vector2.from_angle(TAU*i/18)*110, 2)
+	# Keep the first wave of pickups visible without immediately opening a draft.
+	level_manager.level_need_coin_number = 320
 	star_chain.enable_debug()
 	star_chain.start_route()
 

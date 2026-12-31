@@ -151,6 +151,9 @@ func _run() -> void:
 	await process_frame
 	await main._launch_run(&"")
 	expect(not main.game.has_node("MotionVfxDebug") and main.game.combat_feedback.impact_feedback.indices.is_empty() and is_equal_approx(Engine.time_scale,1.0),"ordinary Start inherits no Debug UI, flash or stopped time")
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 8: await process_frame
 	if failures.is_empty(): print("HITSTOP OK: %d checks; real damage/white-red frames, anti-chain bounds, status/immunity/shields, death clock ownership, pause/trials, crowd pool and Debug lifecycle" % checks)
 	else:
 		for message in failures: push_error(message)

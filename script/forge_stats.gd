@@ -133,16 +133,21 @@ static func profile(g: Node, id: String, count: int, power: float, peak: float) 
 			return CRIT.forge_profile(count, power)
 	return {}
 
+static func set_awakening(p: Node, id: String, rank: int, enabled: bool) -> void:
+	if AWAKEN.has(id):
+		if enabled: p.awakened[id] = true
+		else: p.awakened.erase(id)
+		if id == "critical_glasses" and not enabled: p.awakened_crits = 0
+	elif id != "dragon_amp":
+		if enabled: p.orange_weapons[id] = rank
+		else: p.orange_weapons.erase(id)
+
 static func apply(g: Node, id: String, old_count: int, count: int, old_power: float, power: float, peak := -1.0) -> void:
 	var p: Node = g.player
 	var data := profile(g, id, count, power, peak)
-	if AWAKEN.has(id):
-		if count >= 9: p.awakened[id] = true
-		else: p.awakened.erase(id)
-		if id == "critical_glasses" and count < 9: p.awakened_crits = 0
-	if not AWAKEN.has(id) and id != "dragon_amp":
-		if count >= 9: p.orange_weapons[id] = count
-		else: p.orange_weapons.erase(id)
+	# Recalculating an unchanged rank for a hero level-up must leave
+	# the temporary orange awakening on the axe and books intact.
+	if old_count != count or count == 0: set_awakening(p, id, count, count >= 9)
 	if id in SUMMONS.IDS:
 		g.summons.set_forged_stats(id, mini(count, SUMMONS.MAX_RANK), data)
 		return

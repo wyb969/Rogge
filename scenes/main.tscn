@@ -157,7 +157,7 @@ text = "冬季雪景 · 脚印 / 冲刺雪痕"
 
 [node name="DebugStarChainButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
-text = "星轨连锁 · 追光 / 吸金狂欢"
+text = "星轨 · 全场拾取"
 
 [node name="DebugWeatherLightButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -177,7 +177,7 @@ text = "命中顿帧 · 白色 / 淡红"
 
 [node name="DebugMotionVfxButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
-text = "动态表现 · 彩墨 / 残影 / 投弹"
+text = "动态表现 · 残影 / 投弹"
 
 [node name="DebugGuardianButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -210,10 +210,6 @@ text = "月桥决斗 · 鸣雷将"
 [node name="DebugWoodenTrialButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
 text = "木头人挑战 · 60秒怪潮"
-
-[node name="DebugInkSurfButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
-layout_mode = 2
-text = "彩墨冲浪 · 冲刺吸墨震波"
 
 [node name="DebugTacticalEnemiesButton" type="Button" parent="mainUI/Control/DebugCenter/VBoxContainer"]
 layout_mode = 2
@@ -300,7 +296,6 @@ autowrap_mode = 3
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugWoodenTrialButton" to="." method="_launch_run" binds= [&"trial_wooden"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugHitstopButton" to="." method="_launch_run" binds= [&"hitstop"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugMotionVfxButton" to="." method="_launch_run" binds= [&"motion_vfx"]]
-[connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugInkSurfButton" to="." method="_launch_run" binds= [&"ink_surf"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugTacticalEnemiesButton" to="." method="_launch_run" binds= [&"tactical_enemies"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugFanButton" to="." method="_launch_run" binds= [&"fan"]]
 [connection signal="pressed" from="mainUI/Control/DebugCenter/VBoxContainer/DebugBombButton" to="." method="_launch_run" binds= [&"bomb"]]

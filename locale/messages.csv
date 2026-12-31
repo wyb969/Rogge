@@ -2336,3 +2336,115 @@ Pick a card,Pick a card,点击选卡
 Swap roles,Swap roles,点击互换
 十秒翻倍,10s ×2,十秒翻倍
 10s ×2,10s ×2,十秒翻倍
+每2.4秒向最近的敌人投出汽油罐，落地附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。,"Throw a gas can at the nearest enemy every 2.4s. It applies 2 Burn stacks on landing. All Burn damage increases by 50%, up to 200% with upgrades. Spread applies the bonus only once.",每2.4秒向最近的敌人投出汽油罐，落地附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。
+"Throw a gas can at the nearest enemy every 2.4s. It applies 2 Burn stacks on landing. All Burn damage increases by 50%, up to 200% with upgrades. Spread applies the bonus only once.","Throw a gas can at the nearest enemy every 2.4s. It applies 2 Burn stacks on landing. All Burn damage increases by 50%, up to 200% with upgrades. Spread applies the bonus only once.",每2.4秒向最近的敌人投出汽油罐，落地附加2层灼烧。所有灼烧伤害提高50%，升级后最多提高200%。传火时只计算一次增伤。
+动态表现 · 残影 / 投弹,Motion · Afterimages / Bombs,动态表现 · 残影 / 投弹
+Motion · Afterimages / Bombs,Motion · Afterimages / Bombs,动态表现 · 残影 / 投弹
+"冲刺看残影
+左侧敌方投弹 / 右侧玩家投弹（无伤练习）","Dash to see afterimages
+Enemy bombs on the left, yours on the right (no damage)","冲刺看残影
+左侧敌方投弹 / 右侧玩家投弹（无伤练习）"
+"Dash to see afterimages
+Enemy bombs on the left, yours on the right (no damage)","Dash to see afterimages
+Enemy bombs on the left, yours on the right (no damage)","冲刺看残影
+左侧敌方投弹 / 右侧玩家投弹（无伤练习）"
+星轨,Star Trail,星轨
+Star Trail,Star Trail,星轨
+全场拾取,Auto-loot,全场拾取
+Auto-loot,Auto-loot,全场拾取
+星轨 · 全场拾取,Stars · Auto-loot,星轨 · 全场拾取
+Stars · Auto-loot,Stars · Auto-loot,星轨 · 全场拾取
+星火,Wildfire,星火
+风浪,Gale,风浪
+Gale,Gale,风浪
+联动,Combos,联动
+Combos,Combos,联动
+Storm Eye,Storm Eye,雷暴之眼
+雷暴,Storm,雷暴
+Storm,Storm,雷暴
+油罐,Fuel,油罐
+Fuel,Fuel,油罐
+符文,Rune,符文
+Rune,Rune,符文
+圣水,Holy,圣水
+Holy,Holy,圣水
+心想事橙,Orange Wish,心想事橙
+Orange Wish,Orange Wish,心想事橙
+向死而生,Last Stand,向死而生
+Last Stand,Last Stand,向死而生
+幸运之神,Lady Luck,幸运之神
+Lady Luck,Lady Luck,幸运之神
+龙心,Dragonheart,龙心
+Dragonheart,Dragonheart,龙心
+唯快不破,Unbeatable Speed,唯快不破
+Unbeatable Speed,Unbeatable Speed,唯快不破
+已持有的所有卡牌,All cards you own,已持有的所有卡牌
+All cards you own,All cards you own,已持有的所有卡牌
+本场升为橙色品质,Turn orange this fight,本场升为橙色品质
+Turn orange this fight,Turn orange this fight,本场升为橙色品质
+等级不变，战后还原,Keep ranks. Revert after battle.,等级不变，战后还原
+Keep ranks. Revert after battle.,Keep ranks. Revert after battle.,等级不变，战后还原
+每缺少 1% 生命,For each 1% HP missing,每缺少 1% 生命
+For each 1% HP missing,For each 1% HP missing,每缺少 1% 生命
+本场伤害提高 1%,+1% damage this fight,本场伤害提高 1%
++1% damage this fight,+1% damage this fight,本场伤害提高 1%
+回血后增伤回落,Healing lowers the bonus,回血后增伤回落
+Healing lowers the bonus,Healing lowers the bonus,回血后增伤回落
+跳过首领战,Skip the boss fight,跳过首领战
+Skip the boss fight,Skip the boss fight,跳过首领战
+直接通过本关,Clear this stage,直接通过本关
+Clear this stage,Clear this stage,直接通过本关
+额外升 6 级,Gain 6 extra levels,额外升 6 级
+Gain 6 extra levels,Gain 6 extra levels,额外升 6 级
+本场击中敌人后,On hit this fight,本场击中敌人后
+On hit this fight,On hit this fight,本场击中敌人后
+敌方生命低于 8%,Execute foes below 8% HP,敌方生命低于 8%
+Execute foes below 8% HP,Execute foes below 8% HP,敌方生命低于 8%
+立即处决，包含首领,Includes bosses,立即处决，包含首领
+Includes bosses,Includes bosses,立即处决，包含首领
+移速每升 1 级,Per Move Speed upgrade,移速每升 1 级
+Per Move Speed upgrade,Per Move Speed upgrade,移速每升 1 级
+本场伤害提高 30%,+30% damage this fight,本场伤害提高 30%
++30% damage this fight,+30% damage this fight,本场伤害提高 30%
+含已有等级，增伤相加,Counts prior ranks. Bonuses add.,含已有等级，增伤相加
+Counts prior ranks. Bonuses add.,Counts prior ranks. Bonuses add.,含已有等级，增伤相加
+第 %d 关 · 命运奖励,Stage %d · Fortune,第 %d 关 · 命运奖励
+Stage %d · Fortune,Stage %d · Fortune,第 %d 关 · 命运奖励
+点击通关,Clear stage,点击通关
+Clear stage,Clear stage,点击通关
+召唤,Summon,召唤
+Summon,Summon,召唤
+元素,Element,元素
+Element,Element,元素
+控制,Control,控制
+Control,Control,控制
+距离,Ranged,距离
+Ranged,Ranged,距离
+反转,Swap,反转
+Swap,Swap,反转
+全橙,Orange,全橙
+Orange,Orange,全橙
+背水,Grit,背水
+Grit,Grit,背水
+幸运,Luck,幸运
+Luck,Luck,幸运
+斩杀,Cull,斩杀
+Cull,Cull,斩杀
+疾速,Speed,疾速
+Speed,Speed,疾速
+等级 +6,Level +6,等级 +6
+Level +6,Level +6,等级 +6
+处决,Execute,处决
+Execute,Execute,处决
+全卡觉醒，冲刺试试橙色震波,All cards awaken. Dash for an orange shockwave.,全卡觉醒，冲刺试试橙色震波
+All cards awaken. Dash for an orange shockwave.,All cards awaken. Dash for an orange shockwave.,全卡觉醒，冲刺试试橙色震波
+练习从半血开始，回血时增伤随之回落,Start practice at half HP. Healing reduces the bonus.,练习从半血开始，回血时增伤随之回落
+Start practice at half HP. Healing reduces the bonus.,Start practice at half HP. Healing reduces the bonus.,练习从半血开始，回血时增伤随之回落
+直接通关，连升 6 级并选卡,"Clear this stage, gain six levels and draft cards.",直接通关，连升 6 级并选卡
+"Clear this stage, gain six levels and draft cards.","Clear this stage, gain six levels and draft cards.",直接通关，连升 6 级并选卡
+命中后生命低于 8% 的敌人会被处决,Hits execute enemies left below 8% HP.,命中后生命低于 8% 的敌人会被处决
+Hits execute enemies left below 8% HP.,Hits execute enemies left below 8% HP.,命中后生命低于 8% 的敌人会被处决
+练习自带 2 级移速，伤害提高 60%,Practice starts with two speed ranks and +60% damage.,练习自带 2 级移速，伤害提高 60%
+Practice starts with two speed ranks and +60% damage.,Practice starts with two speed ranks and +60% damage.,练习自带 2 级移速，伤害提高 60%
+点击奖励可指定结果，再选首领开转,"Pick a reward to force a result, then choose a boss.",点击奖励可指定结果，再选首领开转
+"Pick a reward to force a result, then choose a boss.","Pick a reward to force a result, then choose a boss.",点击奖励可指定结果，再选首领开转

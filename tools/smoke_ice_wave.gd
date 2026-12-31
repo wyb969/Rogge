@@ -100,6 +100,17 @@ func _run() -> void:
 		var low: Dictionary = wave.stats_for(i)
 		var high: Dictionary = wave.stats_for(i+1)
 		check(high.damage > low.damage and high.radius > low.radius and high.range > low.range and high.freeze_chance > low.freeze_chance, "all four upgrade values rise")
+	# A rank-three orange wave can break its own shells on the final crest,
+	# without gaining the separate level-twelve splash.
+	var loan: RefCounted = load("res://script/fate_orange.gd").new()
+	loan.begin(g)
+	check(wave.cast(), "temporary orange wave starts")
+	wave._chance = 1.0
+	wave._physics_process(0.96)
+	check(wave._finish_hits.has(targets[2].get_instance_id()) and targets[2].blade_ice == null, "orange finisher on the far target")
+	check(not wave._splash_used and wave.level == 3, "no rank-twelve splash")
+	loan.restore(g)
+	g.variety.clear_combat_effects()
 	g.spawner.stage = 1
 	g.spawner.spawn_boss()
 	var boss: Node = g.spawner._active_bosses[0]
@@ -113,4 +124,8 @@ func _run() -> void:
 	check(boss.blade_ice == null, "immune boss rejects shell")
 	for note in failures: push_error(note)
 	if failures.is_empty(): print("ICE WAVE OK: ",checks," checks")
+	main.show_main_menu()
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(1 if not failures.is_empty() else 0)

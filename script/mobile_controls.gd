@@ -322,9 +322,8 @@ func _handle_touch(event: InputEventScreenTouch) -> bool:
 		var toolbar := get_tree().get_first_node_in_group("session_toolbar")
 		if toolbar != null and toolbar.owns_pointer(pos):
 			return false
-		var diagnostics: = get_tree().get_first_node_in_group("diagnostic_ui")
-		if diagnostics != null and diagnostics.owns_pointer(pos):
-			return false
+		for diagnostics in get_tree().get_nodes_in_group("diagnostic_ui"):
+			if diagnostics.owns_pointer(pos): return false
 		var atlas := get_tree().get_first_node_in_group(&"atlas_pilot_button") as Button
 		if atlas and atlas.is_visible_in_tree() and _point_in_control(atlas,pos):
 			return false

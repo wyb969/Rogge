@@ -46,7 +46,12 @@ func _run() -> void:
 				expect(warm._ink.material == ink.material and warm._ink.texture == ink.texture,"warm real ink shader and atlas")
 				expect(warm._ink.multimesh != ink.multimesh and ink.emitted == 0,"isolated instance, no combat stain")
 		await process_frame
-	expect(stain_frames == 1 and textures.size() == 5,"stagger ink, gun and summon warm-up")
+	expect(stain_frames == 1 and WARM.GUN_SAMPLES.size() == 5,"stagger ink, gun and summon warm-up")
+	expect(textures.size() == 10 and WARM.FIELD_SAMPLES.size() == 5,"five additional sheets without extending menu warm-up")
+	for frame in WARM.GUN_SAMPLES:
+		expect(textures.has(WARM.GUN_SAMPLES[frame]),"gun and summon samples still drawn")
+	for frame in WARM.FIELD_SAMPLES:
+		expect(not WARM.GUN_SAMPLES.has(frame) and textures.has(WARM.FIELD_SAMPLES[frame]),"gravity and rune samples on free frames")
 	expect(textures.has(WARM.GUN_SAMPLES[3]) and textures.has(WARM.GUN_SAMPLES[11]),"warm both summon textures")
 	expect(WARM.GUN_SAMPLES[3] == preload("res://assest/summon/frames.gd").TEXTURE and WARM.GUN_SAMPLES[11] == preload("res://script/summon_fx.gd").SHEET,"warm the actual robot and impact sheets")
 	expect(WARM.GUN_SAMPLES[6].get_width() <= 256,"bounded flash texture")

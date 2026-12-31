@@ -1,9 +1,9 @@
 extends Node2D
 
-const FX_ATLAS := preload("res://script/combat_fx_atlas.gd")
-const GRAVITY := preload("res://rogge_art/combat-fx/gravity.png")
+const FX := preload("res://script/horizon_fx.gd")
 
 const MAX_LEVEL := 5
+const ECHO_TIME := 0.27
 const LIFETIME := 3.0
 const SCAN_STEP := 0.05
 const CAST_RANGE := 290.0
@@ -12,6 +12,7 @@ var level := 0
 var casts := 0
 var damage_ticks := 0
 var _cooldown := 0.0
+var _echo_left := 0.0
 var _left := 0.0
 var _scan_left := 0.0
 var _scan_elapsed := 0.0
@@ -31,7 +32,7 @@ static func stats_for(rank: int) -> Dictionary:
 		"interval": 10.0 - float(step), "pull_speed": 190.0 + 15.0 * step}
 
 func _ready() -> void:
-	z_index = 11
+	z_index = 9 # Below moving enemies, including those pulled onto the disk.
 	_audio = AudioStreamPlayer.new()
 	AudioManager.configure_sfx(_audio)
 	_audio.stream = preload("res://assest/sounds/black_hole.wav")
@@ -63,6 +64,7 @@ func clear_combat_effects() -> void:
 	for entry in _exposed.values(): _clear_actor(entry)
 	_exposed.clear()
 	_targets.clear()
+	_echo_left = 0.0
 	_left = 0.0
 	_scan_left = 0.0
 	_scan_elapsed = 0.0
@@ -92,8 +94,11 @@ func cast() -> bool:
 func _physics_process(delta: float) -> void:
 	if level <= 0 or get_tree().paused: return
 	if not game.variety._battle_active():
-		if _left > 0.0 or not _exposed.is_empty(): clear_combat_effects()
+		if _left > 0.0 or _echo_left > 0.0 or not _exposed.is_empty(): clear_combat_effects()
 		return
+	if _echo_left > 0.0:
+		_echo_left = maxf(_echo_left - delta, 0.0)
+		queue_redraw()
 	_cooldown -= delta
 	if _cooldown <= 0.0 and _left <= 0.0:
 		_cooldown = float(_stats.interval) if cast() else 0.25
@@ -114,8 +119,10 @@ func _physics_process(delta: float) -> void:
 		_redraw_left = 1.0 / 30.0
 		queue_redraw()
 	if _left <= 0.0:
-		if game.lightning_ring.level > 0: game.skill_pairs.collapse(_center, _stats.radius)
+		var paired: bool = game.lightning_ring.level > 0
+		if paired: game.skill_pairs.collapse(_center, _stats.radius)
 		clear_combat_effects()
+		if not paired: _echo_left = ECHO_TIME
 
 func _scan(elapsed: float) -> void:
 	var generation := _generation
@@ -157,18 +164,7 @@ func _scan(elapsed: float) -> void:
 	for id in _remove_ids: _exposed.erase(id)
 
 func _draw() -> void:
+	if _echo_left > 0.0:
+		FX.remnant(self, to_local(_center), _stats.radius, 1.0 - _echo_left/ECHO_TIME)
 	if level <= 0 or _left <= 0.0: return
-	var age := LIFETIME - _left
-	var fade := minf(minf(1.0, age / 0.2), _left / 0.3)
-	var center := to_local(_center)
-	var radius: float = _stats.radius
-	var bounds := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
-	draw_circle(center, radius, Color(0.11, 0.08, 0.18, 0.12 * fade))
-	draw_texture_rect_region(GRAVITY, bounds, FX_ATLAS.frame(GRAVITY, fposmod(age / 1.4, 1.0)), Color(1, 1, 1, fade))
-	if _left < 0.85 and game.lightning_ring.level > 0:
-		var charge := 1.0 - _left / 0.85
-		draw_arc(center, radius, 0, TAU, 48, Color(GamePalette.PLAYER_CYAN, charge), 2)
-		for i in 7:
-			var angle := TAU*i/7.0 + charge*PI
-			var p := center + Vector2.from_angle(angle)*radius
-			draw_arc(p, 2+3*charge, angle, angle+TAU, 4, Color(GamePalette.HIT_FLASH_WHITE,charge), 2)
+	FX.gravity(self, to_local(_center), _stats.radius, LIFETIME - _left, _left, game.lightning_ring.level > 0)

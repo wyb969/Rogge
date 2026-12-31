@@ -491,14 +491,14 @@ document.documentElement.lang=zh?'zh-CN':'en';
 const quiet=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const text=(cn,en)=>zh?cn:en;
 const tips=zh?[
-  '8 秒内依次踩亮三颗星，获得 5 秒吸金效果。',
+  '8 秒内依次踩亮三颗星，接下来 5 秒自动拾取全场金币和治疗球。',
   '流星雨停了？回第一颗流星的落点捡补给。',
-  '冲刺穿过三处新鲜彩墨，落脚时释放震波。',
+  '黑洞配上闪电戒指，收束时会引来落雷。',
   '集齐磐石、穿云和萤火，就能驾驶天穹。',
 ]:[
-  'Touch three stars in order within 8s for a 5s coin magnet.',
+  'Touch three stars in order within 8s to collect coins and healing orbs anywhere for 5s.',
   'After a meteor shower, look for loot at the first impact.',
-  'Dash through three fresh ink splashes to release a shockwave.',
+  'Equip Lightning Ring to call down lightning as a black hole collapses.',
   'Collect Bastion, Lance and Halo to pilot Atlas.',
 ];
 const art={};
@@ -665,7 +665,7 @@ config.canvas = document.getElementById('canvas');
 const zh = window.RoggeBoot.zh;
 if (zh) config.args.push('--','--zh');
 const practice = new URLSearchParams(location.search).get('practice');
-if (['rush-a','rush-b','rush-c','rush-d','crimson','slash','slash-max','ghost-dash','ice-wave','blood-vortex','mines','spikes','grid','jade','shuo','shuo-27','shuo-fast','lantern','shuo-drone','shuo-mid','shuo-gun','shuo-mixed','shuo-sword','shuo-bolt','wooden','demon','monsters','knight','atlas','five-whips','wildfire','guardians','reversal','fate','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
+if (['rush-a','rush-b','rush-c','rush-d','crimson','slash','slash-max','ghost-dash','ice-wave','blood-vortex','mines','spikes','grid','jade','shuo','shuo-27','shuo-fast','lantern','shuo-drone','shuo-mid','shuo-gun','shuo-mixed','shuo-sword','shuo-bolt','wooden','demon','monsters','knight','atlas','five-whips','wildfire','guardians','reversal','fate','effects','tide','blades','maul','pike','dragon','left','right'].includes(practice)) {
   if (!config.args.includes('--')) config.args.push('--');
   config.args.push('--practice-' + practice);
 }

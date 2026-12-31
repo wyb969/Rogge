@@ -85,7 +85,6 @@ func begin_run() -> void :
 func _battle_active() -> bool:
 	if not _running or get_tree().paused or not game.visible or game.process_mode == Node.PROCESS_MODE_DISABLED or game.player.player_health <= 0: return false
 
-
 	if game.trials.active_fight(): return true
 	return not game.spawner._rest_open and not game.spawner._transitioning and not game.trials.blocks_rewards()
 
@@ -115,7 +114,6 @@ func clear_combat_effects() -> void :
 	if game.get("combat_feedback") != null and game.combat_feedback.impact_feedback != null:
 		game.combat_feedback.impact_feedback.clear_combat_effects()
 	if game.get("enemy_attacks")!=null: game.enemy_attacks.clear_combat_effects()
-	if game.get("ink_surf")!=null: game.ink_surf.clear_combat_effects()
 	if game.get("combat_feedback") != null and game.combat_feedback.death_stains != null:
 		game.combat_feedback.death_stains.reset()
 		game.combat_feedback.defeats.reset()

@@ -55,6 +55,7 @@ func _run() -> void:
 	game.player.last_move_direction = Vector2.LEFT
 	check(w.cast("silver_knife"),"owned knife casts with nearby target")
 	hold(w)
+	w._physics_process(0.03)
 	w._physics_process(1.0)
 	check(is_equal_approx(front.health,9984) and is_equal_approx(far.health,9984),"moving away still auto-aims and swept knife hits every crossed target once")
 	check(is_equal_approx(side.health,10000),"knife does not hit off-path targets")
@@ -62,6 +63,7 @@ func _run() -> void:
 	check(is_equal_approx(front.health,9984),"expired knife cannot hit again")
 	w.clear_combat_effects()
 	check(w.cast("cross_blade"),"cross casts")
+	check(w.shots[0].previous_age == 0.0 and w.shots[0].age == 0.0,"recycled cross has no knife trail")
 	hold(w)
 	w._physics_process(1.5)
 	check(is_equal_approx(front.health,9936),"cross splits long frame at turn: exactly two24 damage contacts")
@@ -72,6 +74,11 @@ func _run() -> void:
 	w._physics_process(0.5)
 	check(is_equal_approx(front.health,9931),"overlap applies only one5 damage tick")
 	check(w.water_hits.any(func(hit): return hit.left>0) and w.pools[0].flash>0,"actual water damage produces burst and bright pulse")
+	w._process(0.1)
+	w.set_process(false)
+	await process_frame
+	await process_frame
+	check(is_equal_approx(w.water_hits[0].left, 0.18) and is_equal_approx(front.health,9931),"drawing a mid-flight splash cannot advance damage")
 	w._process(0.3)
 	check(w.water_hits.all(func(hit): return hit.left==0),"water bursts fade in a fixed pool")
 	paused = true
@@ -82,6 +89,19 @@ func _run() -> void:
 	hold(w)
 	w._physics_process(0.5)
 	check(front.health==before,"transition clear removes damage zones")
+	check(w.cast("cross_blade"), "cross is available after cleanup")
+	hold(w)
+	w._physics_process(0.66)
+	w._physics_process(0.08)
+	var blade: Dictionary = w.shots[0]
+	var turn: float = w.ARC.render_age(blade.previous_age, blade.age, 0.5)
+	check(is_equal_approx(w._position_at(blade,turn).distance_to(blade.origin), blade.range), "rendered cross reaches full range when a frame spans the turn")
+	var hits: int = w.hits
+	w._process(0.1)
+	await process_frame
+	await process_frame
+	check(blade.returning and is_equal_approx(blade.age, 0.74) and w.hits == hits, "turn glow and echoes do not recast or advance physics")
+	w.clear_combat_effects()
 	for id in w.IDS:
 		for i in 7: game._on_upgrade_selected(id)
 		check(w.levels[id]==5 and game.equipment_panel.get_level(id)==5,"all sources capped at rank5")
@@ -95,13 +115,16 @@ func _run() -> void:
 		check(b.interval<a.interval,"upgrades improve frequency")
 	for i in 100: w.cast("holy_water")
 	for i in 100: w.cast("silver_knife")
-	check(w.pools.size()==8 and w.shots.size()==32,"repeated casts cannot grow fixed pools")
+	check(w.pools.size()==8 and w.shots.size()==32 and w.water_hits.size()==24,"repeated casts cannot grow fixed pools")
 	game.end_game()
 	check(w.pools.all(func(x):return not x.active) and w.shots.all(func(x):return not x.active),"end game clears all pooled effects")
 	await main._launch_run(&"relic_weapons")
 	check(main.game.relic_weapons.levels.values()==[1,1,1],"Debug preset equips all three")
 	await main._launch_run(&"")
 	check(main.game.relic_weapons.levels.values()==[0,0,0],"ordinary new run does not inherit Debug ownership")
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 8: await process_frame
 	if failures.is_empty(): print("RELIC WEAPONS OK: %d checks; draft/HUD/caps, swept long frames, return hits, overlap, pause/cleanup, bounded pools and Debug isolation" % checks)
 	for message in failures: push_error(message)
 	quit(0 if failures.is_empty() else 1)

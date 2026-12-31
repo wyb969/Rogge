@@ -469,7 +469,7 @@ const FATE := preload("res://script/fate_symbols.gd")
 const OVERDRIVE := preload("res://script/overdrive.gd")
 
 func spawn_boss(rule := -1) -> void:
-	if _run_closed or _rest_open or get_parent().reversal.flipping():
+	if _run_closed or _rest_open or rule == FATE.LUCK or get_parent().reversal.flipping():
 		return
 
 	_active_bosses = _active_bosses.filter( func(node): return is_instance_valid(node) and not node.is_queued_for_deletion())
@@ -493,6 +493,7 @@ func spawn_boss(rule := -1) -> void:
 		kind = rule
 	var immunity: int = game.counters.immunity if kind == FATE.ELEMENT else -1
 	if kind >= 0: game.counter_ui.present(stage, kind, immunity, false)
+	if rule in FATE.REWARDS: game.reversal.blessing.begin(rule)
 	for role in count:
 		var boss_instance: Node2D = scene.instantiate()
 		if boss_instance.has_method("configure_stage"):
@@ -561,7 +562,19 @@ func _on_boss_defeated(dead_boss: Node2D = null) -> void :
 	_drop_necklace_orb(dead_boss)
 	if stage == 5 and not _active_bosses.is_empty():
 		return
+	_complete_boss_stage()
+
+func clear_lucky_stage() -> bool:
+	var reversal: Node = get_parent().reversal
+	if _run_closed or _rest_open or not _boss_fight_active or _bosses_cleared.has(stage): return false
+	if not _active_bosses.is_empty() or reversal.stage != stage: return false
+	if reversal.mode != reversal.Mode.LUCK or reversal.current_rule != FATE.LUCK: return false
+	_complete_boss_stage()
+	return true
+
+func _complete_boss_stage() -> void:
 	_clear_counter()
+	get_parent().reversal.blessing.finish()
 	OVERDRIVE.clear(get_parent())
 	get_parent().reversal.wager.restore(get_parent())
 	_bosses_cleared[stage] = true
@@ -820,6 +833,7 @@ func begin_free_trial() -> void :
 func stop_run() -> void :
 	_clear_counter()
 	OVERDRIVE.clear(get_parent())
+	get_parent().reversal.blessing.finish()
 	get_parent().reversal.wager.cancel(get_parent())
 	_run_closed = true
 	_spawn_generation += 1

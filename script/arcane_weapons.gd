@@ -1,5 +1,6 @@
 extends Node2D
 
+const FX := preload("res://script/horizon_fx.gd")
 const RULES := preload("res://script/whip_rules.gd")
 const WHIPS := preload("res://script/five_whips.gd")
 const IDS := ["thorn_whip", "lightning_whip", "rune_bolt", "pulse_aura"]
@@ -237,18 +238,31 @@ func _draw() -> void:
 	var cyan: Color = GamePalette.PLAYER_CYAN
 	for rune in runes:
 		if not rune.active: continue
-		var at: Vector2 = to_local(rune.previous.lerp(rune.at,Engine.get_physics_interpolation_fraction()))
-		draw_set_transform(at,rune.age*5.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(7,0),Vector2(0,9),Vector2(-7,0)]),Color.WHITE)
-		draw_arc(Vector2.ZERO,13,0,TAU,12,cyan,2)
+		var at: Vector2 = to_local(rune.previous.lerp(rune.at, Engine.get_physics_interpolation_fraction()))
+		var tail: Vector2 = rune.direction * minf(30.0, rune.age * 270.0)
+		if tail.length_squared() > 1.0:
+			var edge := tail.normalized().orthogonal() * 6
+			draw_colored_polygon(PackedVector2Array([at-edge,at-tail,at+edge]), Color(cyan,0.54))
+			draw_line(at-tail*0.64, at, Color(GamePalette.HIT_FLASH_WHITE,0.8), 2)
+		draw_set_transform(at, rune.age*5.0)
+		var top := Vector2(0,-10)
+		var side := Vector2(7,0)
+		draw_colored_polygon(PackedVector2Array([top,side,-top,-side]), cyan)
+		draw_colored_polygon(PackedVector2Array([top,-side,-top]), GamePalette.HIT_FLASH_WHITE)
+		draw_colored_polygon(PackedVector2Array([side,-top,Vector2.ZERO]), GamePalette.VOID)
+		for i in 2:
+			draw_arc(Vector2.ZERO,13,i*PI,i*PI+1.7,7,cyan,2)
 		draw_set_transform(Vector2.ZERO)
 	for flash in flashes:
-		if flash.left<=0: continue
-		var progress: float = 1.0-float(flash.left)/0.26
+		if flash.left <= 0: continue
+		var progress := clampf(1.0 - float(flash.left)/0.26,0,1)
 		var at: Vector2 = to_local(flash.at)
-		var color := Color(cyan,1.0-progress)
-		draw_arc(at,flash.radius*(0.5+0.5*progress),0,TAU,32,color,3)
-		if flash.kind=="pulse_aura":
+		var size: float = flash.radius * 1.2
+		FX.blit(self, FX.PULSE, clampi(int(progress * 12),0,11), at, size)
+		if flash.kind == "pulse_aura":
 			for i in 8:
-				var direction := Vector2.RIGHT.rotated(TAU*i/8.0)
-				draw_line(at+direction*(flash.radius-8),at+direction*flash.radius,Color(1,1,1,1.0-progress),2)
+				var dir := Vector2.from_angle(TAU*i/8.0 + progress*0.46)
+				var mote := at + dir*size*(0.34 + 0.56*sqrt(progress))
+				FX.glint(self, mote, 5*sin(progress*PI), Color(GamePalette.HIT_FLASH_WHITE,1-progress))
+		else:
+			FX.glint(self, at, 13*(1-progress), Color.WHITE)

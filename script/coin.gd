@@ -83,6 +83,9 @@ func bezier2(p0: Vector2, p1: Vector2, p2: Vector2, t: float) -> Vector2:
 
 
 func _on_body_entered(body: Node2D) -> void :
+	# A coin pulled from offscreen will cross the normal pickup shape on its
+	# way in. Don't restart the flight or change its owner at the boundary.
+	if start_pick or is_collecting or _credited: return
 	player_body = body
 	start_pickup()
 

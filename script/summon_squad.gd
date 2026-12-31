@@ -314,12 +314,15 @@ func _defense(i: int) -> float:
 	var base: float = mech.dr if i==3 else bots[i].data.dr
 	return (1.0-base)*(1.0-float(bots[2].data.armor) if _linked(i) else 1.0)
 
+func _awakened(i: int) -> bool:
+	return bots[i].lv >= 9 or game.player.awakened.has(STATS.IDS[i])
+
 func _hurt_bot(i: int, amount: float) -> void:
 	var b := bots[i]
 	if b.hp<=0 or b.shield>0 or amount<=0: return
 	b.hp -= amount*_defense(i)
 	b.hurt = 0.12
-	if i==0 and b.lv>=9 and not b.saved and b.hp<=0.30*float(b.data.hp):
+	if i==0 and _awakened(0) and not b.saved and b.hp<=0.30*float(b.data.hp):
 		b.saved = true
 		b.shield = 2
 		b.hp = maxf(1,b.hp)
@@ -396,7 +399,7 @@ func _heal() -> void:
 		if not _linked(i): continue
 		var cap: float = game.player.max_player_health if i==3 else bots[i].data.hp
 		var amount: float = h.data.heal
-		if h.lv>=9 and (i!=3 or piloting): amount+=roundf(cap*0.08)
+		if _awakened(2) and (i!=3 or piloting): amount+=roundf(cap*0.08)
 		if i==3:
 			heals+=game.player.heal(amount)
 		else:
@@ -523,7 +526,7 @@ func _tick_lance(b: Bot,dt: float) -> void:
 		_aim_left-=dt
 		if _aim_left<=0:
 			_lance_cd = float(b.data.rate)-0.35
-			_echo_left = 0.22 if b.lv>=9 else 0.0
+			_echo_left = 0.22 if _awakened(1) else 0.0
 			_beam(b,false)
 		return
 	_move(b,_origin+ORBIT[1],dt,4)
@@ -670,10 +673,11 @@ func _disembark(recharge: bool) -> void:
 func land(at: Vector2) -> void:
 	echo_flight = false
 	if not piloting: return
-	var radius := 120.0 if rank>=9 else 80.0
+	var empowered := _awakened(0) and _awakened(1) and _awakened(2)
+	var radius := 120.0 if empowered else 80.0
 	_pulse(&"land",at,radius,LIME,0.42)
 	game.combat_feedback.camera_impulse(2.5,Vector2.DOWN)
-	_blast(at,radius,_power(float(mech.dmg)*(2.0 if rank>=9 else 1.0),3),null,450.0,&"atlas_slam")
+	_blast(at,radius,_power(float(mech.dmg)*(2.0 if empowered else 1.0),3),null,450.0,&"atlas_slam")
 
 func _grab() -> void:
 	var reach: float = mech.grabRange

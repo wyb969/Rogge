@@ -1,7 +1,7 @@
 extends Node
 
 
-enum Mode {OFF, SPIN, DUEL, WON, LOST, PICK, SWAP, FORGE}
+enum Mode {OFF, SPIN, DUEL, WON, LOST, PICK, SWAP, FORGE, LUCK}
 const EXCHANGE := preload("res://script/soul_exchange.gd")
 const WHEEL := preload("res://script/reversal_coin.gd")
 const REWARD := preload("res://script/reversal_reward.gd")
@@ -22,6 +22,7 @@ var _entry: Dictionary
 var _buttons: Node
 var _show_controls := false
 const RULE := preload("res://script/fate_symbols.gd")
+var blessing := preload("res://script/fate_blessing.gd").new()
 var wager := preload("res://script/wager.gd").new()
 var current_rule := -1
 var practice_rule := RULE.SWAP
@@ -37,6 +38,7 @@ var _look := Vector2.ZERO
 @onready var game := get_parent()
 
 func _ready() -> void:
+	add_child(blessing)
 	add_child(wager)
 	wager.finished.connect(_fused)
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,7 +49,7 @@ func _ready() -> void:
 	set_physics_process(false)
 
 func busy() -> bool: return mode != Mode.OFF
-func flipping() -> bool: return mode in [Mode.SPIN, Mode.SWAP, Mode.FORGE]
+func flipping() -> bool: return mode in [Mode.SPIN, Mode.SWAP, Mode.FORGE, Mode.LUCK]
 func fighting() -> bool: return mode == Mode.DUEL
 
 func choices(value: int) -> Array:
@@ -55,7 +57,16 @@ func choices(value: int) -> Array:
 	if wager.eligible(game): deck.append(RULE.ALL_IN)
 	if value >= 3 and value <= 6:
 		deck.append_array([RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE])
-	return deck
+	# Interleave rewards around the rim. Every eligible sector gets one entry.
+	var rewards := RULE.REWARDS.duplicate()
+	if not blessing.orange.eligible(game): rewards.erase(RULE.ORANGE)
+	if blessing.speed_steps() <= 0: rewards.erase(RULE.SPEED)
+	var result := []
+	var count := maxi(deck.size(), rewards.size())
+	for i in count:
+		if i < deck.size(): result.append(deck[i])
+		if i < rewards.size(): result.append(rewards[i])
+	return result
 
 func spin(value: int) -> void:
 	if busy() or game.spawner._run_closed or game._death_presented or game.player.player_health <= 0: return
@@ -101,6 +112,18 @@ func _landed() -> void:
 	reel = null
 	if not _encounter_live():
 		cancel()
+		return
+	if current_rule == RULE.LUCK:
+		# Settle through the normal rest/guardian gate without spawning a boss,
+		# counting a fake kill, or triggering kill-dependent drops.
+		mode = Mode.LUCK
+		if not game.spawner.clear_lucky_stage():
+			cancel()
+			return
+		blessing.begin(RULE.LUCK)
+		game.level_manager.grant_bonus_levels(blessing.LUCK_LEVELS)
+		_beat = blessing.LUCK_TIME
+		set_process(true)
 		return
 	if current_rule == RULE.ALL_IN:
 		mode = Mode.FORGE
@@ -305,7 +328,18 @@ func _end(won: bool) -> void:
 	set_process(true)
 
 func _process(delta: float) -> void:
-	if _suspended or mode != Mode.WON: return
+	if _suspended: return
+	if mode == Mode.LUCK:
+		_beat = maxf(0.0, _beat - delta)
+		blessing.show_luck(1.0 - _beat / blessing.LUCK_TIME)
+		if _beat > 0.0: return
+		set_process(false)
+		blessing.finish()
+		mode = Mode.OFF
+		_resume_touch()
+		game._show_next_reward()
+		return
+	if mode != Mode.WON: return
 	_beat -= delta
 	if _beat > 0: return
 	set_process(false)
@@ -363,6 +397,7 @@ func _claim() -> void:
 func cancel() -> void:
 	mode = Mode.OFF
 	current_rule = -1
+	blessing.finish()
 	wager.cancel(game)
 	wager.suspended = false
 	_suspended = false

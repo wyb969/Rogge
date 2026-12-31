@@ -1,4 +1,5 @@
 extends Node2D
+## Retired prototype. Gameplay and practice leave death splashes purely visual.
 
 const REQUIRED := 3
 const COOLDOWN := 6.0

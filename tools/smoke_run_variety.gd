@@ -89,6 +89,8 @@ func _run() -> void :
 	_expect(fire.ignitions == 0, "pause freezes the can")
 	paused = false
 	fire._physics_process(0.4)
+	_expect(fire._can.visible and target.burn_stacks == 0 and fire.ignitions == 0, "fuel does not ignite in flight")
+	fire._physics_process(0.46)
 	_expect(target.burn_stacks == 2 and fire.ignitions == 1, "a lone can ignites a nearby target")
 	target._update_statuses(0.45)
 	_expect(is_equal_approx(target.health, 1000 - 2 * 3.0 * 0.45 * 1.5 * 0.8), "one tick includes bonus and defense once")
@@ -239,4 +241,7 @@ func _run() -> void :
 	else:
 		for failure in failures: push_error(failure)
 	paused = false
+	main.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)

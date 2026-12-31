@@ -80,6 +80,9 @@ func _run() -> void :
 		print("RESOURCE BOUNDS OK: 1000 coins/500 orbs preserve rewards, shared GPU resources, projectile ownership/TTL, cosmetic budgets, single explosions and teardown")
 	else:
 		for failure in failures: push_error(failure)
+	game.queue_free()
+	root.get_node("AudioManager").stop_bgm()
+	for i in 10: await process_frame
 	quit(0 if failures.is_empty() else 1)
 func _expect(ok: bool, message: String) -> void :
 	if not ok: failures.append(message)

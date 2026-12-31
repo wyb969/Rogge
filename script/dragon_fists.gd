@@ -43,8 +43,12 @@ static func stats_for(id: String, rank: int) -> Dictionary:
 	return {}
 
 func _stats(id: String) -> Dictionary:
-	if forged_stats.has(id): return forged_stats[id]
-	return stats_for(id, levels[id])
+	var data: Dictionary = forged_stats[id] if forged_stats.has(id) else stats_for(id, levels[id])
+	# A permanent orange profile already includes this 20% bonus.
+	if id != AMP and levels[id] < 9 and game.player.awakened.has(id):
+		data = data.duplicate()
+		data.damage *= 1.20
+	return data
 
 func _ready() -> void:
 	z_index = 11

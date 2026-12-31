@@ -216,7 +216,7 @@ func _physics_process(delta: float) -> void:
 	_advance(dt * 0.5, prior_anchor.lerp(anchor, 0.5))
 	for i in points.size(): _middle[i] = points[i]
 	_advance(dt * 0.5, anchor)
-	if level >= 9 and not _snapped and _age >= _turn_time * _duration:
+	if not _snapped and _age >= _turn_time * _duration and (level >= 9 or game.player.awakened.has("light_thorn")):
 		_snapped = true
 		var tip := points[LINKS]
 		_snap_at = tip

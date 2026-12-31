@@ -12,7 +12,8 @@ const TIPS := ["回潮时换道","落雷前变向","留意侧翼俯冲","内外�
 const ART := [["tide"],["thunder"],["wind-ranged","wind-melee"],["aegis"]]
 const HUES := [Color("#65d0e9"),Color("#f7cd64"),Color("#aec6ff"),Color("#ff9560")]
 const RULE := preload("res://script/fate_symbols.gd")
-const PICKS := [-1, RULE.SWAP, RULE.TIME, RULE.ALL_IN, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE]
+const PICKS := [-1, RULE.SWAP, RULE.TIME, RULE.ALL_IN, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE] + RULE.REWARDS
+var rewards: Array[Button] = []
 var practice_rule := RULE.SWAP
 var reverse_mode := false
 var selected_kit := 0
@@ -65,6 +66,19 @@ func _ready() -> void:
 		selector.pressed.connect(_switch_rule.bind(1))
 		selector.gui_input.connect(_kit_keys)
 		loadout = selector
+		for kind in RULE.REWARDS:
+			var reward := Button.new()
+			reward.name = "Reward%d" % kind
+			_style(reward, RULE.HUES[kind])
+			var stamp := TextureRect.new()
+			stamp.texture = RULE.stamp(kind)
+			stamp.texture_filter = TEXTURE_FILTER_NEAREST
+			stamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			stamp.mouse_filter = MOUSE_FILTER_IGNORE
+			reward.add_child(stamp)
+			_label(reward, RULE.NAMES[kind])
+			reward.pressed.connect(_pick_reward.bind(kind))
+			rewards.append(reward)
 		portraits = [["lizard"],["knight"]] + ART
 		titles = ["狂奔巨蜥","钢铁骑士"] + TITLES
 		hues = [Color("#adeb9b"),Color("#f4c287")] + HUES
@@ -108,6 +122,10 @@ func _ready() -> void:
 		_refresh_counters()
 	_layout()
 
+func _pick_reward(kind: int) -> void:
+	practice_rule = -1 if practice_rule == kind else kind
+	_refresh_rules()
+
 func _switch_rule(step: int) -> void:
 	practice_rule = PICKS[posmod(PICKS.find(practice_rule) + step, PICKS.size())]
 	_refresh_rules()
@@ -116,6 +134,15 @@ func _refresh_rules(_language := "") -> void:
 	headline.text = L10n.text("命运转盘")
 	var label := L10n.text("随机") if practice_rule == -1 else L10n.text(RULE.NAMES[practice_rule])
 	loadout.text = L10n.text("%s · 切换机制") % label
+	for i in rewards.size():
+		var kind: int = RULE.REWARDS[i]
+		var selected := practice_rule == kind
+		var fill := Color("195040") if selected else Color("0d2933")
+		var rim := Color("ffdf84") if selected else Color("407377")
+		rewards[i].add_theme_stylebox_override("normal", SKIN.frame(fill,rim))
+		rewards[i].add_theme_stylebox_override("hover", SKIN.frame(fill.lightened(0.1),Color("ffdf84")))
+		rewards[i].get_child(1).text = L10n.text(RULE.NAMES[kind])
+		rewards[i].get_child(1).modulate = Color("ffdf84") if selected else Color("defdfa")
 	var locked := practice_rule >= 0 and practice_rule < RULE.SWAP
 	for i in cards.size():
 		cards[i].disabled = locked and i < 2
@@ -125,8 +152,14 @@ func _refresh_rules(_language := "") -> void:
 		RULE.SWAP: tip.text = L10n.text("化身首领，击败对手后选一张卡升一级。")
 		RULE.TIME: tip.text = L10n.text("每过 10 秒，首领伤害翻倍")
 		RULE.ALL_IN: tip.text = L10n.text("选一张卡继承全部等级，战后归还原卡")
-		-1: tip.text = L10n.text("每场抽取一条规则，神兽战还可抽到属性克制")
+		RULE.ORANGE: tip.text = L10n.text("全卡觉醒，冲刺试试橙色震波")
+		RULE.LAST_STAND: tip.text = L10n.text("练习从半血开始，回血时增伤随之回落")
+		RULE.LUCK: tip.text = L10n.text("直接通关，连升 6 级并选卡")
+		RULE.DRAGON: tip.text = L10n.text("命中后生命低于 8% 的敌人会被处决")
+		RULE.SPEED: tip.text = L10n.text("练习自带 2 级移速，伤害提高 60%")
+		-1: tip.text = L10n.text("点击奖励可指定结果，再选首领开转")
 		_: tip.text = L10n.text("属性克制仅在四神兽战生效")
+	_layout()
 
 func _switch_kit(step: int) -> void:
 	selected_kit = posmod(selected_kit + step,KITS.size())
@@ -196,6 +229,24 @@ func _layout() -> void:
 	var text_scale := minf(ui,h/(423.0 if reverse_mode else 292.0))
 	var gap := 10*text_scale
 	var header := 86 * text_scale
+	if reverse_mode:
+		var reward_gap := minf(8*text_scale, w*0.014)
+		var reward_width := (w - reward_gap*4) / 5.0
+		var reward_height := 62.0 * text_scale
+		for i in rewards.size():
+			var item := rewards[i]
+			item.position = Vector2(start + (reward_width+reward_gap)*i,top+header).round()
+			item.size = Vector2(reward_width,reward_height).round()
+			var icon := item.get_child(0) as TextureRect
+			icon.size = Vector2.ONE * roundf(30*text_scale)
+			icon.position = Vector2((item.size.x-icon.size.x)*0.5,5*text_scale).round()
+			var title: Label = item.get_child(1)
+			var kind: int = RULE.REWARDS[i]
+			var full := L10n.text(RULE.NAMES[kind])
+			var width := UiFonts.ui_bold().get_string_size(full,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*text_scale)).x
+			title.text = full if width < item.size.x - 4*ui else L10n.text(RULE.COMPACT[kind])
+			COUNTER.fit_text(title, Rect2(0,35*text_scale,item.size.x,23*text_scale),14*text_scale,true)
+		header += reward_height + gap
 	var card_size := Vector2((w-(cols-1)*gap)/cols,(h-header-84*text_scale-(rows-1)*gap)/rows)
 	_place(headline,Vector2(0,top),Vector2(size.x,36*text_scale),24*text_scale,true)
 	UiFonts.apply_to_button(loadout, roundi(14 * text_scale), true)

@@ -14,6 +14,13 @@ const GUN_SAMPLES := {
 	9: preload("res://assest/beams.png"),
 	11: preload("res://assest/summon/effects.png"),
 }
+const FIELD_SAMPLES := {
+	2: preload("res://script/horizon_fx.gd").DISK,
+	5: preload("res://script/horizon_fx.gd").STORM,
+	8: preload("res://script/horizon_fx.gd").PULSE,
+	10: preload("res://script/horizon_fx.gd").MIASMA,
+	12: preload("res://script/horizon_fx.gd").REMNANT,
+}
 var _gun := Sprite2D.new()
 var _ink := MultiMeshInstance2D.new()
 var _samples: Array[Array] = []
@@ -80,6 +87,6 @@ func _submit() -> void:
 		return
 	texture = _samples[_index][0]
 	material = _samples[_index][1]
-	_gun.texture = GUN_SAMPLES.get(_index)
+	_gun.texture = GUN_SAMPLES.get(_index, FIELD_SAMPLES.get(_index))
 	_ink.visible = _index == 12
 	_index += 1

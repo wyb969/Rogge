@@ -99,9 +99,9 @@ func _physics_process(delta: float) -> void:
 	if game._death_presented or game.spawner._run_closed or not game.spawner._boss_fight_active:
 		finish()
 		return
-	# One clock for the entire fight, including both falcons. Like Overdrive,
-	# short impact freezes don't extend the period between two sacrifices.
-	var dt := delta / maxf(Engine.time_scale, 0.001)
+	# Use combat time for both falcons. Hit feedback can change time_scale
+	# mid-tick, so re-scaling this delta would advance the clock twice.
+	var dt := delta
 	var was_showing := _lost_left > 0
 	_lost_left = maxf(0, _lost_left - dt)
 	ragnarok.tick(game, dt)

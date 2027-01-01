@@ -109,7 +109,13 @@ func _fight() -> void:
 	r.reel.confirm()
 	r.reel._process(0.2)
 	check(not paused and b.ragnarok.active() and b._hud.visible and sp._active_bosses.size() == 2, "one event for twin falcons")
-	b._physics_process(2.5)
+	# A hit can start a freeze after the current combat delta was issued.
+	var prior_scale := Engine.time_scale
+	Engine.time_scale = 0.05
+	b._physics_process(0.2)
+	Engine.time_scale = prior_scale
+	check(is_equal_approx(b.ragnarok.seconds_left(), 2.8) and game.forge.cards == original, "mid-tick hitstop cannot accelerate sacrifices")
+	b._physics_process(2.3)
 	paused = true
 	b._physics_process(5)
 	check(game.forge.cards == original and is_equal_approx(b.ragnarok.seconds_left(), 0.5), "pause freezes clock")

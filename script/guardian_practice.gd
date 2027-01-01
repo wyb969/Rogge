@@ -12,7 +12,8 @@ const TIPS := ["回潮时换道","落雷前变向","留意侧翼俯冲","内外�
 const ART := [["tide"],["thunder"],["wind-ranged","wind-melee"],["aegis"]]
 const HUES := [Color("#65d0e9"),Color("#f7cd64"),Color("#aec6ff"),Color("#ff9560")]
 const RULE := preload("res://script/fate_symbols.gd")
-const PICKS := [-1, RULE.SWAP, RULE.TIME, RULE.ALL_IN, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE] + RULE.REWARDS
+const QUICK_PICKS := RULE.REWARDS + RULE.RISKS
+const PICKS := [-1, RULE.SWAP, RULE.TIME, RULE.ALL_IN, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE] + QUICK_PICKS
 var rewards: Array[Button] = []
 var practice_rule := RULE.SWAP
 var reverse_mode := false
@@ -66,7 +67,7 @@ func _ready() -> void:
 		selector.pressed.connect(_switch_rule.bind(1))
 		selector.gui_input.connect(_kit_keys)
 		loadout = selector
-		for kind in RULE.REWARDS:
+		for kind in QUICK_PICKS:
 			var reward := Button.new()
 			reward.name = "Reward%d" % kind
 			_style(reward, RULE.HUES[kind])
@@ -135,9 +136,10 @@ func _refresh_rules(_language := "") -> void:
 	var label := L10n.text("随机") if practice_rule == -1 else L10n.text(RULE.NAMES[practice_rule])
 	loadout.text = L10n.text("%s · 切换机制") % label
 	for i in rewards.size():
-		var kind: int = RULE.REWARDS[i]
+		var kind: int = QUICK_PICKS[i]
 		var selected := practice_rule == kind
 		var fill := Color("195040") if selected else Color("0d2933")
+		if kind in RULE.RISKS: fill = Color("6e3836") if selected else Color("37242b")
 		var rim := Color("ffdf84") if selected else Color("407377")
 		rewards[i].add_theme_stylebox_override("normal", SKIN.frame(fill,rim))
 		rewards[i].add_theme_stylebox_override("hover", SKIN.frame(fill.lightened(0.1),Color("ffdf84")))
@@ -157,7 +159,9 @@ func _refresh_rules(_language := "") -> void:
 		RULE.LUCK: tip.text = L10n.text("直接通关，连升 6 级并选卡")
 		RULE.DRAGON: tip.text = L10n.text("命中后生命低于 8% 的敌人会被处决")
 		RULE.SPEED: tip.text = L10n.text("练习自带 2 级移速，伤害提高 60%")
-		-1: tip.text = L10n.text("点击奖励可指定结果，再选首领开转")
+		RULE.RAGNAROK: tip.text = L10n.text("每 3 秒收起一张装备，每级叠加 10% 伤害，保留最后一张")
+		RULE.MUTUAL: tip.text = L10n.text("敌我一击必杀，护盾挡不住，冲刺可以躲")
+		-1: tip.text = L10n.text("点选机制，再选首领。再次点选恢复随机")
 		_: tip.text = L10n.text("属性克制仅在四神兽战生效")
 	_layout()
 
@@ -231,22 +235,30 @@ func _layout() -> void:
 	var header := 86 * text_scale
 	if reverse_mode:
 		var reward_gap := minf(8*text_scale, w*0.014)
-		var reward_width := (w - reward_gap*4) / 5.0
-		var reward_height := 62.0 * text_scale
+		# Wrap the two new high-risk picks with the rewards on narrow phones.
+		var split := w < 480 * ui and size.y > 460 * ui
+		var columns := 4 if split else rewards.size()
+		var reward_width := (w - reward_gap * (columns - 1)) / columns
+		var reward_height := maxf(44 * ui, (54.0 if split else 62.0) * text_scale)
+		var tile_scale := reward_height / 62.0
 		for i in rewards.size():
 			var item := rewards[i]
-			item.position = Vector2(start + (reward_width+reward_gap)*i,top+header).round()
+			var row := i / columns
+			var count := mini(columns, rewards.size() - row * columns)
+			var column := i % columns + (columns - count) * 0.5
+			item.position = Vector2(start + (reward_width+reward_gap)*column,top+header+row*(reward_height+reward_gap)).round()
 			item.size = Vector2(reward_width,reward_height).round()
 			var icon := item.get_child(0) as TextureRect
-			icon.size = Vector2.ONE * roundf(30*text_scale)
-			icon.position = Vector2((item.size.x-icon.size.x)*0.5,5*text_scale).round()
+			icon.size = Vector2.ONE * roundf(30*tile_scale)
+			icon.position = Vector2((item.size.x-icon.size.x)*0.5,5*tile_scale).round()
 			var title: Label = item.get_child(1)
-			var kind: int = RULE.REWARDS[i]
+			var kind: int = QUICK_PICKS[i]
 			var full := L10n.text(RULE.NAMES[kind])
 			var width := UiFonts.ui_bold().get_string_size(full,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(11*text_scale)).x
 			title.text = full if width < item.size.x - 4*ui else L10n.text(RULE.COMPACT[kind])
-			COUNTER.fit_text(title, Rect2(0,35*text_scale,item.size.x,23*text_scale),14*text_scale,true)
+			COUNTER.fit_text(title, Rect2(0,35*tile_scale,item.size.x,23*tile_scale),14*tile_scale,true)
 		header += reward_height + gap
+		if split: header += reward_height + reward_gap
 	var card_size := Vector2((w-(cols-1)*gap)/cols,(h-header-84*text_scale-(rows-1)*gap)/rows)
 	_place(headline,Vector2(0,top),Vector2(size.x,36*text_scale),24*text_scale,true)
 	UiFonts.apply_to_button(loadout, roundi(14 * text_scale), true)

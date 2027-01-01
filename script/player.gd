@@ -163,6 +163,7 @@ const SHIELD_GEM_SCRIPT: = preload("res://script/shield_gem.gd")
 const FEEDBACK_BUDGET: = preload("res://script/feedback_budget.gd")
 var _last_heal_spark_msec: = -10000
 const JUICE: = preload("res://script/combat_feedback.gd")
+const FATE_DAMAGE := preload("res://script/fate_damage.gd")
 var _visual_base_scale: = Vector2.ONE
 var _visual_base_position := Vector2.ZERO
 var _swing_kick := Vector2.ZERO
@@ -823,16 +824,21 @@ func receive_attack(amount: float, _source: Node = null) -> void :
 		return
 	hurt_lock = HURT_INVULNERABILITY
 	play_hit_tween()
-	var reduction := clampf(damage_reduction,0,0.6)
-	if is_instance_valid(mirror_status):
-		reduction = maxf(0,reduction-mirror_status.summon_shred)
-	if is_instance_valid(atlas): amount = atlas.pilot_hit(amount)
-	var taken := amount * (1.0-reduction) * beast_damage_scale
-	var absorbed: = minf(shield, taken)
-	shield -= absorbed
-	var hp_loss: = taken - absorbed
+	var hp_loss: float = player_health
+	if FATE_DAMAGE.mutual(self):
+		# Invulnerability prevents the hit above. HP and jade cannot absorb it.
+		clear_jade_shield()
+	else:
+		var reduction := clampf(damage_reduction,0,0.6)
+		if is_instance_valid(mirror_status):
+			reduction = maxf(0,reduction-mirror_status.summon_shred)
+		if is_instance_valid(atlas): amount = atlas.pilot_hit(amount)
+		var taken := amount * (1.0-reduction) * beast_damage_scale
+		var absorbed := minf(shield, taken)
+		shield -= absorbed
+		hp_loss = taken - absorbed
+		if absorbed > 0 and hp_loss <= 0 and awakened.has("shield_up"): can_dash = true
 	AudioManager.play_hit(hp_loss <= 0.0)
-	if absorbed > 0 and hp_loss <= 0 and awakened.has("shield_up"): can_dash = true
 	var feedback: = JUICE.find(self)
 	if feedback != null:
 		var direction: = Vector2.ZERO

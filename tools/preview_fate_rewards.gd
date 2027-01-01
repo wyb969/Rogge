@@ -2,9 +2,9 @@ extends SceneTree
 ## Render the actual controls in both languages. Set ROGGE_CAPTURE_DIR externally.
 const WHEEL := preload("res://script/reversal_coin.gd")
 const RULE := preload("res://script/fate_symbols.gd")
-const EARLY := [RULE.SWAP, RULE.ORANGE, RULE.TIME, RULE.LAST_STAND, RULE.ALL_IN, RULE.LUCK, RULE.DRAGON, RULE.SPEED]
+const EARLY := [RULE.SWAP, RULE.ORANGE, RULE.TIME, RULE.LAST_STAND, RULE.ALL_IN, RULE.LUCK, RULE.RAGNAROK, RULE.DRAGON, RULE.MUTUAL, RULE.SPEED]
 const FULL := [RULE.SWAP, RULE.ORANGE, RULE.TIME, RULE.LAST_STAND, RULE.ALL_IN, RULE.LUCK,
-	RULE.SUMMON, RULE.DRAGON, RULE.ELEMENT, RULE.SPEED, RULE.CONTROL, RULE.DISTANCE]
+	RULE.RAGNAROK, RULE.DRAGON, RULE.MUTUAL, RULE.SPEED, RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE]
 var out := OS.get_environment("ROGGE_CAPTURE_DIR")
 
 func _init() -> void: call_deferred("_run")
@@ -36,11 +36,11 @@ func _run() -> void:
 			TranslationServer.set_locale(lang)
 			var prefix := "%s-%d-" % [lang, size.x]
 			for deck in [EARLY, FULL]:
-				wheel.play(1 if deck.size()==8 else 3, RULE.LUCK, 0, deck)
+				wheel.play(1 if deck.size()==EARLY.size() else 3, RULE.LUCK, 0, deck)
 				wheel._end = 0.64
 				await _capture(wheel, 1.34, prefix + str(deck.size()) + "-roll")
 				await _capture(wheel, 1.53, prefix + str(deck.size()) + "-stop")
-			for id in RULE.REWARDS:
+			for id in RULE.REWARDS + RULE.RISKS:
 				wheel.play(3, id, 0, FULL)
 				wheel._end = 0.64
 				await _capture(wheel, WHEEL.READY, prefix + "card-" + str(id))

@@ -311,6 +311,7 @@ func _sector(i: int, a: float, step: float, dt: float) -> void:
 	var p := v * 61 if dense else v * 72 - Vector2.DOWN * 6
 	var w := 35.0 if _deck.size() <= 4 else 29.0
 	if dense: w = 23.0 if _deck.size() >= 10 else 25.0
+	if _deck.size() >= 13: w = 19.0
 	var tile := Rect2(p - Vector2.ONE * w * 0.5, Vector2.ONE * w)
 	_dial.draw_texture_rect(_icons[n], Rect2(tile.position + Vector2(1, 2), tile.size), false, INK)
 	_dial.draw_texture_rect(_icons[n], tile, false)

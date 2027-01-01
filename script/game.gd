@@ -1118,7 +1118,7 @@ func prepare_growth_debug(both: bool = false) -> void:
 	variety.notify(L10n.text("生机组合：经验+30%% · 移速/回复+20%%\n%s") % (L10n.text("两组图标已激活：荧光绿 / 金色同步流光") if both else L10n.text("右侧拾取、移速、回复图标：荧光绿同步流光")))
 
 func _show_next_reward() -> void :
-	if reversal.busy() or reversal.wager.active() or reversal.blessing.orange.active(): return
+	if reversal.busy() or reversal.wager.active() or reversal.blessing.locks_loadout(): return
 	if _forge_collecting or (forge_screen and forge_screen.visible): return
 	if _death_presented or player.player_health <= 0.0 or process_mode == Node.PROCESS_MODE_DISABLED:
 		return

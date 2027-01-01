@@ -22,7 +22,7 @@ func home() -> void:
 func open_stage(kind: int, stage: int) -> Node:
 	var menu: Node = main.reversal_practice
 	if menu.practice_rule != kind:
-		menu.rewards[RULE.REWARDS.find(kind)].pressed.emit()
+		menu.rewards[menu.QUICK_PICKS.find(kind)].pressed.emit()
 	check(menu.practice_rule == kind and not menu.cards[stage-1].disabled, "reward enabled on stage %d" % stage)
 	menu.cards[stage-1].pressed.emit()
 	await frames()
@@ -82,12 +82,14 @@ func _run() -> void:
 	await frames()
 	main._open_fate()
 	var menu: Node = main.reversal_practice
-	check(menu.practice_rule == -1 and menu.rewards.size()==5, "start random with five quick picks")
+	check(menu.practice_rule == -1 and menu.rewards.size()==7, "start random with five rewards and two risks")
 	for size in [Vector2i(390,844),Vector2i(900,600),Vector2i(320,568),Vector2i(667,375)]:
 		root.size = size
 		await frames()
 		for button in menu.rewards:
 			check(menu.get_global_rect().encloses(button.get_global_rect()) and not button.get_global_rect().intersects(menu.cards[0].get_global_rect()),"reward fits")
+			for other in menu.rewards:
+				if other != button: check(not button.get_global_rect().intersects(other.get_global_rect()), "separate quick picks")
 	for button in menu.rewards:
 		button.pressed.emit()
 		button.pressed.emit()
@@ -106,7 +108,7 @@ func _run() -> void:
 	check(not game.reversal.blessing.orange.active() and game.forge.cards==original,"exact inventory restored")
 	check(not game.player.awakened.has("speed_up") and not game.reversal.blessing._hud.visible,"awakening and HUD cleared")
 	await home()
-	for kind in [RULE.SPEED,RULE.LAST_STAND,RULE.DRAGON]:
+	for kind in [RULE.SPEED,RULE.LAST_STAND,RULE.DRAGON,RULE.RAGNAROK,RULE.MUTUAL]:
 		game = await open_stage(kind,1)
 		confirm(game.reversal)
 		var buff: Node = game.reversal.blessing
@@ -116,7 +118,13 @@ func _run() -> void:
 		if kind==RULE.DRAGON:
 			for i in 100: buff.execution(Vector2(i,0))
 			check(buff._marks.size()==buff.MAX_MARKS, "bounded execution effects")
+		var before: Array = game.forge.cards.duplicate(true)
+		if kind == RULE.RAGNAROK:
+			buff._physics_process(3.0)
+			check(game.forge.cards.size() == before.size() - 1 and buff.locks_loadout(), "practice sacrifices a real card")
+			await frames(2)
 		game.spawner.stop_run()
+		check(game.forge.cards == before and not buff.locks_loadout(), "abandon restores each card")
 		check(buff.rule == -1 and not buff._hud.visible and buff.damage_scale()==1.0,"stop clears modifiers")
 		await home()
 	# In a campaign, resolve a real randomly selected pass and leave the

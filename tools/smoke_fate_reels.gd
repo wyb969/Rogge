@@ -30,7 +30,7 @@ func _select(stage: int, kind: int) -> Node:
 	var r: Node = g.reversal
 	check(r.flipping() and paused and r.reel.visible, "picker starts on wheel")
 	check(r.current_rule == r.reel._rule and (kind == -1 or kind == r.current_rule), "UI choice and winner agree")
-	check(r.reel._deck.size() == (12 if stage >= 3 else 8), "eligible wheel sectors")
+	check(r.reel._deck.size() == (14 if stage >= 3 else 10), "eligible wheel sectors")
 	var rng_before: int = r.rng.state
 	g.spawner.boss_show_up()
 	g.spawner.spawn_boss()
@@ -151,7 +151,7 @@ func _run() -> void:
 		var r: Node = g.reversal
 		g.spawner.stage = 4
 		var options: Array = r.choices(4)
-		check(options.size() == 12 and r.choices(1).size() == 8 and not r.practice, "campaign pool")
+		check(options.size() == 14 and r.choices(1).size() == 10 and not r.practice, "campaign pool")
 		var rng := RandomNumberGenerator.new()
 		for seed_value in 256:
 			rng.seed = seed_value
@@ -175,14 +175,14 @@ func _run() -> void:
 		elif kind == RULE.LUCK: check(paused and g.spawner._rest_open and g.spawner._active_bosses.is_empty(), "lucky skip")
 		else:
 			check(not paused and g.spawner._active_bosses.size() == 1, "direct fight")
-			check(r.blessing.rule == (kind if kind in RULE.REWARDS else -1), "exact reward applied")
+			check(r.blessing.rule == (kind if kind in RULE.REWARDS or kind in RULE.RISKS else -1), "exact reward applied")
 		await _home()
 	await main._launch_run(&"", {"cards": []})
 	check(RULE.ALL_IN not in main.game.reversal.choices(4), "no sacrifice without material")
 	main.game.spawner.boss_show_up()
 	var abandoned: Node = main.game.reversal.reel
 	abandoned._process(3.0)
-	check(abandoned._waiting and abandoned._deck.size() == 6 and RULE.ORANGE in abandoned._deck and RULE.SPEED not in abandoned._deck, "starting pickup can awaken, no move rank or attack available")
+	check(abandoned._waiting and abandoned._deck.size() == 7 and RULE.RAGNAROK not in abandoned._deck and RULE.MUTUAL in abandoned._deck and RULE.ORANGE in abandoned._deck and RULE.SPEED not in abandoned._deck, "starting pickup can awaken, no move rank or attack available")
 	var starts := [0]
 	abandoned.landed.connect(func(): starts[0] += 1)
 	main.session_menu.open_menu()

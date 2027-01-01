@@ -1,12 +1,14 @@
 extends RefCounted
 ## Each 16 px stamp shares the enamel palette. Dots mark transparent cells.
 ## Keep the first four indices aligned with the guardian counter IDs.
-enum {SUMMON, ELEMENT, CONTROL, DISTANCE, SWAP, TIME, ALL_IN, ORANGE, LAST_STAND, LUCK, DRAGON, SPEED}
+enum {SUMMON, ELEMENT, CONTROL, DISTANCE, SWAP, TIME, ALL_IN, ORANGE, LAST_STAND, LUCK, DRAGON, SPEED,
+	RAGNAROK, MUTUAL}
 const REWARDS := [ORANGE, LAST_STAND, LUCK, DRAGON, SPEED]
+const RISKS := [RAGNAROK, MUTUAL]
 const NAMES := ["召唤克制", "元素克制", "控制克制", "距离克制", "首领反转", "时间差不多咯", "孤注一掷",
-	"心想事橙", "向死而生", "幸运之神", "龙心", "唯快不破"]
+	"心想事橙", "向死而生", "幸运之神", "龙心", "唯快不破", "诸神黄昏", "天地同寿"]
 const COMPACT := ["召唤", "元素", "控制", "距离", "反转", "十秒翻倍", "孤注一掷",
-	"全橙", "背水", "幸运", "斩杀", "疾速"]
+	"全橙", "背水", "幸运", "斩杀", "疾速", "黄昏", "同寿"]
 const REWARD_LINES := {
 	ORANGE: ["已持有的所有卡牌", "本场升为橙色品质", "等级不变，战后还原"],
 	LAST_STAND: ["每缺少 1% 生命", "本场伤害提高 1%", "回血后增伤回落"],
@@ -15,7 +17,8 @@ const REWARD_LINES := {
 	SPEED: ["移速每升 1 级", "本场伤害提高 30%", "含已有等级，增伤相加"],
 }
 const HUES := [Color("70e1e9"), Color("ff7c58"), Color("7effaa"), Color("91b7ff"), Color("f58aff"), Color("ffac43"), Color("ffdc58"),
-	Color("ff9328"), Color("ff537a"), Color("38ed9d"), Color("ed5260"), Color("68dafa")]
+	Color("ff9328"), Color("ff537a"), Color("38ed9d"), Color("ed5260"), Color("68dafa"),
+	Color("ff9351"), Color("ff6962")]
 const STAMPS := [
 [
 ".......ww.......",
@@ -220,6 +223,42 @@ const STAMPS := [
 ".wllllcsg.......",
 "wlcccsssgggggg..",
 ".ssggggggggs....",
+"................"],
+# A broken blade in the setting sun.
+[
+".......ww.......",
+"......wggw......",
+"..g...wggw...g..",
+"...g...gg...g...",
+".....cckkcc.....",
+"...lccckgkccc...",
+"..lccckwgkcccc..",
+".llccckwgkccccc.",
+".lccckkwgkkcccc.",
+".lcckwggggwkccc.",
+"ggggkkkkkkkkgggg",
+"......kggk......",
+"..cccckggkcccc..",
+"......kwwk......",
+"....ssssssss....",
+"................"],
+# Crossed blades below a skull.
+[
+".....wwwwww.....",
+"...wwllllllww...",
+"..wllllllllllw..",
+"..wlllcllclllw..",
+"..wlkkcllckklw..",
+"..wkkkckkckkkw..",
+"...wlcckkcclw...",
+"....wllllllw....",
+".ww..wkwkwk..ww.",
+".glww......wwlg.",
+"..sgllw..wllgs..",
+"....sglwwlgs....",
+".....wggggw.....",
+"...wggs..sggw...",
+"..gc........cg..",
 "................"]
 ]
 static func stamp(id: int) -> Texture2D:

@@ -493,7 +493,7 @@ func spawn_boss(rule := -1) -> void:
 		kind = rule
 	var immunity: int = game.counters.immunity if kind == FATE.ELEMENT else -1
 	if kind >= 0: game.counter_ui.present(stage, kind, immunity, false)
-	if rule in FATE.REWARDS: game.reversal.blessing.begin(rule)
+	if rule in FATE.REWARDS or rule in FATE.RISKS: game.reversal.blessing.begin(rule)
 	for role in count:
 		var boss_instance: Node2D = scene.instantiate()
 		if boss_instance.has_method("configure_stage"):

@@ -23,6 +23,10 @@ func _lines() -> Array:
 		var keys: Array = MARK.REWARD_LINES[rule]
 		return [L10n.text(keys[0]), L10n.text(keys[1]), L10n.text(keys[2])]
 	match rule:
+		MARK.RAGNAROK:
+			return [L10n.text("每 3 秒随机收起一张装备"), L10n.text("每级累加 10% 伤害"), L10n.text("留一张攻击卡，战后归还")]
+		MARK.MUTUAL:
+			return [L10n.text("一击击杀所有命中的敌人"), L10n.text("你被击中也会立刻倒下"), L10n.text("护盾无效，冲刺可躲避")]
 		MARK.TIME:
 			return [L10n.text("每过 10 秒"), L10n.text("首领伤害翻倍"), "×1  →  ×2  →  ×4  →  ×8"]
 		MARK.ALL_IN:

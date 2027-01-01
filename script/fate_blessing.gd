@@ -1,6 +1,7 @@
 extends Node2D
-## The encounter owns one blessing. Only the level reward survives settlement.
+## One blessing or high-risk rule per encounter. Only the level reward persists.
 const RULE := preload("res://script/fate_symbols.gd")
+const RAGNAROK := preload("res://script/fate_ragnarok.gd")
 const ART := preload("res://script/fate_table.gd")
 const HUD := preload("res://script/boss_hud_layout.gd")
 const EXECUTE_TIME := 0.46
@@ -9,6 +10,9 @@ const LUCK_TIME := 0.95
 const MAX_MARKS := 8
 var rule := -1
 var orange := preload("res://script/fate_orange.gd").new()
+var ragnarok := RAGNAROK.new()
+var _tenth := 0
+var _lost_left := 0.0
 var _hud := CanvasLayer.new()
 var _badge := Node2D.new()
 var _icon: Texture2D
@@ -32,6 +36,10 @@ func _ready() -> void:
 	get_node("/root/SettingsStore").language_changed.connect(_badge.queue_redraw.unbind(1))
 	_hud.hide()
 	set_process(false)
+	set_physics_process(false)
+
+func locks_loadout() -> bool:
+	return orange.active() or ragnarok.active()
 
 func speed_steps() -> int:
 	# Temporary haste, dash and movement multipliers are not upgrades.
@@ -44,11 +52,18 @@ func damage_scale() -> float:
 			return 2.0 - clampf(p.player_health / maxf(1.0, p.max_player_health), 0.0, 1.0)
 		RULE.SPEED:
 			return 1.0 + speed_steps() * 0.30
+		RULE.RAGNAROK:
+			return ragnarok.damage_scale()
 	return 1.0
 
 func begin(kind: int) -> void:
 	finish()
-	if kind not in RULE.REWARDS: return
+	if kind not in RULE.REWARDS and kind not in RULE.RISKS: return
+	if kind == RULE.RAGNAROK:
+		ragnarok.begin(game)
+		if not ragnarok.active(): return
+		_tenth = ceili(ragnarok.seconds_left() * 10)
+		set_physics_process(true)
 	rule = kind
 	if rule == RULE.ORANGE: orange.begin(game)
 	_icon = RULE.stamp(kind)
@@ -56,14 +71,20 @@ func begin(kind: int) -> void:
 	_amount = roundi(100 * (damage_scale() - 1.0))
 	_flash = 0.0
 	_fit()
-	if rule != RULE.LUCK:
+	if rule in RULE.RISKS:
+		get_node("/root/AudioManager").play_juice("storm")
+	elif rule != RULE.LUCK:
 		game.combat_feedback.reward(game.player.global_position, true)
 		get_node("/root/AudioManager").play_juice("ready")
 		set_process(rule in [RULE.SPEED, RULE.LAST_STAND])
 
 func finish() -> void:
-	if rule < 0 and not orange.active(): return
+	if rule < 0 and not locks_loadout(): return
 	rule = -1
+	set_physics_process(false)
+	_tenth = 0
+	_lost_left = 0.0
+	ragnarok.restore(game)
 	orange.restore(game)
 	set_process(false)
 	_hud.hide()
@@ -72,6 +93,28 @@ func finish() -> void:
 	_left.clear()
 	_cursor = 0
 	queue_redraw()
+
+func _physics_process(delta: float) -> void:
+	if rule != RULE.RAGNAROK or get_tree().paused: return
+	if game._death_presented or game.spawner._run_closed or not game.spawner._boss_fight_active:
+		finish()
+		return
+	# One clock for the entire fight, including both falcons. Like Overdrive,
+	# short impact freezes don't extend the period between two sacrifices.
+	var dt := delta / maxf(Engine.time_scale, 0.001)
+	var was_showing := _lost_left > 0
+	_lost_left = maxf(0, _lost_left - dt)
+	ragnarok.tick(game, dt)
+	var tenth := ceili(ragnarok.seconds_left() * 10 - 0.000001)
+	var value := roundi(100 * (damage_scale() - 1.0))
+	if value != _amount:
+		_lost_left = 1.2
+		get_node("/root/AudioManager").play_juice("ready")
+	if tenth != _tenth or value != _amount or (was_showing and _lost_left <= 0):
+		_tenth = tenth
+		_amount = value
+		_badge.queue_redraw()
+	if _tenth == 0 and _lost_left <= 0: set_physics_process(false)
 
 func _fit() -> void:
 	if rule < 0: return
@@ -100,6 +143,10 @@ func _draw_badge() -> void:
 	var extra := "+%d%%" % _amount
 	if rule == RULE.ORANGE: extra = L10n.text("全橙")
 	if rule == RULE.DRAGON: extra = "< 8%"
+	if rule == RULE.MUTUAL: extra = L10n.text("一击必杀")
+	if rule == RULE.RAGNAROK and _lost_left > 0:
+		var item: Dictionary = game.equipment_panel.EQUIP_DEFS[ragnarok.last_card]
+		title = "− %s Lv.%d" % [L10n.text(item.title), ragnarok.last_rank]
 	var width := 182.0
 	var height := 30.0
 	if _compact:
@@ -109,13 +156,16 @@ func _draw_badge() -> void:
 	_badge.draw_rect(box,Color("082328ed"))
 	_badge.draw_rect(box,hue.darkened(0.25),false,1)
 	_badge.draw_rect(Rect2(0,0,3,height),hue)
+	if rule == RULE.RAGNAROK and _tenth > 0:
+		extra = "%.1fs  %s" % [_tenth * 0.1, extra]
 	if _compact:
 		ART.label(_badge,title,Vector2(width*0.5,11),width-5,13,ART.HIGH,1)
 		ART.label(_badge,extra,Vector2(width*0.5,29),width-5,14,hue,1)
 	else:
 		_badge.draw_texture_rect(_icon,Rect2(6,3,24,24),false)
-		ART.label(_badge,title,Vector2(77,15),91,14,ART.HIGH,1)
-		ART.label(_badge,extra,Vector2(151,15),52,14,hue,1)
+		var split := 104.0 if rule in RULE.RISKS else 124.0
+		ART.label(_badge,title,Vector2((split+30)/2,15),split-33,14,ART.HIGH,1)
+		ART.label(_badge,extra,Vector2((split+width)/2,15),width-split-4,14,hue,1)
 
 func _draw_luck() -> void:
 	var k := smoothstep(0,0.17,_flash) * (1.0-smoothstep(0.82,1.0,_flash))

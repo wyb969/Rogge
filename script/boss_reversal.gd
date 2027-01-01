@@ -55,6 +55,8 @@ func fighting() -> bool: return mode == Mode.DUEL
 func choices(value: int) -> Array:
 	var deck := [RULE.SWAP, RULE.TIME]
 	if wager.eligible(game): deck.append(RULE.ALL_IN)
+	if blessing.RAGNAROK.eligible(game): deck.append(RULE.RAGNAROK)
+	deck.append(RULE.MUTUAL)
 	if value >= 3 and value <= 6:
 		deck.append_array([RULE.SUMMON, RULE.ELEMENT, RULE.CONTROL, RULE.DISTANCE])
 	# Interleave rewards around the rim. Every eligible sector gets one entry.
